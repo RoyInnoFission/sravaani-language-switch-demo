@@ -1,0 +1,7 @@
+__pycache__/
+.venv/
+.local-demo/
+models/
+*.wav
+*.pcm
+*.jsonl
