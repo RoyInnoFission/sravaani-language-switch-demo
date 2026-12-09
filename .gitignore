@@ -5,3 +5,4 @@ models/
 *.wav
 *.pcm
 *.jsonl
+/Language switch player.html

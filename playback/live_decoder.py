@@ -1,0 +1,156 @@
+"""Incremental CPU decoding for the microphone player. Times use the capture sample clock."""
+from pathlib import Path
+import sys
+
+import numpy as np
+from threadpoolctl import threadpool_limits
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from acoustic_classifier import (LAB, RATE, ROOT, STEP, WIDTH, SraVaani, boundaries,
+                                 decode_path, score_features)
+
+QUIET = (0.003 * 32768) ** 2
+HOP = 2 * STEP
+MAX_CELLS = 30
+
+
+class LiveModel:
+    def __init__(self):
+        self.asr = SraVaani(ROOT / "models/sravaani_onnx")
+        with np.load(LAB / "probe-dev-f1.npz", allow_pickle=False) as probe:
+            self.probe = dict(probe)
+        # Keep the switch cost per second consistent with the probe's training grid.
+        self.penalty = float(self.probe["penalty"].item()) * STEP / HOP
+        # Pay frontend initialization costs before the microphone starts.
+        self.analyze(np.zeros((1, WIDTH), dtype=np.int16))
+
+    def analyze(self, crops):
+        """One encoder pass supplies language evidence and caption tokens for each crop."""
+        import librosa
+
+        mel = librosa.feature.melspectrogram(y=crops.astype("float32")/32768, sr=RATE, n_fft=512,
+                win_length=400, hop_length=160, n_mels=128, center=False, window="hann", power=2.0)
+        logmel = np.log(mel + 2**-24).astype("float32")
+        features = (logmel-logmel.mean(axis=-1,keepdims=True))/(logmel.std(axis=-1,keepdims=True)+1e-5)
+        lengths = np.full(len(crops),features.shape[-1],dtype=np.int64)
+        hidden, sizes = self.asr.encoder.run(None, {"audio_signal":features,"length":lengths})
+        emissions = self.asr.ctc.run(None, {self.asr.ctc.get_inputs()[0].name:hidden})[0]
+        result = []
+        for h, n, post in zip(hidden, sizes, emissions, strict=True):
+            h = h[:, :int(n)]
+            center = h[:, h.shape[1]//3:(2*h.shape[1]+2)//3]
+            vector = np.concatenate((center.mean(axis=1),h.mean(axis=1)))
+            odds = float(score_features(vector,self.probe))
+            tokens = {lang: ids[np.argmax(post[:n][:,ids],axis=1)] for lang,ids in self.asr.allowed.items()}
+            result.append((odds,tokens))
+        return result
+
+
+class Stream:
+    def __init__(self, model, language):
+        self.model = model
+        self.language = language
+        self.base = 0
+        self.pcm = np.empty(0, dtype="<i2")
+        self.lead = b""
+        self.cells = []
+        self.covered = 0
+
+    def cut(self):
+        count = len(self.pcm) // HOP
+        if count < 2:
+            return 0
+        cells = self.pcm[:count * HOP].reshape(count, HOP).astype("float32")
+        powers = (cells * cells).mean(axis=1)
+        quiet = powers < QUIET
+        gaps = np.flatnonzero(quiet[:-1] & quiet[1:])
+        if len(gaps) and gaps[0] + 2 <= MAX_CELLS:
+            return (int(gaps[0]) + 2) * HOP
+        if count >= MAX_CELLS:
+            # Bound the working set on uninterrupted speech.
+            return MAX_CELLS * HOP
+        return 0
+
+    def extend(self, pcm, final):
+        # Decode only the central, nonoverlapping interval of each overlapping crop.
+        # Earlier audio supplies context but never contributes duplicate CTC frames.
+        starts = np.arange(len(self.cells)*HOP,len(pcm),HOP,dtype=int)
+        ends = np.minimum(starts + HOP,len(pcm))
+        centers = (starts+ends)//2
+        valid = np.ones(len(starts),bool) if final else centers+WIDTH//2 <= len(pcm)
+        slices, jobs = [], []
+        pad = WIDTH//2
+        prior = np.frombuffer(self.lead,dtype="<i2")[-pad:]
+        padded = np.concatenate((np.zeros(pad-len(prior),dtype="<i2"),prior,pcm,np.zeros(pad,dtype="<i2")))
+        for left,right,center in zip(starts[valid],ends[valid],centers[valid],strict=True):
+            power = float(np.mean(pcm[left:right].astype("float32")**2))
+            i = len(self.cells)
+            self.cells.append((power,0.0,{}))
+            if power >= QUIET:
+                slices.append(padded[center:center+WIDTH])
+                jobs.append((i,left,right,center))
+        for at in range(0,len(jobs),4):
+            predictions = self.model.analyze(np.stack(slices[at:at+4]))
+            for (i,left,right,center),(odds,tokens) in zip(jobs[at:at+4],predictions,strict=True):
+                n = len(tokens["hi"])
+                t = center - pad + (np.arange(n)+0.5)*WIDTH/n
+                ids = {lang:v[(left<=t)&(t<right)] for lang,v in tokens.items()}
+                self.cells[i] = (self.cells[i][0],float(np.clip(odds,-5,5)) * (right-left)/HOP,ids)
+
+    def partial_words(self, left, right, lang):
+        blank = self.model.asr.blank
+        frames = np.concatenate([cell[2].get(lang,[blank]) for cell in self.cells[left//HOP:(right+HOP-1)//HOP]])
+        if not len(frames):
+            return ""
+        keep = (frames!=blank) & np.r_[True,frames[1:]!=frames[:-1]]
+        return self.model.asr.sp.decode(frames[keep].astype(int).tolist())
+
+    def render(self, pcm, final, refine=False):
+        self.extend(pcm,final)
+        self.covered = min(len(pcm),len(self.cells)*HOP)
+        if not self.cells or self.covered == 0:
+            return []
+        powers = np.array([v[0] for v in self.cells])
+        if powers.max() < QUIET:
+            return []
+        active = powers >= max(QUIET,0.006*np.quantile(powers,0.85))
+        route = decode_path([v[1] for v in self.cells],active,self.language,self.model.penalty)
+        ends = [(at * (HOP//STEP), old, new) for at, old, new in boundaries(route,self.language)]
+        spans = []
+        left = 0
+        lang = self.language
+        for right, _, next_lang in [*ends, (self.covered, None, None)]:
+            part = pcm[left:right]
+            if len(part) and np.mean(part.astype("float32") ** 2) >= QUIET:
+                if refine:
+                    prior = (self.lead + pcm[:left].tobytes())[-3*RATE:]
+                    text = self.model.asr.transcribe(part.tobytes(), lang, lead_in=prior)
+                else:
+                    text = self.partial_words(left,right,lang)
+                spans.append({"start": (self.base + left)/RATE, "end": (self.base + right)/RATE,
+                              "language": lang, "text": text})
+            left, lang = right, next_lang
+        return spans
+
+    def feed(self, data, final=False):
+        samples = np.frombuffer(data, dtype="<i2")
+        self.pcm = np.concatenate((self.pcm, samples))
+        committed = []
+        with threadpool_limits(limits=1, user_api="blas"):
+            while len(self.pcm):
+                cut = self.cut() or (len(self.pcm) if final else 0)
+                if not cut:
+                    break
+                part = self.pcm[:cut]
+                # During uninterrupted speech keep the streamed CTC wording; only
+                # spend a second ASR pass when speech pauses or the user presses Stop.
+                spans = self.render(part, True, refine=final or cut < MAX_CELLS * HOP)
+                if spans:
+                    self.language = spans[-1]["language"]
+                committed.extend(spans)
+                self.base += cut
+                self.lead = (self.lead + part.tobytes())[-3*RATE:]
+                self.pcm = self.pcm[cut:]
+                self.cells.clear()
+            partial = self.render(self.pcm, False)
+        return {"committed": committed, "partial": partial, "processed": (self.base + self.covered)/RATE}

@@ -1,0 +1,13 @@
+{
+  "selection": "maximum development switch F1, ties by fewer false events and higher cost",
+  "chosen": {
+    "penalty": 4,
+    "tp": 4,
+    "fn": 4,
+    "fp": 3,
+    "mono_fp": 3,
+    "f1": 0.5333333333333333
+  },
+  "weights_sha256": "cee127bc5fedd623fbd0ff793f428583f722cc8560c3b689bf4a6824cb9e5182",
+  "classifier_sha256": "bd233d55c401c6fa7fdf7fdc77183730bdb6424f2eeec7f5aa3a681361669e2a"
+}

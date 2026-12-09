@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Language switch player · SraVaani</title>
+<style>__PLAYER_STYLES__</style>
+</head>
+<body>
+<header class="mast"><div class="wrap brandbar">
+  <div class="brand"><span class="brandmark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>SraVaani <span class="edition">Speech lab</span></div>
+  <span class="offline"><i></i><span id="modeStatus">Offline replay</span></span>
+</div></header>
+<main class="wrap">
+  <h1>Language switch player</h1>
+  <p class="intro">Follow the Hindi and Bengali transcript from a recording or your microphone.</p>
+  <nav class="modes" aria-label="Audio source">
+    <button id="replayMode" type="button" aria-pressed="true" aria-controls="replayView">Recordings</button>
+    <button id="micMode" type="button" aria-pressed="false" aria-controls="micView"><span class="mic-symbol" aria-hidden="true"></span>Microphone</button>
+  </nav>
+  <div id="replayView">
+  <section class="player" aria-label="Audio player">
+    <div class="settings">
+      <label>Recording<select id="recording"></select></label>
+      <label>Detector<select id="model"><option value="sensitive">Acoustic · sensitive</option><option value="conservative">Acoustic · conservative</option><option value="current">Current demo</option></select></label>
+    </div>
+    <div class="deck">
+      <div class="readout"><div><div class="overline">Detected language</div><div id="nowLang" class="now-lang" role="status"></div></div>
+        <div class="clock"><span id="elapsed">0.000</span><small> / <span id="duration"></span> s</small></div>
+      </div>
+      <p id="caption" class="caption" aria-label="Current transcript segment"></p>
+      <div class="wavebox">
+        <canvas id="wave" aria-hidden="true"></canvas><span class="needle" id="waveNeedle"></span>
+        <input type="range" min="0" max="1" value="0" step="0.001" class="scrub" id="seek" aria-label="Seek in recording">
+      </div>
+      <div class="transport">
+        <button id="play" class="play" type="button" aria-label="Play recording"><span class="play-icon" aria-hidden="true"></span><span id="playText">Play</span></button>
+        <button id="restart" type="button" class="deck-btn" title="Go to the beginning"><span aria-hidden="true">↶</span> Restart</button>
+        <div class="stretch"></div><button id="loop" type="button" class="deck-btn" aria-pressed="false" title="Repeat this recording">Loop</button>
+        <select id="speed" aria-label="Playback speed"><option value=".5">0.5×</option><option value=".75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select>
+      </div>
+    </div>
+    <p id="error" role="alert" hidden></p>
+    <div class="timeline">
+      <div class="section-head"><h2>Language timeline</h2><div class="legend"><span class="dot bn"></span>Bengali <span class="dot hi"></span>Hindi</div></div>
+      <div class="lane"><span>Detected</span><div id="detectedTrack" class="rail" title="Click to seek on the detected track"></div></div>
+      <div class="lane"><span>Reference</span><div id="refTrack" class="rail reference" title="Click to seek on the reference track"></div></div>
+      <div class="lane axis-row"><span></span><div id="axis" class="axis"></div></div>
+    </div>
+  </section>
+  <div class="details-grid">
+    <section class="panel"><div class="section-head"><h2>Transcript</h2><span id="spanCount" class="count"></span></div>
+      <div id="transcript"></div>
+      <details><summary>Source transcript</summary><p id="source"></p></details>
+    </section>
+    <section class="panel"><div class="section-head"><h2>Switch timing</h2><span class="count">±0.5 s tolerance</span></div>
+      <div id="switches"></div>
+      <p class="footnote">Reference times are estimated word onsets. Select a timestamp to hear that point.</p>
+    </section>
+  </div>
+  <footer>SraVaani 1.0 <span>·</span> Kathbath recordings <span>·</span> Saved detector output</footer>
+  </div>
+  <section id="micView" hidden aria-label="Live microphone">
+    <div class="player">
+      <div class="mic-settings"><label for="micInitial">Starting language</label>
+        <select id="micInitial"><option value="hi">Hindi · हिन्दी</option><option value="bn">Bengali · বাংলা</option></select>
+        <button id="micToggle" class="mic-toggle" type="button"><span class="mic-symbol" aria-hidden="true"></span><span id="micButtonText">Start microphone</span></button>
+      </div>
+      <div class="deck"><div class="readout"><div><div class="overline">Current language</div><div class="now-lang" id="micLang" role="status">—</div></div>
+        <div class="clock"><span id="micClock">0.0</span><small> s</small></div></div>
+        <p class="caption" id="micCaption">Your words will appear here.</p>
+        <div class="mic-meter"><label for="micLevel">Mic level</label><meter id="micLevel" min="0" max="1" value="0"></meter>
+          <span id="micLag"></span></div>
+      </div>
+      <p id="micStatus" role="status" class="mic-status">Start the microphone, then speak when the player says “Listening”.</p>
+      <div id="micFileHelp" hidden class="mic-status">Microphone transcription uses the local SraVaani service.
+        <a href="http://127.0.0.1:17863/#microphone">Open live player</a>. If it is closed, double-click <strong>Open live language player.cmd</strong> beside this HTML file.</div>
+    </div>
+    <div class="details-grid"><section class="panel"><div class="section-head"><h2>Live transcript</h2><span class="count" id="micStage"></span></div><div id="micRows"></div></section>
+    <section class="panel"><div class="section-head"><h2>Detected switches</h2></div><div id="micSwitches"></div></section></div>
+    <footer>SraVaani 1.0 <span>·</span> Acoustic detector, sensitive setting <span>·</span> Processed on this laptop</footer>
+  </section>
+</main>
+<audio id="audio" preload="auto"></audio>
+<script type="application/json" id="recordings">__RECORDINGS__</script>
+<script>__PLAYER_SCRIPT__</script>
+<script>__MIC_SCRIPT__</script>
+</body>
+</html>

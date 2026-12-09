@@ -66,13 +66,46 @@ class SraVaani:
             raise ValueError("Tokenizer size does not match the CTC vocabulary")
         return scores
 
-    def transcribe(self, pcm, language):
+    def timed_pieces(self, pcm, language, *, tail_context=b""):
+        """Collapse repeats and estimate the center sample of each token's first CTC frame."""
         scores = self.emissions(pcm)
+        if not len(scores):
+            return []
         allowed = self.allowed[language]
         prediction = allowed[np.argmax(scores[:, allowed], axis=1)]
-        collapsed = [int(idx) for i, idx in enumerate(prediction)
-                     if idx != self.blank and (i == 0 or idx != prediction[i-1])]
-        return self.sp.decode(collapsed)
+        if tail_context:
+            # Two decodes of the same speech with different amounts of trailing
+            # silence can disagree on the first vowel. The identical left edge
+            # gives both CTC outputs the same frame grid. Combine log posteriors
+            # only before the second word, leaving later words undisturbed.
+            starts = [i for i, idx in enumerate(prediction)
+                      if idx != self.blank and (not i or idx != prediction[i-1])
+                      and self.sp.id_to_piece(int(idx)).startswith("▁")]
+            if len(starts) >= 2:
+                limit = starts[1]
+                extended = self.emissions(pcm + tail_context)
+                joint = scores[:limit, allowed] + extended[:limit, allowed]
+                prediction[:limit] = allowed[np.argmax(joint, axis=1)]
+        frames = np.flatnonzero((prediction != self.blank) & np.r_[True, prediction[1:] != prediction[:-1]])
+        samples = len(pcm) // 2
+        return [((2*int(i)+1)*samples//(2*len(scores)), int(prediction[i])) for i in frames]
+
+    def transcribe(self, pcm, language, *, lead_in=b"", tail_context=b""):
+        pieces = self.timed_pieces(pcm, language, tail_context=tail_context)
+        ids = [token for _, token in pieces]
+        if lead_in and pieces and pieces[0][0] >= RATE // 2:
+            # An isolated decode may drop speech at its left edge. Use context
+            # only to fill the initial blank interval, leaving the rest intact.
+            offset = len(lead_in) // 2
+            stop = offset + pieces[0][0] - RATE // 5
+            contextual = self.timed_pieces(lead_in + pcm, language)
+            starts = [i for i, (_, token) in enumerate(contextual) if self.sp.id_to_piece(token).startswith("▁")]
+            prefix = []
+            for left, right in zip(starts, starts[1:] + [len(contextual)]):
+                if offset <= contextual[left][0] and contextual[right-1][0] < stop:
+                    prefix.extend(token for _, token in contextual[left:right])
+            ids = prefix + ids
+        return self.sp.decode(ids)
 
 
 class SraVaaniLanguageID:
@@ -84,10 +117,28 @@ class SraVaaniLanguageID:
         self.vad = get_speech_timestamps
         self.options = VadOptions(min_speech_duration_ms=64, min_silence_duration_ms=128, speech_pad_ms=0)
 
-    def __call__(self, pcm, fresh_frames):
+    def speech_regions(self, pcm):
         audio = np.frombuffer(pcm, dtype="<i2").astype("float32") / 32768
-        regions = self.vad(audio, self.options)
-        fresh_start = len(audio) - fresh_frames
+        return self.vad(audio, self.options)
+
+    def local_vote(self, pcm):
+        """Classify a complete short excerpt using the same unmasked CTC and VAD."""
+        return self(pcm, len(pcm) // 2)
+
+    def supports_phrase(self, pcm, language):
+        """Require multiple incoming words in the phrase and agreement at its end."""
+        ids = self.model.emissions(pcm).argmax(axis=1)
+        pieces = [int(v) for i,v in enumerate(ids) if v != self.model.blank and (not i or v != ids[i-1])]
+        incoming = [v for v in pieces if self.model.scripts[v] == language]
+        if len(incoming) < 3 or sum(self.model.sp.id_to_piece(v).startswith("▁") for v in incoming) < 2:
+            return False
+        tail_samples = 2 * RATE
+        tail = self.local_vote(pcm[-2 * tail_samples:])
+        return tail.language == language and tail.score >= 0.8 and tail.margin >= 0.5
+
+    def __call__(self, pcm, fresh_frames):
+        regions = self.speech_regions(pcm)
+        fresh_start = len(pcm) // 2 - fresh_frames
         recent = sum(max(0, part["end"] - max(fresh_start, part["start"])) for part in regions)
         if not recent:
             return Observation(False)

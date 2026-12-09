@@ -1,0 +1,9 @@
+{
+  "demo.py": "7b80671e2177742791a625634ff6bb2b499aacefad13f4243bc4b4f8f385b311",
+  "sravaani.py": "892947df7172f3ea47658fa3cc6b447cd020a2136f70472bd7fd939d98f9de60",
+  "detector.py": "754415ab8fe433a81cf79652283a70e00ea0cead5d0d63839aa0983166150925",
+  "short_turns.py": "1fd966064a101f654d1ba947573c4021e2ae92cd1e54a0614b8e559364245879",
+  "models/sravaani_onnx/tokenizer.model": "0af4086ec53482ac0cef0375369cf4ce7bafaf8b0a7203e97d126d0599ab90a6",
+  "models/sravaani_onnx/encoder-sravaani.onnx": "84e87545cf4179a67453fa9028e0b97885514e5293d5c170ee33d788ecb06358",
+  "models/sravaani_onnx/ctc-sravaani.onnx": "e7fc9a99a6c9b3d3569732ea820e7a0f136057d1884e59d497ad3516651a6b0a"
+}

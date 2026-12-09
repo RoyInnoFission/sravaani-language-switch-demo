@@ -1,0 +1,1442 @@
+{
+  "844424932406070-866-m": {
+    "file": "kathbath/hindi/test/audio/866/844424932406070-866-m.wav",
+    "offset": 1601259227,
+    "csize": 158625,
+    "crc": 1310632175,
+    "size": 199956,
+    "method": 8
+  },
+  "844424932406114-866-m": {
+    "file": "kathbath/hindi/test/audio/866/844424932406114-866-m.wav",
+    "offset": 1605097516,
+    "csize": 147326,
+    "crc": 4134732554,
+    "size": 191040,
+    "method": 8
+  },
+  "844424932406129-866-m": {
+    "file": "kathbath/hindi/test/audio/866/844424932406129-866-m.wav",
+    "offset": 1603302186,
+    "csize": 197559,
+    "crc": 3608807121,
+    "size": 254198,
+    "method": 8
+  },
+  "844424932406123-866-m": {
+    "file": "kathbath/hindi/test/audio/866/844424932406123-866-m.wav",
+    "offset": 1599885712,
+    "csize": 196054,
+    "crc": 622087070,
+    "size": 254940,
+    "method": 8
+  },
+  "844424932406108-866-m": {
+    "file": "kathbath/hindi/test/audio/866/844424932406108-866-m.wav",
+    "offset": 1609110443,
+    "csize": 120270,
+    "crc": 2974901274,
+    "size": 158346,
+    "method": 8
+  },
+  "844424932776026-888-f": {
+    "file": "kathbath/hindi/test_known/audio/888/844424932776026-888-f.wav",
+    "offset": 1826313469,
+    "csize": 105390,
+    "crc": 768372221,
+    "size": 127880,
+    "method": 8
+  },
+  "844424932418636-888-f": {
+    "file": "kathbath/hindi/test_known/audio/888/844424932418636-888-f.wav",
+    "offset": 1822049704,
+    "csize": 131912,
+    "crc": 1352288336,
+    "size": 154630,
+    "method": 8
+  },
+  "844424932418557-888-f": {
+    "file": "kathbath/hindi/test_known/audio/888/844424932418557-888-f.wav",
+    "offset": 1833894965,
+    "csize": 130803,
+    "crc": 3441010678,
+    "size": 151658,
+    "method": 8
+  },
+  "844424932913815-888-f": {
+    "file": "kathbath/hindi/test_known/audio/888/844424932913815-888-f.wav",
+    "offset": 1821122519,
+    "csize": 123581,
+    "crc": 1006844001,
+    "size": 149430,
+    "method": 8
+  },
+  "844424932593888-888-f": {
+    "file": "kathbath/hindi/test_known/audio/888/844424932593888-888-f.wav",
+    "offset": 1827658732,
+    "csize": 85573,
+    "crc": 1434894155,
+    "size": 110048,
+    "method": 8
+  },
+  "844424930547248-497-f": {
+    "file": "kathbath/hindi/test/audio/497/844424930547248-497-f.wav",
+    "offset": 1519762562,
+    "csize": 119172,
+    "crc": 4073059600,
+    "size": 138284,
+    "method": 8
+  },
+  "844424930325531-497-f": {
+    "file": "kathbath/hindi/test/audio/497/844424930325531-497-f.wav",
+    "offset": 1522075121,
+    "csize": 113795,
+    "crc": 3161008180,
+    "size": 146456,
+    "method": 8
+  },
+  "844424930325553-497-f": {
+    "file": "kathbath/hindi/test/audio/497/844424930325553-497-f.wav",
+    "offset": 1519627471,
+    "csize": 134978,
+    "crc": 4271428618,
+    "size": 169492,
+    "method": 8
+  },
+  "844424930547227-497-f": {
+    "file": "kathbath/hindi/test/audio/497/844424930547227-497-f.wav",
+    "offset": 1527278844,
+    "csize": 97263,
+    "crc": 503496004,
+    "size": 116736,
+    "method": 8
+  },
+  "844424930547217-497-f": {
+    "file": "kathbath/hindi/test/audio/497/844424930547217-497-f.wav",
+    "offset": 1523244500,
+    "csize": 117848,
+    "crc": 3074880264,
+    "size": 137540,
+    "method": 8
+  },
+  "844424933474173-540-m": {
+    "file": "kathbath/hindi/test/audio/540/844424933474173-540-m.wav",
+    "offset": 1787297127,
+    "csize": 107642,
+    "crc": 1291706616,
+    "size": 132340,
+    "method": 8
+  },
+  "844424933474147-540-m": {
+    "file": "kathbath/hindi/test/audio/540/844424933474147-540-m.wav",
+    "offset": 1782905913,
+    "csize": 82041,
+    "crc": 2360657588,
+    "size": 98902,
+    "method": 8
+  },
+  "844424933474178-540-m": {
+    "file": "kathbath/hindi/test/audio/540/844424933474178-540-m.wav",
+    "offset": 1788075150,
+    "csize": 154442,
+    "crc": 1369135570,
+    "size": 191040,
+    "method": 8
+  },
+  "844424933474114-540-m": {
+    "file": "kathbath/hindi/test/audio/540/844424933474114-540-m.wav",
+    "offset": 1784497559,
+    "csize": 129972,
+    "crc": 1437326413,
+    "size": 158346,
+    "method": 8
+  },
+  "844424933474175-540-m": {
+    "file": "kathbath/hindi/test/audio/540/844424933474175-540-m.wav",
+    "offset": 1792314269,
+    "csize": 129733,
+    "crc": 3084551746,
+    "size": 156860,
+    "method": 8
+  },
+  "844424932563102-769-m": {
+    "file": "kathbath/hindi/test/audio/769/844424932563102-769-m.wav",
+    "offset": 1576453676,
+    "csize": 128929,
+    "crc": 747750774,
+    "size": 152402,
+    "method": 8
+  },
+  "844424932563083-769-m": {
+    "file": "kathbath/hindi/test/audio/769/844424932563083-769-m.wav",
+    "offset": 1573422689,
+    "csize": 95200,
+    "crc": 4175153635,
+    "size": 107818,
+    "method": 8
+  },
+  "844424932563103-769-m": {
+    "file": "kathbath/hindi/test/audio/769/844424932563103-769-m.wav",
+    "offset": 1576817368,
+    "csize": 91075,
+    "crc": 2251392540,
+    "size": 107076,
+    "method": 8
+  },
+  "844424932563076-769-m": {
+    "file": "kathbath/hindi/test/audio/769/844424932563076-769-m.wav",
+    "offset": 1575541568,
+    "csize": 103691,
+    "crc": 2515580609,
+    "size": 124166,
+    "method": 8
+  },
+  "844424932563068-769-m": {
+    "file": "kathbath/hindi/test/audio/769/844424932563068-769-m.wav",
+    "offset": 1571782047,
+    "csize": 77779,
+    "crc": 468319025,
+    "size": 98902,
+    "method": 8
+  },
+  "844424933261573-1183-m": {
+    "file": "kathbath/hindi/test/audio/1183/844424933261573-1183-m.wav",
+    "offset": 1773050983,
+    "csize": 105628,
+    "crc": 2301654907,
+    "size": 124166,
+    "method": 8
+  },
+  "844424933261647-1183-m": {
+    "file": "kathbath/hindi/test/audio/1183/844424933261647-1183-m.wav",
+    "offset": 1780743376,
+    "csize": 97051,
+    "crc": 1234172389,
+    "size": 115992,
+    "method": 8
+  },
+  "844424933261632-1183-m": {
+    "file": "kathbath/hindi/test/audio/1183/844424933261632-1183-m.wav",
+    "offset": 1774427697,
+    "csize": 87170,
+    "crc": 76688307,
+    "size": 101874,
+    "method": 8
+  },
+  "844424933261630-1183-m": {
+    "file": "kathbath/hindi/test/audio/1183/844424933261630-1183-m.wav",
+    "offset": 1777614101,
+    "csize": 146937,
+    "crc": 3030222005,
+    "size": 175436,
+    "method": 8
+  },
+  "844424933261629-1183-m": {
+    "file": "kathbath/hindi/test/audio/1183/844424933261629-1183-m.wav",
+    "offset": 1775088508,
+    "csize": 145014,
+    "crc": 3967492333,
+    "size": 168748,
+    "method": 8
+  },
+  "844424932869027-727-f": {
+    "file": "kathbath/hindi/test_known/audio/727/844424932869027-727-f.wav",
+    "offset": 1931555895,
+    "csize": 76783,
+    "crc": 443879325,
+    "size": 92958,
+    "method": 8
+  },
+  "844424932917193-727-f": {
+    "file": "kathbath/hindi/test_known/audio/727/844424932917193-727-f.wav",
+    "offset": 1932120704,
+    "csize": 106739,
+    "crc": 2990529987,
+    "size": 129368,
+    "method": 8
+  },
+  "844424932607047-727-f": {
+    "file": "kathbath/hindi/test_known/audio/727/844424932607047-727-f.wav",
+    "offset": 1938874249,
+    "csize": 107514,
+    "crc": 1681646751,
+    "size": 134568,
+    "method": 8
+  },
+  "844424932905824-727-f": {
+    "file": "kathbath/hindi/test_known/audio/727/844424932905824-727-f.wav",
+    "offset": 1947865151,
+    "csize": 80121,
+    "crc": 2987896239,
+    "size": 92216,
+    "method": 8
+  },
+  "844424932834427-727-f": {
+    "file": "kathbath/hindi/test_known/audio/727/844424932834427-727-f.wav",
+    "offset": 1943450673,
+    "csize": 127433,
+    "crc": 1728725897,
+    "size": 145714,
+    "method": 8
+  },
+  "844424932410104-267-f": {
+    "file": "kathbath/hindi/test/audio/267/844424932410104-267-f.wav",
+    "offset": 1553528540,
+    "csize": 127382,
+    "crc": 739009724,
+    "size": 166518,
+    "method": 8
+  },
+  "844424932410124-267-f": {
+    "file": "kathbath/hindi/test/audio/267/844424932410124-267-f.wav",
+    "offset": 1559228289,
+    "csize": 87349,
+    "crc": 2663922166,
+    "size": 120450,
+    "method": 8
+  },
+  "844424932410127-267-f": {
+    "file": "kathbath/hindi/test/audio/267/844424932410127-267-f.wav",
+    "offset": 1552967066,
+    "csize": 131447,
+    "crc": 3352791870,
+    "size": 163546,
+    "method": 8
+  },
+  "844424932410070-267-f": {
+    "file": "kathbath/hindi/test/audio/267/844424932410070-267-f.wav",
+    "offset": 1561016649,
+    "csize": 117268,
+    "crc": 752113011,
+    "size": 156860,
+    "method": 8
+  },
+  "844424932410126-267-f": {
+    "file": "kathbath/hindi/test/audio/267/844424932410126-267-f.wav",
+    "offset": 1555533890,
+    "csize": 83320,
+    "crc": 3925106938,
+    "size": 107076,
+    "method": 8
+  },
+  "844424930331284-536-m": {
+    "file": "kathbath/hindi/test/audio/536/844424930331284-536-m.wav",
+    "offset": 1686107105,
+    "csize": 130499,
+    "crc": 1750166159,
+    "size": 166518,
+    "method": 8
+  },
+  "844424930324595-536-m": {
+    "file": "kathbath/hindi/test/audio/536/844424930324595-536-m.wav",
+    "offset": 1688842819,
+    "csize": 111911,
+    "crc": 3923386532,
+    "size": 150916,
+    "method": 8
+  },
+  "844424930324567-536-m": {
+    "file": "kathbath/hindi/test/audio/536/844424930324567-536-m.wav",
+    "offset": 1682494123,
+    "csize": 108346,
+    "crc": 2217446568,
+    "size": 146456,
+    "method": 8
+  },
+  "844424930324626-536-m": {
+    "file": "kathbath/hindi/test/audio/536/844424930324626-536-m.wav",
+    "offset": 1687048887,
+    "csize": 118567,
+    "crc": 1698969816,
+    "size": 150916,
+    "method": 8
+  },
+  "844424930324602-536-m": {
+    "file": "kathbath/hindi/test/audio/536/844424930324602-536-m.wav",
+    "offset": 1688518017,
+    "csize": 82013,
+    "crc": 3348312526,
+    "size": 117478,
+    "method": 8
+  },
+  "844424932902406-468-f": {
+    "file": "kathbath/hindi/test_known/audio/468/844424932902406-468-f.wav",
+    "offset": 2264189048,
+    "csize": 144224,
+    "crc": 2195141089,
+    "size": 195498,
+    "method": 8
+  },
+  "844424932807584-468-f": {
+    "file": "kathbath/hindi/test_known/audio/468/844424932807584-468-f.wav",
+    "offset": 2257293260,
+    "csize": 153325,
+    "crc": 2164285913,
+    "size": 234136,
+    "method": 8
+  },
+  "844424932870225-468-f": {
+    "file": "kathbath/hindi/test_known/audio/468/844424932870225-468-f.wav",
+    "offset": 2262354150,
+    "csize": 205257,
+    "crc": 1790082702,
+    "size": 286892,
+    "method": 8
+  },
+  "844424932606899-468-f": {
+    "file": "kathbath/hindi/test_known/audio/468/844424932606899-468-f.wav",
+    "offset": 2261489286,
+    "csize": 197092,
+    "crc": 2299355639,
+    "size": 263114,
+    "method": 8
+  },
+  "844424932709331-468-f": {
+    "file": "kathbath/hindi/test_known/audio/468/844424932709331-468-f.wav",
+    "offset": 2260938934,
+    "csize": 223540,
+    "crc": 4284928503,
+    "size": 321070,
+    "method": 8
+  },
+  "844424931080552-229-f": {
+    "file": "kathbath/hindi/test_known/audio/229/844424931080552-229-f.wav",
+    "offset": 1859653448,
+    "csize": 122307,
+    "crc": 3479750417,
+    "size": 146456,
+    "method": 8
+  },
+  "844424930848743-229-f": {
+    "file": "kathbath/hindi/test_known/audio/229/844424930848743-229-f.wav",
+    "offset": 1855202947,
+    "csize": 141150,
+    "crc": 2445510976,
+    "size": 165032,
+    "method": 8
+  },
+  "844424930690074-229-f": {
+    "file": "kathbath/hindi/test_known/audio/229/844424930690074-229-f.wav",
+    "offset": 1842764393,
+    "csize": 141792,
+    "crc": 3653677150,
+    "size": 156116,
+    "method": 8
+  },
+  "844424930604858-229-f": {
+    "file": "kathbath/hindi/test_known/audio/229/844424930604858-229-f.wav",
+    "offset": 1845239451,
+    "csize": 133740,
+    "crc": 3385985165,
+    "size": 159088,
+    "method": 8
+  },
+  "844424930526948-229-f": {
+    "file": "kathbath/hindi/test_known/audio/229/844424930526948-229-f.wav",
+    "offset": 1857972979,
+    "csize": 127934,
+    "crc": 557643007,
+    "size": 149430,
+    "method": 8
+  },
+  "844424933476068-705-m": {
+    "file": "kathbath/hindi/test_known/audio/705/844424933476068-705-m.wav",
+    "offset": 2155454634,
+    "csize": 131774,
+    "crc": 2050814086,
+    "size": 162060,
+    "method": 8
+  },
+  "844424933472991-705-m": {
+    "file": "kathbath/hindi/test_known/audio/705/844424933472991-705-m.wav",
+    "offset": 2168223601,
+    "csize": 135626,
+    "crc": 3321845166,
+    "size": 168748,
+    "method": 8
+  },
+  "844424933481864-705-m": {
+    "file": "kathbath/hindi/test_known/audio/705/844424933481864-705-m.wav",
+    "offset": 2159534616,
+    "csize": 141725,
+    "crc": 3830209570,
+    "size": 176922,
+    "method": 8
+  },
+  "844424933492504-705-m": {
+    "file": "kathbath/hindi/test_known/audio/705/844424933492504-705-m.wav",
+    "offset": 2169260627,
+    "csize": 86977,
+    "crc": 3641347301,
+    "size": 121194,
+    "method": 8
+  },
+  "844424933475238-705-m": {
+    "file": "kathbath/hindi/test_known/audio/705/844424933475238-705-m.wav",
+    "offset": 2157480381,
+    "csize": 207704,
+    "crc": 1794461347,
+    "size": 266830,
+    "method": 8
+  },
+  "844424930929607-1190-f": {
+    "file": "kathbath/hindi/test/audio/1190/844424930929607-1190-f.wav",
+    "offset": 1538533604,
+    "csize": 157524,
+    "crc": 556844311,
+    "size": 233392,
+    "method": 8
+  },
+  "844424930929603-1190-f": {
+    "file": "kathbath/hindi/test/audio/1190/844424930929603-1190-f.wav",
+    "offset": 1536585065,
+    "csize": 138392,
+    "crc": 2070523485,
+    "size": 211844,
+    "method": 8
+  },
+  "844424930929623-1190-f": {
+    "file": "kathbath/hindi/test/audio/1190/844424930929623-1190-f.wav",
+    "offset": 1535840389,
+    "csize": 189814,
+    "crc": 4102801590,
+    "size": 272030,
+    "method": 8
+  },
+  "844424930929589-1190-f": {
+    "file": "kathbath/hindi/test/audio/1190/844424930929589-1190-f.wav",
+    "offset": 1539418799,
+    "csize": 82747,
+    "crc": 3041092719,
+    "size": 131596,
+    "method": 8
+  },
+  "844424930929616-1190-f": {
+    "file": "kathbath/hindi/test/audio/1190/844424930929616-1190-f.wav",
+    "offset": 1529926113,
+    "csize": 218102,
+    "crc": 2554808288,
+    "size": 329244,
+    "method": 8
+  },
+  "844424933475775-390-m": {
+    "file": "kathbath/hindi/test_known/audio/390/844424933475775-390-m.wav",
+    "offset": 1873595727,
+    "csize": 178991,
+    "crc": 343001300,
+    "size": 222990,
+    "method": 8
+  },
+  "844424933475744-390-m": {
+    "file": "kathbath/hindi/test_known/audio/390/844424933475744-390-m.wav",
+    "offset": 1865022763,
+    "csize": 322594,
+    "crc": 3559338901,
+    "size": 417666,
+    "method": 8
+  },
+  "844424933475157-390-m": {
+    "file": "kathbath/hindi/test_known/audio/390/844424933475157-390-m.wav",
+    "offset": 1874224884,
+    "csize": 199334,
+    "crc": 218252662,
+    "size": 261628,
+    "method": 8
+  },
+  "844424933525033-390-m": {
+    "file": "kathbath/hindi/test_known/audio/390/844424933525033-390-m.wav",
+    "offset": 1884061539,
+    "csize": 170489,
+    "crc": 279771107,
+    "size": 196240,
+    "method": 8
+  },
+  "844424933489243-390-m": {
+    "file": "kathbath/hindi/test_known/audio/390/844424933489243-390-m.wav",
+    "offset": 1886813095,
+    "csize": 266790,
+    "crc": 658036921,
+    "size": 320328,
+    "method": 8
+  },
+  "844424930627609-153-f": {
+    "file": "kathbath/hindi/test/audio/153/844424930627609-153-f.wav",
+    "offset": 1624876065,
+    "csize": 164335,
+    "crc": 2437128401,
+    "size": 189554,
+    "method": 8
+  },
+  "844424930707949-153-f": {
+    "file": "kathbath/hindi/test/audio/153/844424930707949-153-f.wav",
+    "offset": 1625662165,
+    "csize": 157577,
+    "crc": 2702097493,
+    "size": 188810,
+    "method": 8
+  },
+  "844424930707951-153-f": {
+    "file": "kathbath/hindi/test/audio/153/844424930707951-153-f.wav",
+    "offset": 1635753890,
+    "csize": 168429,
+    "crc": 67792197,
+    "size": 198470,
+    "method": 8
+  },
+  "844424930759102-153-f": {
+    "file": "kathbath/hindi/test/audio/153/844424930759102-153-f.wav",
+    "offset": 1638472061,
+    "csize": 166897,
+    "crc": 1883532576,
+    "size": 188068,
+    "method": 8
+  },
+  "844424930759090-153-f": {
+    "file": "kathbath/hindi/test/audio/153/844424930759090-153-f.wav",
+    "offset": 1626469528,
+    "csize": 207018,
+    "crc": 596047895,
+    "size": 232650,
+    "method": 8
+  },
+  "844424930898399-574-f": {
+    "file": "kathbath/hindi/test/audio/574/844424930898399-574-f.wav",
+    "offset": 1754019225,
+    "csize": 200655,
+    "crc": 1011266368,
+    "size": 239336,
+    "method": 8
+  },
+  "844424930927663-574-f": {
+    "file": "kathbath/hindi/test/audio/574/844424930927663-574-f.wav",
+    "offset": 1770001400,
+    "csize": 151321,
+    "crc": 3495698439,
+    "size": 189554,
+    "method": 8
+  },
+  "844424930927655-574-f": {
+    "file": "kathbath/hindi/test/audio/574/844424930927655-574-f.wav",
+    "offset": 1767244992,
+    "csize": 173850,
+    "crc": 3566084703,
+    "size": 220760,
+    "method": 8
+  },
+  "844424930898423-574-f": {
+    "file": "kathbath/hindi/test/audio/574/844424930898423-574-f.wav",
+    "offset": 1769697148,
+    "csize": 159084,
+    "crc": 88411650,
+    "size": 210358,
+    "method": 8
+  },
+  "844424930927699-574-f": {
+    "file": "kathbath/hindi/test/audio/574/844424930927699-574-f.wav",
+    "offset": 1768309339,
+    "csize": 113333,
+    "crc": 1271666240,
+    "size": 146456,
+    "method": 8
+  },
+  "844424931190254-526-m": {
+    "file": "kathbath/hindi/test/audio/526/844424931190254-526-m.wav",
+    "offset": 1616963378,
+    "csize": 171189,
+    "crc": 3349182842,
+    "size": 196984,
+    "method": 8
+  },
+  "844424931190177-526-m": {
+    "file": "kathbath/hindi/test/audio/526/844424931190177-526-m.wav",
+    "offset": 1612845380,
+    "csize": 176693,
+    "crc": 2002455556,
+    "size": 194012,
+    "method": 8
+  },
+  "844424931190219-526-m": {
+    "file": "kathbath/hindi/test/audio/526/844424931190219-526-m.wav",
+    "offset": 1616345030,
+    "csize": 237202,
+    "crc": 125051983,
+    "size": 261628,
+    "method": 8
+  },
+  "844424931190179-526-m": {
+    "file": "kathbath/hindi/test/audio/526/844424931190179-526-m.wav",
+    "offset": 1622175335,
+    "csize": 183629,
+    "crc": 813121035,
+    "size": 210358,
+    "method": 8
+  },
+  "844424931190230-526-m": {
+    "file": "kathbath/hindi/test/audio/526/844424931190230-526-m.wav",
+    "offset": 1613651213,
+    "csize": 175987,
+    "crc": 2204227589,
+    "size": 199212,
+    "method": 8
+  },
+  "844424932735015-645-f": {
+    "file": "kathbath/hindi/test_known/audio/645/844424932735015-645-f.wav",
+    "offset": 1928217315,
+    "csize": 100291,
+    "crc": 4175396043,
+    "size": 122680,
+    "method": 8
+  },
+  "844424932758656-645-f": {
+    "file": "kathbath/hindi/test_known/audio/645/844424932758656-645-f.wav",
+    "offset": 1916675133,
+    "csize": 140639,
+    "crc": 842659770,
+    "size": 167262,
+    "method": 8
+  },
+  "844424932701693-645-f": {
+    "file": "kathbath/hindi/test_known/audio/645/844424932701693-645-f.wav",
+    "offset": 1921522012,
+    "csize": 72941,
+    "crc": 967042642,
+    "size": 95930,
+    "method": 8
+  },
+  "844424932608569-645-f": {
+    "file": "kathbath/hindi/test_known/audio/645/844424932608569-645-f.wav",
+    "offset": 1918054335,
+    "csize": 97584,
+    "crc": 2128390588,
+    "size": 128624,
+    "method": 8
+  },
+  "844424932735076-645-f": {
+    "file": "kathbath/hindi/test_known/audio/645/844424932735076-645-f.wav",
+    "offset": 1926281005,
+    "csize": 95211,
+    "crc": 4177916365,
+    "size": 123422,
+    "method": 8
+  },
+  "844424930739095-99-m": {
+    "file": "kathbath/bengali/test_known/audio/99/844424930739095-99-m.wav",
+    "offset": 7360050587,
+    "csize": 230891,
+    "crc": 2213466319,
+    "size": 304724,
+    "method": 8
+  },
+  "844424930681314-99-m": {
+    "file": "kathbath/bengali/test_known/audio/99/844424930681314-99-m.wav",
+    "offset": 7330318200,
+    "csize": 225838,
+    "crc": 2053907538,
+    "size": 286148,
+    "method": 8
+  },
+  "844424930673769-99-m": {
+    "file": "kathbath/bengali/test_known/audio/99/844424930673769-99-m.wav",
+    "offset": 7335470526,
+    "csize": 156677,
+    "crc": 2809893685,
+    "size": 207386,
+    "method": 8
+  },
+  "844424930681231-99-m": {
+    "file": "kathbath/bengali/test_known/audio/99/844424930681231-99-m.wav",
+    "offset": 7330092785,
+    "csize": 225296,
+    "crc": 2412544216,
+    "size": 350050,
+    "method": 8
+  },
+  "844424930673774-99-m": {
+    "file": "kathbath/bengali/test_known/audio/99/844424930673774-99-m.wav",
+    "offset": 7339757560,
+    "csize": 178084,
+    "crc": 1528580527,
+    "size": 245282,
+    "method": 8
+  },
+  "844424930504308-1048-m": {
+    "file": "kathbath/bengali/test_known/audio/1048/844424930504308-1048-m.wav",
+    "offset": 7456373327,
+    "csize": 124645,
+    "crc": 2595129001,
+    "size": 177664,
+    "method": 8
+  },
+  "844424930504305-1048-m": {
+    "file": "kathbath/bengali/test_known/audio/1048/844424930504305-1048-m.wav",
+    "offset": 7456498095,
+    "csize": 157938,
+    "crc": 2695203964,
+    "size": 239336,
+    "method": 8
+  },
+  "844424930504303-1048-m": {
+    "file": "kathbath/bengali/test_known/audio/1048/844424930504303-1048-m.wav",
+    "offset": 7456656156,
+    "csize": 143179,
+    "crc": 2804189454,
+    "size": 260142,
+    "method": 8
+  },
+  "844424930504302-1048-m": {
+    "file": "kathbath/bengali/test_known/audio/1048/844424930504302-1048-m.wav",
+    "offset": 7456917482,
+    "csize": 211390,
+    "crc": 3618272760,
+    "size": 293578,
+    "method": 8
+  },
+  "844424930504309-1048-m": {
+    "file": "kathbath/bengali/test_known/audio/1048/844424930504309-1048-m.wav",
+    "offset": 7456161350,
+    "csize": 211854,
+    "crc": 3077263279,
+    "size": 298036,
+    "method": 8
+  },
+  "844424930773584-372-m": {
+    "file": "kathbath/bengali/test/audio/372/844424930773584-372-m.wav",
+    "offset": 7108820120,
+    "csize": 175276,
+    "crc": 1089820541,
+    "size": 211102,
+    "method": 8
+  },
+  "844424930773540-372-m": {
+    "file": "kathbath/bengali/test/audio/372/844424930773540-372-m.wav",
+    "offset": 7115141278,
+    "csize": 207588,
+    "crc": 1532133064,
+    "size": 256426,
+    "method": 8
+  },
+  "844424930693488-372-m": {
+    "file": "kathbath/bengali/test/audio/372/844424930693488-372-m.wav",
+    "offset": 7124285345,
+    "csize": 187064,
+    "crc": 1398433368,
+    "size": 243052,
+    "method": 8
+  },
+  "844424930773507-372-m": {
+    "file": "kathbath/bengali/test/audio/372/844424930773507-372-m.wav",
+    "offset": 7123021356,
+    "csize": 177049,
+    "crc": 1632251900,
+    "size": 210358,
+    "method": 8
+  },
+  "844424930773549-372-m": {
+    "file": "kathbath/bengali/test/audio/372/844424930773549-372-m.wav",
+    "offset": 7128203057,
+    "csize": 188337,
+    "crc": 349724929,
+    "size": 216302,
+    "method": 8
+  },
+  "844424932644419-858-f": {
+    "file": "kathbath/bengali/test_known/audio/858/844424932644419-858-f.wav",
+    "offset": 7393907593,
+    "csize": 118639,
+    "crc": 2137509520,
+    "size": 147944,
+    "method": 8
+  },
+  "844424932478250-858-f": {
+    "file": "kathbath/bengali/test_known/audio/858/844424932478250-858-f.wav",
+    "offset": 7397062259,
+    "csize": 96361,
+    "crc": 2991532276,
+    "size": 124166,
+    "method": 8
+  },
+  "844424931189895-858-f": {
+    "file": "kathbath/bengali/test_known/audio/858/844424931189895-858-f.wav",
+    "offset": 7394978753,
+    "csize": 102100,
+    "crc": 3799174954,
+    "size": 123422,
+    "method": 8
+  },
+  "844424930855693-858-f": {
+    "file": "kathbath/bengali/test_known/audio/858/844424930855693-858-f.wav",
+    "offset": 7406287520,
+    "csize": 229054,
+    "crc": 972664166,
+    "size": 272030,
+    "method": 8
+  },
+  "844424931025668-858-f": {
+    "file": "kathbath/bengali/test_known/audio/858/844424931025668-858-f.wav",
+    "offset": 7403105173,
+    "csize": 133316,
+    "crc": 1825893808,
+    "size": 159088,
+    "method": 8
+  },
+  "844424931425389-790-f": {
+    "file": "kathbath/bengali/test_known/audio/790/844424931425389-790-f.wav",
+    "offset": 7231010063,
+    "csize": 135069,
+    "crc": 3669700230,
+    "size": 147944,
+    "method": 8
+  },
+  "844424931279771-790-f": {
+    "file": "kathbath/bengali/test_known/audio/790/844424931279771-790-f.wav",
+    "offset": 7241451789,
+    "csize": 136702,
+    "crc": 2271969778,
+    "size": 147944,
+    "method": 8
+  },
+  "844424931425408-790-f": {
+    "file": "kathbath/bengali/test_known/audio/790/844424931425408-790-f.wav",
+    "offset": 7243965376,
+    "csize": 123690,
+    "crc": 3741047592,
+    "size": 139770,
+    "method": 8
+  },
+  "844424930968779-790-f": {
+    "file": "kathbath/bengali/test_known/audio/790/844424930968779-790-f.wav",
+    "offset": 7246611112,
+    "csize": 156010,
+    "crc": 3020552511,
+    "size": 205156,
+    "method": 8
+  },
+  "844424931273578-790-f": {
+    "file": "kathbath/bengali/test_known/audio/790/844424931273578-790-f.wav",
+    "offset": 7227746531,
+    "csize": 173946,
+    "crc": 3180988186,
+    "size": 199212,
+    "method": 8
+  },
+  "844424930627045-210-m": {
+    "file": "kathbath/bengali/test/audio/210/844424930627045-210-m.wav",
+    "offset": 6971872840,
+    "csize": 152658,
+    "crc": 4169670685,
+    "size": 185094,
+    "method": 8
+  },
+  "844424930627015-210-m": {
+    "file": "kathbath/bengali/test/audio/210/844424930627015-210-m.wav",
+    "offset": 6966374972,
+    "csize": 146489,
+    "crc": 2878467218,
+    "size": 176178,
+    "method": 8
+  },
+  "844424930470445-210-m": {
+    "file": "kathbath/bengali/test/audio/210/844424930470445-210-m.wav",
+    "offset": 6981306759,
+    "csize": 175542,
+    "crc": 3941723858,
+    "size": 199956,
+    "method": 8
+  },
+  "844424930470355-210-m": {
+    "file": "kathbath/bengali/test/audio/210/844424930470355-210-m.wav",
+    "offset": 6978472153,
+    "csize": 171396,
+    "crc": 648509332,
+    "size": 195498,
+    "method": 8
+  },
+  "844424930470434-210-m": {
+    "file": "kathbath/bengali/test/audio/210/844424930470434-210-m.wav",
+    "offset": 6980781199,
+    "csize": 138614,
+    "crc": 2404758548,
+    "size": 169492,
+    "method": 8
+  },
+  "844424930436701-253-m": {
+    "file": "kathbath/bengali/test/audio/253/844424930436701-253-m.wav",
+    "offset": 6961395654,
+    "csize": 118183,
+    "crc": 1493539943,
+    "size": 138284,
+    "method": 8
+  },
+  "844424930436753-253-m": {
+    "file": "kathbath/bengali/test/audio/253/844424930436753-253-m.wav",
+    "offset": 6962744549,
+    "csize": 135801,
+    "crc": 3647164964,
+    "size": 159088,
+    "method": 8
+  },
+  "844424930436657-253-m": {
+    "file": "kathbath/bengali/test/audio/253/844424930436657-253-m.wav",
+    "offset": 6962880465,
+    "csize": 90625,
+    "crc": 4122694944,
+    "size": 110792,
+    "method": 8
+  },
+  "844424930436697-253-m": {
+    "file": "kathbath/bengali/test/audio/253/844424930436697-253-m.wav",
+    "offset": 6962002671,
+    "csize": 119820,
+    "crc": 4061048852,
+    "size": 139026,
+    "method": 8
+  },
+  "844424930436695-253-m": {
+    "file": "kathbath/bengali/test/audio/253/844424930436695-253-m.wav",
+    "offset": 6960648602,
+    "csize": 98745,
+    "crc": 4030246909,
+    "size": 116736,
+    "method": 8
+  },
+  "844424932360023-778-m": {
+    "file": "kathbath/bengali/test/audio/778/844424932360023-778-m.wav",
+    "offset": 6907733579,
+    "csize": 139155,
+    "crc": 2958807578,
+    "size": 166518,
+    "method": 8
+  },
+  "844424932360020-778-m": {
+    "file": "kathbath/bengali/test/audio/778/844424932360020-778-m.wav",
+    "offset": 6908708477,
+    "csize": 137700,
+    "crc": 776690355,
+    "size": 161318,
+    "method": 8
+  },
+  "844424932360035-778-m": {
+    "file": "kathbath/bengali/test/audio/778/844424932360035-778-m.wav",
+    "offset": 6908152402,
+    "csize": 155100,
+    "crc": 3125319898,
+    "size": 181380,
+    "method": 8
+  },
+  "844424932360021-778-m": {
+    "file": "kathbath/bengali/test/audio/778/844424932360021-778-m.wav",
+    "offset": 6907371809,
+    "csize": 119728,
+    "crc": 1478588678,
+    "size": 141998,
+    "method": 8
+  },
+  "844424932360024-778-m": {
+    "file": "kathbath/bengali/test/audio/778/844424932360024-778-m.wav",
+    "offset": 6909573074,
+    "csize": 159067,
+    "crc": 1706859176,
+    "size": 201442,
+    "method": 8
+  },
+  "844424932426756-37-f": {
+    "file": "kathbath/bengali/test/audio/37/844424932426756-37-f.wav",
+    "offset": 6914576590,
+    "csize": 132106,
+    "crc": 1010953580,
+    "size": 154630,
+    "method": 8
+  },
+  "844424932405196-37-f": {
+    "file": "kathbath/bengali/test/audio/37/844424932405196-37-f.wav",
+    "offset": 6913608470,
+    "csize": 121073,
+    "crc": 60268150,
+    "size": 135312,
+    "method": 8
+  },
+  "844424932394618-37-f": {
+    "file": "kathbath/bengali/test/audio/37/844424932394618-37-f.wav",
+    "offset": 6910316604,
+    "csize": 159127,
+    "crc": 950438104,
+    "size": 179150,
+    "method": 8
+  },
+  "844424932426776-37-f": {
+    "file": "kathbath/bengali/test/audio/37/844424932426776-37-f.wav",
+    "offset": 6915542623,
+    "csize": 183920,
+    "crc": 1322764649,
+    "size": 221504,
+    "method": 8
+  },
+  "844424932394645-37-f": {
+    "file": "kathbath/bengali/test/audio/37/844424932394645-37-f.wav",
+    "offset": 6919129731,
+    "csize": 161681,
+    "crc": 2861875440,
+    "size": 179150,
+    "method": 8
+  },
+  "844424930994253-428-f": {
+    "file": "kathbath/bengali/test_known/audio/428/844424930994253-428-f.wav",
+    "offset": 7540071651,
+    "csize": 170941,
+    "crc": 1037305881,
+    "size": 223732,
+    "method": 8
+  },
+  "844424930870026-428-f": {
+    "file": "kathbath/bengali/test_known/audio/428/844424930870026-428-f.wav",
+    "offset": 7525192209,
+    "csize": 139671,
+    "crc": 881614776,
+    "size": 173950,
+    "method": 8
+  },
+  "844424931421259-428-f": {
+    "file": "kathbath/bengali/test_known/audio/428/844424931421259-428-f.wav",
+    "offset": 7528864583,
+    "csize": 156578,
+    "crc": 3171563538,
+    "size": 185094,
+    "method": 8
+  },
+  "844424930870490-428-f": {
+    "file": "kathbath/bengali/test_known/audio/428/844424930870490-428-f.wav",
+    "offset": 7538337191,
+    "csize": 145551,
+    "crc": 1693529205,
+    "size": 177664,
+    "method": 8
+  },
+  "844424931018414-428-f": {
+    "file": "kathbath/bengali/test_known/audio/428/844424931018414-428-f.wav",
+    "offset": 7536597622,
+    "csize": 142600,
+    "crc": 1120207102,
+    "size": 173206,
+    "method": 8
+  },
+  "844424930500954-1161-m": {
+    "file": "kathbath/bengali/test/audio/1161/844424930500954-1161-m.wav",
+    "offset": 7160820739,
+    "csize": 163762,
+    "crc": 297074420,
+    "size": 185094,
+    "method": 8
+  },
+  "844424930464169-1161-m": {
+    "file": "kathbath/bengali/test/audio/1161/844424930464169-1161-m.wav",
+    "offset": 7149143377,
+    "csize": 100312,
+    "crc": 530846736,
+    "size": 110792,
+    "method": 8
+  },
+  "844424930464188-1161-m": {
+    "file": "kathbath/bengali/test/audio/1161/844424930464188-1161-m.wav",
+    "offset": 7152852078,
+    "csize": 116828,
+    "crc": 2333396299,
+    "size": 127880,
+    "method": 8
+  },
+  "844424930550866-1161-m": {
+    "file": "kathbath/bengali/test/audio/1161/844424930550866-1161-m.wav",
+    "offset": 7151536903,
+    "csize": 200962,
+    "crc": 615821754,
+    "size": 225962,
+    "method": 8
+  },
+  "844424930500921-1161-m": {
+    "file": "kathbath/bengali/test/audio/1161/844424930500921-1161-m.wav",
+    "offset": 7161374727,
+    "csize": 116457,
+    "crc": 1795882170,
+    "size": 133082,
+    "method": 8
+  },
+  "844424930773715-711-f": {
+    "file": "kathbath/bengali/test_known/audio/711/844424930773715-711-f.wav",
+    "offset": 7567592443,
+    "csize": 184338,
+    "crc": 2091252943,
+    "size": 231164,
+    "method": 8
+  },
+  "844424931072163-711-f": {
+    "file": "kathbath/bengali/test_known/audio/711/844424931072163-711-f.wav",
+    "offset": 7567776902,
+    "csize": 161844,
+    "crc": 524774241,
+    "size": 211102,
+    "method": 8
+  },
+  "844424931519960-711-f": {
+    "file": "kathbath/bengali/test_known/audio/711/844424931519960-711-f.wav",
+    "offset": 7559100702,
+    "csize": 122491,
+    "crc": 2995361632,
+    "size": 165032,
+    "method": 8
+  },
+  "844424931085716-711-f": {
+    "file": "kathbath/bengali/test_known/audio/711/844424931085716-711-f.wav",
+    "offset": 7567124567,
+    "csize": 103899,
+    "crc": 2410737757,
+    "size": 141256,
+    "method": 8
+  },
+  "844424931531224-711-f": {
+    "file": "kathbath/bengali/test_known/audio/711/844424931531224-711-f.wav",
+    "offset": 7550937853,
+    "csize": 122860,
+    "crc": 921793814,
+    "size": 154630,
+    "method": 8
+  },
+  "844424930561019-652-f": {
+    "file": "kathbath/bengali/test_known/audio/652/844424930561019-652-f.wav",
+    "offset": 7455521754,
+    "csize": 152585,
+    "crc": 2876707567,
+    "size": 178408,
+    "method": 8
+  },
+  "844424932422588-652-f": {
+    "file": "kathbath/bengali/test_known/audio/652/844424932422588-652-f.wav",
+    "offset": 7455873400,
+    "csize": 122573,
+    "crc": 438163465,
+    "size": 147200,
+    "method": 8
+  },
+  "844424932475606-652-f": {
+    "file": "kathbath/bengali/test_known/audio/652/844424932475606-652-f.wav",
+    "offset": 7437822903,
+    "csize": 135091,
+    "crc": 2480763034,
+    "size": 163546,
+    "method": 8
+  },
+  "844424930561070-652-f": {
+    "file": "kathbath/bengali/test_known/audio/652/844424930561070-652-f.wav",
+    "offset": 7447434507,
+    "csize": 152296,
+    "crc": 1396327280,
+    "size": 179894,
+    "method": 8
+  },
+  "844424931573788-652-f": {
+    "file": "kathbath/bengali/test_known/audio/652/844424931573788-652-f.wav",
+    "offset": 7455001206,
+    "csize": 311371,
+    "crc": 2669344855,
+    "size": 371598,
+    "method": 8
+  },
+  "844424931382777-1116-f": {
+    "file": "kathbath/bengali/test/audio/1116/844424931382777-1116-f.wav",
+    "offset": 7066712891,
+    "csize": 134875,
+    "crc": 3284095060,
+    "size": 152402,
+    "method": 8
+  },
+  "844424931185318-1116-f": {
+    "file": "kathbath/bengali/test/audio/1116/844424931185318-1116-f.wav",
+    "offset": 7067544899,
+    "csize": 151667,
+    "crc": 460779229,
+    "size": 173950,
+    "method": 8
+  },
+  "844424931309468-1116-f": {
+    "file": "kathbath/bengali/test/audio/1116/844424931309468-1116-f.wav",
+    "offset": 7073728271,
+    "csize": 135970,
+    "crc": 2769854275,
+    "size": 148686,
+    "method": 8
+  },
+  "844424931382766-1116-f": {
+    "file": "kathbath/bengali/test/audio/1116/844424931382766-1116-f.wav",
+    "offset": 7063205853,
+    "csize": 202767,
+    "crc": 234676301,
+    "size": 232650,
+    "method": 8
+  },
+  "844424931309514-1116-f": {
+    "file": "kathbath/bengali/test/audio/1116/844424931309514-1116-f.wav",
+    "offset": 7067329893,
+    "csize": 214889,
+    "crc": 1121815471,
+    "size": 237108,
+    "method": 8
+  },
+  "844424930940976-417-m": {
+    "file": "kathbath/bengali/test/audio/417/844424930940976-417-m.wav",
+    "offset": 7005698220,
+    "csize": 186494,
+    "crc": 3283148164,
+    "size": 229678,
+    "method": 8
+  },
+  "844424930940966-417-m": {
+    "file": "kathbath/bengali/test/audio/417/844424930940966-417-m.wav",
+    "offset": 7001642761,
+    "csize": 221862,
+    "crc": 1633944891,
+    "size": 289120,
+    "method": 8
+  },
+  "844424931279005-417-m": {
+    "file": "kathbath/bengali/test/audio/417/844424931279005-417-m.wav",
+    "offset": 7011512438,
+    "csize": 170827,
+    "crc": 3088029383,
+    "size": 221504,
+    "method": 8
+  },
+  "844424930940969-417-m": {
+    "file": "kathbath/bengali/test/audio/417/844424930940969-417-m.wav",
+    "offset": 7009729643,
+    "csize": 149865,
+    "crc": 2003560629,
+    "size": 188810,
+    "method": 8
+  },
+  "844424930940988-417-m": {
+    "file": "kathbath/bengali/test/audio/417/844424930940988-417-m.wav",
+    "offset": 7008720797,
+    "csize": 223343,
+    "crc": 3633854912,
+    "size": 260884,
+    "method": 8
+  },
+  "844424930841731-70-f": {
+    "file": "kathbath/bengali/test/audio/70/844424930841731-70-f.wav",
+    "offset": 6989578461,
+    "csize": 228968,
+    "crc": 2168964291,
+    "size": 316612,
+    "method": 8
+  },
+  "844424930841735-70-f": {
+    "file": "kathbath/bengali/test/audio/70/844424930841735-70-f.wav",
+    "offset": 6990682576,
+    "csize": 236449,
+    "crc": 635295543,
+    "size": 335188,
+    "method": 8
+  },
+  "844424930841730-70-f": {
+    "file": "kathbath/bengali/test/audio/70/844424930841730-70-f.wav",
+    "offset": 6989354057,
+    "csize": 224291,
+    "crc": 413610219,
+    "size": 299522,
+    "method": 8
+  },
+  "844424930841745-70-f": {
+    "file": "kathbath/bengali/test/audio/70/844424930841745-70-f.wav",
+    "offset": 6995656632,
+    "csize": 302781,
+    "crc": 825585234,
+    "size": 414694,
+    "method": 8
+  },
+  "844424930841747-70-f": {
+    "file": "kathbath/bengali/test/audio/70/844424930841747-70-f.wav",
+    "offset": 6990919138,
+    "csize": 291464,
+    "crc": 1922370071,
+    "size": 390916,
+    "method": 8
+  },
+  "844424932425960-1175-f": {
+    "file": "kathbath/bengali/test_known/audio/1175/844424932425960-1175-f.wav",
+    "offset": 7420587730,
+    "csize": 194460,
+    "crc": 3634123515,
+    "size": 253454,
+    "method": 8
+  },
+  "844424932387654-1175-f": {
+    "file": "kathbath/bengali/test_known/audio/1175/844424932387654-1175-f.wav",
+    "offset": 7416669912,
+    "csize": 191844,
+    "crc": 3194007326,
+    "size": 234878,
+    "method": 8
+  },
+  "844424932389460-1175-f": {
+    "file": "kathbath/bengali/test_known/audio/1175/844424932389460-1175-f.wav",
+    "offset": 7419590788,
+    "csize": 95700,
+    "crc": 859654061,
+    "size": 136054,
+    "method": 8
+  },
+  "844424930697798-1175-f": {
+    "file": "kathbath/bengali/test_known/audio/1175/844424930697798-1175-f.wav",
+    "offset": 7430180284,
+    "csize": 208216,
+    "crc": 3118259441,
+    "size": 238594,
+    "method": 8
+  },
+  "844424930935383-1175-f": {
+    "file": "kathbath/bengali/test_known/audio/1175/844424930935383-1175-f.wav",
+    "offset": 7412350952,
+    "csize": 272967,
+    "crc": 2260229208,
+    "size": 313640,
+    "method": 8
+  },
+  "844424930757975-661-f": {
+    "file": "kathbath/bengali/test/audio/661/844424930757975-661-f.wav",
+    "offset": 7174421358,
+    "csize": 147573,
+    "crc": 2745498383,
+    "size": 177664,
+    "method": 8
+  },
+  "844424930757954-661-f": {
+    "file": "kathbath/bengali/test/audio/661/844424930757954-661-f.wav",
+    "offset": 7169347440,
+    "csize": 242399,
+    "crc": 3184044791,
+    "size": 301752,
+    "method": 8
+  },
+  "844424930757926-661-f": {
+    "file": "kathbath/bengali/test/audio/661/844424930757926-661-f.wav",
+    "offset": 7171895343,
+    "csize": 346786,
+    "crc": 1154590552,
+    "size": 425840,
+    "method": 8
+  },
+  "844424930757909-661-f": {
+    "file": "kathbath/bengali/test/audio/661/844424930757909-661-f.wav",
+    "offset": 7167544151,
+    "csize": 147636,
+    "crc": 1098962052,
+    "size": 189554,
+    "method": 8
+  },
+  "844424930757897-661-f": {
+    "file": "kathbath/bengali/test/audio/661/844424930757897-661-f.wav",
+    "offset": 7170414347,
+    "csize": 374881,
+    "crc": 3034108837,
+    "size": 453332,
+    "method": 8
+  }
+}

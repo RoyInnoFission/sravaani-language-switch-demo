@@ -1,0 +1,6 @@
+# Benchmark locks include the exact byte representation of detector sources and references.
+*.py text eol=lf
+.local-demo/acoustic-experiment/references.json -text whitespace=trailing-space,cr-at-eol
+*.wav binary
+*.npz binary
+*.cmd text eol=crlf

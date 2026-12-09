@@ -1,0 +1,270 @@
+{
+  "detector": "SraVaani acoustic linear probe (offline)",
+  "recordings": [
+    {
+      "file": ".local-demo\\acoustic-experiment\\audio\\844424930785976-219-f.wav",
+      "initial_language": "bn",
+      "duration_s": 7.3375,
+      "events": [
+        {
+          "type": "span",
+          "language": "bn",
+          "start_s": 0.0,
+          "end_s": 7.3375,
+          "text": "সলমাননেরের পহেলা পেহেলা পেয়ার হ্য গানে দুর্দান্ত নেজে তুমুল গতিতে ভিডিও ছড়িয়েছে সোশ্যাল মিডিয়ায়"
+        }
+      ]
+    },
+    {
+      "file": ".local-demo\\acoustic-experiment\\audio\\844424931083213-219-f.wav",
+      "initial_language": "bn",
+      "duration_s": 6.106875,
+      "events": [
+        {
+          "type": "span",
+          "language": "bn",
+          "start_s": 0.0,
+          "end_s": 6.106875,
+          "text": "এমপির করোনাভাইরাসে আক্রান্তের বিষয়টি নিশ্চিত করে জেলা সিভিল সার্জন ডা"
+        }
+      ]
+    },
+    {
+      "file": ".local-demo\\acoustic-experiment\\audio\\844424931167545-219-f.wav",
+      "initial_language": "bn",
+      "duration_s": 4.3885625,
+      "events": [
+        {
+          "type": "span",
+          "language": "bn",
+          "start_s": 0.0,
+          "end_s": 4.3885625,
+          "text": "তিন বল বাকি থাকতেই চার উইকেট হারিয়ে লক্ষ্যে পৌঁছে গেল"
+        }
+      ]
+    },
+    {
+      "file": ".local-demo\\acoustic-experiment\\audio\\844424930792645-188-m.wav",
+      "initial_language": "bn",
+      "duration_s": 4.8994375,
+      "events": [
+        {
+          "type": "span",
+          "language": "bn",
+          "start_s": 0.0,
+          "end_s": 4.8994375,
+          "text": "আর শাহরুখ খানের দিলওয়ালে দুলহনিয়া লে যায়গে সিনেমা দেখেছিলেন"
+        }
+      ]
+    },
+    {
+      "file": ".local-demo\\acoustic-experiment\\audio\\844424930746799-188-m.wav",
+      "initial_language": "bn",
+      "duration_s": 6.94275,
+      "events": [
+        {
+          "type": "span",
+          "language": "bn",
+          "start_s": 0.0,
+          "end_s": 6.94275,
+          "text": "নন্দন কলাক্ষেত্রের নাচের মধ্যে দিয়ে গতকাল বিকেলে সোহরাওয়ার্দী উদ্যানের মুক্তমঞ্চে"
+        }
+      ]
+    },
+    {
+      "file": ".local-demo\\acoustic-experiment\\audio\\844424930792608-188-m.wav",
+      "initial_language": "bn",
+      "duration_s": 6.0604375,
+      "events": [
+        {
+          "type": "span",
+          "language": "bn",
+          "start_s": 0.0,
+          "end_s": 6.0604375,
+          "text": "প্রধান উপদেষ্টা হিসেবে রয়েছে হাবের ইসির সদস্য বীর মুক্তিযোদ্ধা মো"
+        }
+      ]
+    },
+    {
+      "file": ".local-demo\\acoustic-experiment\\audio\\844424932339724-1174-m.wav",
+      "initial_language": "bn",
+      "duration_s": 5.6656875,
+      "events": [
+        {
+          "type": "span",
+          "language": "bn",
+          "start_s": 0.0,
+          "end_s": 5.6656875,
+          "text": "লোকসভা ভোটের প্রচার পূর্বে রাহুল গান্ধীর স্লোগান তুলেছিলেন চৌকিদার চোরহায়"
+        }
+      ]
+    },
+    {
+      "file": ".local-demo\\acoustic-experiment\\audio\\844424930625693-1174-m.wav",
+      "initial_language": "bn",
+      "duration_s": 7.73225,
+      "events": [
+        {
+          "type": "span",
+          "language": "bn",
+          "start_s": 0.0,
+          "end_s": 7.73225,
+          "text": "ওই প্রকল্পটি বাস্তবায়িত হলে পুরো মহিষখালীর চিত্র পাল্টে যাবে বলেও স্থানীয় জনসাধারণ অভিমত ব্যক্ত করেন"
+        }
+      ]
+    },
+    {
+      "file": ".local-demo\\acoustic-experiment\\audio\\844424932435605-1174-m.wav",
+      "initial_language": "bn",
+      "duration_s": 4.0403125,
+      "events": [
+        {
+          "type": "span",
+          "language": "bn",
+          "start_s": 0.0,
+          "end_s": 4.0403125,
+          "text": "ইন্দিরা গান্ধী হত্যাকাণ্ড নিয়ে ছবি নিষিদ্ধ করতে পারে স্বরাষ্ট্রমন্ত্রক"
+        }
+      ]
+    },
+    {
+      "file": ".local-demo\\acoustic-experiment\\audio\\844424931233748-278-m.wav",
+      "initial_language": "bn",
+      "duration_s": 7.175,
+      "events": [
+        {
+          "type": "span",
+          "language": "bn",
+          "start_s": 0.0,
+          "end_s": 5.28,
+          "text": "কংগ্রেসের মুখপাত্র রণদীপ সিং সুরজেওয়ালা এরপরই টুইট করে লেখেন"
+        },
+        {
+          "type": "switch",
+          "from": "bn",
+          "to": "hi",
+          "boundary_s": 5.28
+        },
+        {
+          "type": "span",
+          "language": "hi",
+          "start_s": 5.28,
+          "end_s": 7.175,
+          "text": "मोदी है तो सब है"
+        }
+      ]
+    },
+    {
+      "file": ".local-demo\\acoustic-experiment\\audio\\844424931422257-278-m.wav",
+      "initial_language": "bn",
+      "duration_s": 6.5480625,
+      "events": [
+        {
+          "type": "span",
+          "language": "bn",
+          "start_s": 0.0,
+          "end_s": 6.5480625,
+          "text": "ঘটনায় জড়িতদের পুলিশ এখনও চিহ্নিত করতে পারেনি বলে জানিয়েছেন সদর মডেল থানার ওসি মো"
+        }
+      ]
+    },
+    {
+      "file": ".local-demo\\acoustic-experiment\\audio\\844424930648624-278-m.wav",
+      "initial_language": "bn",
+      "duration_s": 4.3189375,
+      "events": [
+        {
+          "type": "span",
+          "language": "bn",
+          "start_s": 0.0,
+          "end_s": 4.3189375,
+          "text": "একটি বাসের জন্য অপেক্ষা করা মাত্র দুটি দাদু এখানে দেখার মতো কিছু নেই"
+        }
+      ]
+    },
+    {
+      "file": ".local-demo\\acoustic-experiment\\audio\\844424931064260-481-f.wav",
+      "initial_language": "hi",
+      "duration_s": 3.9938125,
+      "events": [
+        {
+          "type": "span",
+          "language": "hi",
+          "start_s": 0.0,
+          "end_s": 3.9938125,
+          "text": "ऐसे में कांग्रेस एकला चलो का नारा दे सकती है"
+        }
+      ]
+    },
+    {
+      "file": ".local-demo\\acoustic-experiment\\audio\\844424931187317-481-f.wav",
+      "initial_language": "hi",
+      "duration_s": 4.1099375,
+      "events": [
+        {
+          "type": "span",
+          "language": "hi",
+          "start_s": 0.0,
+          "end_s": 4.1099375,
+          "text": "गोल्फ में भी हाथ आजमा सकेंगे मुरथल विवी के छात्र"
+        }
+      ]
+    },
+    {
+      "file": ".local-demo\\acoustic-experiment\\audio\\844424931208484-481-f.wav",
+      "initial_language": "hi",
+      "duration_s": 4.2956875,
+      "events": [
+        {
+          "type": "span",
+          "language": "hi",
+          "start_s": 0.0,
+          "end_s": 4.2956875,
+          "text": "इम्तियाज ने इस फिल्म के लिए रणबीर से पहले सैफ को अप्रोच किया था"
+        }
+      ]
+    },
+    {
+      "file": ".local-demo\\acoustic-experiment\\audio\\844424930554286-502-m.wav",
+      "initial_language": "bn",
+      "duration_s": 5.3638125,
+      "events": [
+        {
+          "type": "span",
+          "language": "bn",
+          "start_s": 0.0,
+          "end_s": 5.3638125,
+          "text": "দুহাজার আঠারো সালেও বম্বে টকিজ দুই এবং সনে চিড়াইয়া ছবিতে দেখা যাবে ভূমিকে"
+        }
+      ]
+    },
+    {
+      "file": ".local-demo\\acoustic-experiment\\audio\\844424930935308-502-m.wav",
+      "initial_language": "bn",
+      "duration_s": 6.4319375,
+      "events": [
+        {
+          "type": "span",
+          "language": "bn",
+          "start_s": 0.0,
+          "end_s": 6.4319375,
+          "text": "কেরিয়ারের প্রথমদিকে অঞ্জন দত্তের পরিচালনায় বেশ কিছু ছবিতে অভিনয় করেছিলেন পরমব্রত"
+        }
+      ]
+    },
+    {
+      "file": ".local-demo\\acoustic-experiment\\audio\\844424930554246-502-m.wav",
+      "initial_language": "bn",
+      "duration_s": 7.639375,
+      "events": [
+        {
+          "type": "span",
+          "language": "bn",
+          "start_s": 0.0,
+          "end_s": 7.639375,
+          "text": "শফিকুর রহমান পাটোয়ারীর সভাপতিত্বে বিশেষ অতিথি হিসেবে বক্তব্য দেন আর্থিক প্রতিষ্ঠান বিভাগের সচিব মো"
+        }
+      ]
+    }
+  ]
+}

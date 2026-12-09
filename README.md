@@ -1,6 +1,30 @@
 # Hindi and Bengali call-language switching
 
-A local, CPU-only demo of a caller starting in Hindi or Bengali and switching languages during a recording. The default uses the official SraVaani 1.0 ONNX encoder, CTC head and SentencePiece tokenizer for both language evidence and transcription. The output includes a language and a time range for each transcribed segment. No hospital services or accounts are required to run the prepared demo.
+A local, CPU-only player for Hindi and Bengali speech. The microphone shows the detected language, a changing transcript in the corresponding script, and estimated switch times. Recording mode lets you listen to 18 public evaluation clips and compare three saved detector outputs. SraVaani 1.0 supplies the speech encoder, CTC head and tokenizer.
+
+## Open the microphone player
+
+On a new Windows checkout, first install the Python environment below. Download and extract the official SraVaani ONNX files for microphone inference. Recording replay needs only the Python environment and the files in this repository. [Model download](https://huggingface.co/ARTPARK-IISc/SraVaani-1.0#onnx-export)
+
+Double-click **Open live language player.cmd**, or run this from the repository directory.
+
+```powershell
+.\.venv\Scripts\python.exe playback/live_server.py --open
+```
+
+Choose your starting language, press **Start microphone**, allow access in Edge or Chrome, and speak when the status says **Listening**. Recent words and boundaries can change as more audio arrives. **Stop microphone** releases the input device and finishes the transcript. Microphone audio is processed in memory on the laptop. The service listens on `127.0.0.1:17863`.
+
+To build just the standalone replay window, run `.\.venv\Scripts\python.exe playback/build.py` and open **Language switch player.html** in the repository directory.
+
+## Results from the published version
+
+The held-out Kathbath evaluation has 10 reference switches across six readers, plus 12 controls. Within ±0.50 s, the recording demo caught 0/10 switches, the conservative acoustic setting caught 1/10, and the sensitive setting caught 6/10. The sensitive setting produced two false switches on the controls. Two of its timely new-language spans began with the exact expected word. [Per-speaker timestamps, first words and score definitions](.local-demo/acoustic-experiment/RESULTS.md)
+
+In a separate browser test, a recording played through a virtual microphone switched from Hindi to Bengali and back. The live detector placed the switches at 12.48 s and 19.20 s. The display changed at approximately 14.93 s and 20.38 s after capture started. These are measurements from one laptop and one test run. The microphone path shares each encoder pass between partial captions and language detection. Its decisions use 480 ms steps.
+
+The versioned Kathbath fixtures below `.local-demo` include the 18 replay recordings, 12 development recordings, public source identifiers, and the two small trained classifier heads. The WAVs are 16 kHz mono conversions. AI4Bharat provided the source recordings and transcripts. This project added switch-time estimates, detector output and scores. [Tahir Javed et al., IndicSUPERB](https://arxiv.org/abs/2208.11761) · [Kathbath dataset card](https://huggingface.co/datasets/ai4bharat/Kathbath) · [Upstream licensing notes](https://github.com/AI4Bharat/IndicSUPERB#license) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+For optional retraining, `.\.venv\Scripts\python.exe .local-demo/acoustic-experiment/data.py --from-manifest` fetches the 180 selected fitting and development recordings from the public Vistaar archive. The original fitting and calibration code is in `.local-demo/acoustic-experiment/train.py`. Use a separate checkout for retraining because the script writes new classifier weights. The historical FLEURS, audiobook and Common Voice commands further below refer to additional files on the prepared laptop.
 
 ## Run it on the prepared laptop
 
@@ -17,7 +41,7 @@ To run the five reference cases and evaluate the results, run these commands fro
 ```powershell
 .\.venv\Scripts\python.exe demo.py --input hi .local-demo/hi.wav --input bn .local-demo/bn.wav --input hi .local-demo/hi-bn.wav --input bn .local-demo/bn-hi.wav --input hi .local-demo/hi-bn-hi.wav --json .local-demo/sravaani-results.json
 .\.venv\Scripts\python.exe evaluate.py .local-demo/sravaani-results.json
-.\.venv\Scripts\python.exe -m unittest -v test_detector
+.\.venv\Scripts\python.exe -m unittest discover -v
 ```
 
 After recreating the samples on a fresh machine, use `hi-pcm.wav` and `bn-pcm.wav` for the two single-language controls. The joined filenames are the same.
@@ -41,14 +65,14 @@ New-Item -ItemType Directory -Force models | Out-Null
 .\.venv\Scripts\python.exe demo.py --input hi .local-demo/hi-bn-hi.wav
 ```
 
-The default model directory is `models/sravaani_onnx`. It must contain `encoder-sravaani.onnx`, `ctc-sravaani.onnx` and `tokenizer.model`. Use `--asr-model PATH` for a different location. Model files, audio, the virtual environment and local run outputs are excluded from Git by directory.
+The default model directory is `models/sravaani_onnx`. It must contain `encoder-sravaani.onnx`, `ctc-sravaani.onnx` and `tokenizer.model`. Use `--asr-model PATH` for a different location with `demo.py`. Git ignores the base model, virtual environment and local run outputs.
 
 ## How the switch is decided
 
 1. The router examines incoming audio in one-second steps and keeps up to three seconds of recent context. Voice activity detection ignores quiet windows. It initializes the active language from the caller's menu selection.
-2. SraVaani produces unrestricted CTC emissions for each short speech window. The detector counts collapsed letter-bearing pieces in each script. Two consecutive qualifying votes are needed to change language. Scores are proportions of pieces, not calibrated probabilities. A single borrowed or shared word can still be ambiguous.
-3. The router buffers recent samples until the decision settles. It estimates the boundary within the earlier audio, preferring a sustained low-energy pause near the transition when present. A span can carry an `unconfirmed_change` flag. An unsupported-language span is labelled `und` and has a null transcript.
-4. SraVaani transcribes each span again using tokens allowed for its assigned script. This keeps the output readable in Devanagari and Bengali. The mask does not establish that a word was correctly recognized. Long stretches can be emitted as multiple same-language spans. Silence can leave gaps at the start, end or between spans.
+2. SraVaani produces unrestricted CTC emissions. The detector counts letter-bearing token pieces by script after collapsing repeats. Two consecutive qualifying votes normally confirm a change. The native detector also rechecks a strong isolated vote using overlapping 1.5-second excerpts. Two strong votes for the new language, preceded by a vote for the active language, must place the transition inside a detected pause of at least 320 ms. These vote shares measure agreement among pieces. Short, uninterrupted or ambiguous insertions can still be missed.
+3. The router keeps recent PCM so it can place a confirmed switch earlier than the confirmation time. It looks for a pause before the first incoming vote. In continuous speech it estimates the transition from the centers of short windows that support the outgoing and incoming languages. It also tries this estimate first when the caller returns from a brief insertion. The energy-based cut remains a fallback. Adjacent language spans meet at the same sample. An unsupported-language span is labelled `und` and a tentative change can appear as an `unconfirmed_change` warning.
+4. SraVaani transcribes each span using tokens allowed for its assigned script. If the first CTC token of an incoming span is delayed by at least half a second, the decoder can reread up to 1.5 seconds of preceding audio. It prepends words only when all their estimated token emissions fall in the initially blank portion of the new span, with a 200 ms margin before the original first token. CTC emission times approximate word locations. Long stretches can produce multiple same-language spans.
 
 `boundary_s` and `confirmed_at_s` are offsets in the input recording. Their difference is how much later audio the detector needed to confirm the decision. They exclude CPU processing and playback time. This CLI replays files and finalizes the transcript after routing. Microphone integration and live-call latency require separate tests.
 
@@ -65,7 +89,7 @@ The two source recordings come from the Hindi and Bengali development splits of 
 
 Word error rate counts substitutions, insertions and deletions against whitespace-delimited reference words after NFC normalization, case folding and punctuation removal. Numerals and spelled-out numbers remain distinct. Reusing two clips in several orders tests boundary behavior. Natural switches by the same caller, shared vocabulary, noise and telephone-quality audio need separate evaluation.
 
-## Measured run on 9 December 2026
+## Original five-recording baseline
 
 | Recording | Detected sequence | Known joins (s) | Estimated boundaries (s) | Decision confirmed at (s) | Word errors / reference words |
 | --- | --- | --- | --- | --- | --- |
@@ -76,3 +100,96 @@ Word error rate counts substitutions, insertions and deletions against whitespac
 | Hindi, Bengali, Hindi | hi → bn → hi | 12.240, 18.840 | 12.130, 18.820 | 15.000, 22.000 | 8 / 71 |
 
 The four tested changes were confirmed after 2.76–3.40 seconds of additional recorded audio. The estimated boundaries fell within 110 ms of the joins. These fixtures were used during development and share the same underlying recordings. The results measure this demonstration only.
+
+## Rerun the 16-case FLEURS timing pilot
+
+On the prepared laptop, the manifest, audio, baseline predictions and scorer are in `.local-demo/fleurs-test-pilot`. The commands below replay the same recordings with SraVaani 1.0 on CPU. Only the starting language and WAV path are passed to the detector. The scorer reads the reference joins and transcripts after inference.
+
+```powershell
+$pilot = '.local-demo/fleurs-test-pilot'
+$cases = Get-Content -Raw -Encoding utf8 "$pilot/references.json" | ConvertFrom-Json
+$inputs = foreach ($case in $cases) { '--input'; $case.initial; $case.file }
+.\.venv\Scripts\python.exe demo.py @inputs --json "$pilot/predictions-current.json"
+.\.venv\Scripts\python.exe "$pilot/score.py" --predictions "$pilot/predictions-current.json" --output "$pilot/scorecard-current.json"
+.\.venv\Scripts\python.exe "$pilot/score.py" --predictions "$pilot/predictions.json" --output "$pilot/scorecard-baseline-audit.json"
+```
+
+A switch counts as a timing match when the direction is correct and the estimated boundary is within ±0.500 seconds of the file join. The scorer counts every predicted change, including changes to `und`. For the opening-word check it compares the start of the incoming transcript with the incoming reference using the same normalization as word error rate. Each scorecard includes the expected and recognized opening words for all eight switches.
+
+As a separate audio check, the scorer runs voice activity detection on each source recording in isolation. It checks whether the cut falls between the last detected speech in the outgoing clip and the first detected speech in the incoming clip. These speech times are estimates. The exact join times come from the sample lengths of the source files.
+
+### Earlier pause-based timing results
+
+| Measure | Original | Revised |
+| --- | ---: | ---: |
+| Correct-direction switches within ±0.500 s | 2/8 | 8/8 |
+| Median absolute timestamp error across all eight | 0.740 s | 0.204 s |
+| Largest absolute timestamp error | 4.710 s | 0.420 s |
+| Median confirmation delay from the reference join | 2.840 s | 2.840 s |
+| False switches in eight single-language controls (82.92 s) | 0 | 0 |
+| Cuts between the source clips' detected speech regions | 5/8 | 8/8 |
+| Exact first incoming word / first two / first three | 7/8 · 6/8 · 6/8 | 8/8 · 7/8 · 6/8 |
+| Word error rate on mixed recordings | 33/314 (10.5%) | 27/314 (8.6%) |
+
+All four Hindi-to-Bengali and all four Bengali-to-Hindi joins met the half-second target in the revised run. On `hi-bn-3.wav`, the estimate moved from 9.810 s to 5.364 s for a join at 5.100 s. The incoming transcript now starts with the reference words “পুলিশ সুপার”. Confirmation still occurred at 11.000 s. Both runs had three Hindi and thirteen Bengali word errors on the monolingual controls.
+
+This pilot reused eight source recordings and their joined versions during development. The joins include pauses. On the separate original Hindi → Bengali → Hindi demo, the pause-based timestamps were 12.164 s and 18.908 s. Its transcript had nine word errors across 71 reference words, compared with eight in the original run.
+
+## Short Hindi quote and Bengali opening words
+
+Run the two captioned dialogue excerpts, the same 16 FLEURS cases and the eight Common Voice controls offline from the prepared project folder.
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 .\.local-demo\run_switch_checks.py
+```
+
+In the film, a three-second window produced a strong Hindi vote at 8 s. The next window contained both languages, so the original two-vote rule discarded the quote. In the voice message the detector confirmed Bengali, but the old energy-based cut at 4.655 s skipped the captioned opening word at 3.009 s. The shorter-window checks and contextual decoding use only the starting language and audio at inference.
+
+| Recording and change | Caption onset | Estimated boundary | Confirmed at | Incoming transcript starts with |
+| --- | ---: | ---: | ---: | --- |
+| Film, Bengali → Hindi | 6.241 s | 6.080 s | 9.000 s | हाथ मुझे दे दो |
+| Film, Hindi → Bengali | 8.361 s | 8.000 s | 11.000 s | বইনি |
+| Voice message, Hindi → Bengali | 3.009 s | 2.750 s | 6.000 s | আমি |
+
+All three boundaries fall within half a second of the automatic captions. Both Bengali opening words match. The Hindi quote still omits the ambiguous initial caption word “এই”. The voice message ends with an unconfirmed-change warning. These two drama excerpts guided development and use provisional caption timings. Speaker identity has not been independently verified.
+
+| Regression check | Before the short-quote change | With the short-quote change |
+| --- | ---: | ---: |
+| Captioned dialogue switches within ±0.5 s | 0/3 | 3/3 |
+| FLEURS joined switches within ±0.5 s | 8/8 | 8/8 |
+| Correct first incoming words on FLEURS joins | 8/8 | 8/8 |
+| Word edits on the joined FLEURS transcripts | 27/314 | 27/314 |
+| Confirmed false switches on eight FLEURS controls (82.92 s) | 0 | 0 |
+| Confirmed false switches on eight Common Voice controls (43.38 s) | 0 | 0 |
+
+The offline replay saves every timestamp and transcript in `.local-demo/short-switch-all-predictions.json`. The per-recording scorecards are `open-hi-bn/enhanced-scorecard.json`, `fleurs-test-pilot/scorecard-short-switch.json` and `same-speaker-audit/short-switch-scorecard.json` under `.local-demo`.
+
+The idea of localized language evidence is related to work by Liu et al., who trained a model to align acoustic frames with token-level language labels. This demo uses shorter inference windows and token timings from the existing SraVaani 1.0 ONNX model. [Open-access paper](https://arxiv.org/html/2403.05887)
+
+## Rerun the same-narrator benchmark
+
+The local file demo can revise a brief switch once it hears the caller return to the preceding language. It uses strong SraVaani votes on both sides and checks at most two nearby phrases. For this additional check, voice activity locates short groups of speech separated by pauses. Several incoming-script pieces, at least two word beginnings, and agreement at the end of the phrase are required. The original rolling detector still handles continuous speech. File replay assigns language labels to transcript spans. It does not decide the bot's reply language.
+
+When a phrase passes the check, the spans meet 100 ms before incoming speech. The decoder retains the audio at the edges and uses a second view with more trailing silence to recheck the first word. An existing return boundary in voiced speech is protected. The JSON field `decode_end_s` marks the end of the shorter acoustic view when used. `confirmed_at_s` for a revised pair includes the later evidence needed to finalize it during replay.
+
+Run the prepared audiobook, dialogue, FLEURS and Common Voice checks offline:
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 .\.local-demo\onset-check\benchmark.py all
+.\.venv\Scripts\python.exe -X utf8 .\.local-demo\onset-check\compare.py
+```
+
+The first command verifies the frozen audiobook manifest and WAV checksums and writes new predictions alongside the earlier results. The second produces `.local-demo/onset-check/comparison.json`. The separate `oracle.py` in that directory compares full-context, phrase-only and padded recognition using estimated reference boundaries. The scored demo receives only the WAV and initial language.
+
+| On the prepared laptop | Before | After |
+| --- | ---: | ---: |
+| Audiobook switches within ±0.5 s | 0/10 | 8/10 |
+| Within-sentence subset within ±0.5 s | 0/6 | 4/6 |
+| Exact first incoming word on the audiobooks | 3/10 | 7/10 |
+| FLEURS joins within ±0.5 s | 8/8 | 8/8 |
+| Captioned dialogue switches within ±0.5 s | 3/3 | 3/3 |
+| False switches in 18 single-language controls, 160.30 s combined | 0 | 0 |
+
+The eight confirmed audiobook changes give 100% precision, 80% recall and 88.9% F1. Their median absolute error was 0.042 s. Final confirmation required a median of 3.91 s and a 95th percentile of 8.56 s of subsequent recorded audio. This file-based test excludes bot response generation. It took 134 s of wall time to process 143 s of audiobook audio on CPU.
+
+The two missed changes were into and out of the single Hindi word **कौआ**. Its isolated 0.42 s oracle crop produced **गवा** under Hindi decoding. Of the four detected Hindi entries, three opened with the expected word. The first refrain produced **तफा** for **तफात**. All four detected Bengali returns began with the expected word. The remaining Bengali opening, **বলছিল**, is present in a continuing Bengali span. Every earlier benchmark transcript and event matched the prior run. These two books share one narrator, use automatically aligned reference times, and guided this revision.

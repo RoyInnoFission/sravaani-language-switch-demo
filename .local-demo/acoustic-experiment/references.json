@@ -1,0 +1,341 @@
+[
+  {
+    "id": "844424930785976-219-f",
+    "speaker": "219",
+    "lang": "bn",
+    "kind": "mixed",
+    "text": "সলমনের পহেলা পহেলা প্যায়র হ্যায় গানে দুরন্ত নেচে তুমুল গতিতে ভিডিও ছড়িয়েছে সোশ্যাল মিডিয়ায়",
+    "source": "bengali/train-00015-of-00022.parquet",
+    "revision": "a33d2457cc7762e5e2605b94787ee2f9d2339d18",
+    "seconds": 7.3375,
+    "sha256": "c3d6e5d8b3f311963b24f09a7e316067ee11d5334f0beba07febf6029e359f72",
+    "references": [
+      {
+        "index": 1,
+        "from": "bn",
+        "to": "hi",
+        "at": 1.282,
+        "alternate_at": 1.282,
+        "accepted": [
+          "पहला",
+          "पहेला"
+        ]
+      },
+      {
+        "index": 5,
+        "from": "hi",
+        "to": "bn",
+        "at": 2.762,
+        "alternate_at": 2.762,
+        "accepted": [
+          "গানে"
+        ]
+      }
+    ],
+    "quote": "पहला पहला प्यार है",
+    "quote_index": 1,
+    "independent_decode": "salamaanerapeahelaapyeahelaapyaarahaayagaanedurdantanejetomuulagatitebhiddiochhaddiyechhesoshaalamiddiyaya"
+  },
+  {
+    "id": "844424931083213-219-f",
+    "speaker": "219",
+    "lang": "bn",
+    "kind": "control",
+    "text": "এমপির করোনাভাইরাসে আক্রান্তের বিষয়টি নিশ্চিত করে জেলা সিভিল সার্জন ডা",
+    "source": "bengali/train-00015-of-00022.parquet",
+    "revision": "a33d2457cc7762e5e2605b94787ee2f9d2339d18",
+    "seconds": 6.106875,
+    "sha256": "c3e0976147578d59622e3720fda0fe273bc36b28ddc7e4133ba555667d1d55a9",
+    "references": []
+  },
+  {
+    "id": "844424931167545-219-f",
+    "speaker": "219",
+    "lang": "bn",
+    "kind": "control",
+    "text": "তিন বল বাকি থাকতেই চার উইকেট হারিয়ে লক্ষ্যে পৌঁছে গেল",
+    "source": "bengali/train-00015-of-00022.parquet",
+    "revision": "a33d2457cc7762e5e2605b94787ee2f9d2339d18",
+    "seconds": 4.3885625,
+    "sha256": "9aa196b37d4a7d237ed429c1396242fa338e8dd548edd8e74930d31c05d4e08d",
+    "references": []
+  },
+  {
+    "id": "844424930792645-188-m",
+    "speaker": "188",
+    "lang": "bn",
+    "kind": "mixed",
+    "text": "আর শাহরুখ খানের দিলওয়ালে দুলহনিয়া লে জায়েঙ্গে সিনেমা দেখেছিলেন",
+    "source": "bengali/train-00021-of-00022.parquet",
+    "revision": "a33d2457cc7762e5e2605b94787ee2f9d2339d18",
+    "seconds": 4.8994375,
+    "sha256": "823dc7669889b4611cdcfa543f9ee51dd022ce7b87b591ea01e7e6d30e3304b6",
+    "references": [
+      {
+        "index": 3,
+        "from": "bn",
+        "to": "hi",
+        "at": 1.622,
+        "alternate_at": 1.622,
+        "accepted": [
+          "दिलवाले"
+        ]
+      },
+      {
+        "index": 7,
+        "from": "hi",
+        "to": "bn",
+        "at": 3.522,
+        "alternate_at": 3.522,
+        "accepted": [
+          "সিনেমা"
+        ]
+      }
+    ],
+    "quote": "दिलवाले दुल्हनिया ले जाएंगे",
+    "quote_index": 3,
+    "independent_decode": "aarasaaharukahaaneradilaoyaaledulahaniyaalejaayenggesinamaadekhechhilena"
+  },
+  {
+    "id": "844424930746799-188-m",
+    "speaker": "188",
+    "lang": "bn",
+    "kind": "control",
+    "text": "নন্দন কলাক্ষেত্রের নাচের মধ্য দিয়ে গতকাল বিকেলে সোহরাওয়ার্দী উদ্যানের মুক্তমঞ্চে",
+    "source": "bengali/train-00021-of-00022.parquet",
+    "revision": "a33d2457cc7762e5e2605b94787ee2f9d2339d18",
+    "seconds": 6.94275,
+    "sha256": "44d1114ab774ec86fd3266f93a5e784786cee2d409d2ec44f4f1f5e9382ca2a5",
+    "references": []
+  },
+  {
+    "id": "844424930792608-188-m",
+    "speaker": "188",
+    "lang": "bn",
+    "kind": "control",
+    "text": "প্রধান উপদেষ্টা হিসেবে রয়েছে হাবের ইসির সদস্য বীর মুক্তিযোদ্ধা মো",
+    "source": "bengali/train-00021-of-00022.parquet",
+    "revision": "a33d2457cc7762e5e2605b94787ee2f9d2339d18",
+    "seconds": 6.0604375,
+    "sha256": "7267beffd081908ff2eea64412e5fb48b6399d91df6282bb2f90099b601310e0",
+    "references": []
+  },
+  {
+    "id": "844424932339724-1174-m",
+    "speaker": "1174",
+    "lang": "bn",
+    "kind": "mixed",
+    "text": "লোকসভা ভোটের প্রচার পর্বে রাহুল গান্ধী স্লোগান তুলেছিলেন চৌকিদার চোর হ্যায়",
+    "source": "bengali/train-00018-of-00022.parquet",
+    "revision": "a33d2457cc7762e5e2605b94787ee2f9d2339d18",
+    "seconds": 5.6656875,
+    "sha256": "25e535164b40547a559add07246a5361c746bbdd9af583167a1c7cd6d47e7ca6",
+    "references": [
+      {
+        "index": 8,
+        "from": "bn",
+        "to": "hi",
+        "at": 4.262,
+        "alternate_at": 4.262,
+        "accepted": [
+          "चौकीदार"
+        ]
+      }
+    ],
+    "quote": "चौकीदार चोर है",
+    "quote_index": 8,
+    "independent_decode": "loksabhaavaghotterapracaaraporbiiraahulagaanthiicalogaantulechilencokidaarcorhaae"
+  },
+  {
+    "id": "844424930625693-1174-m",
+    "speaker": "1174",
+    "lang": "bn",
+    "kind": "control",
+    "text": "ওই প্রকল্পটি বাস্তবায়িত হলে পুরো মহেশখালীর চিত্র পাল্টে যাবে বলেও স্থানীয় জনসাধারণ অভিমত ব্যক্ত করেন।",
+    "source": "bengali/train-00018-of-00022.parquet",
+    "revision": "a33d2457cc7762e5e2605b94787ee2f9d2339d18",
+    "seconds": 7.73225,
+    "sha256": "5a86f4c264b3d91fea793903df161a37fa8379bad3a41dda7a09bb3d86566b80",
+    "references": []
+  },
+  {
+    "id": "844424932435605-1174-m",
+    "speaker": "1174",
+    "lang": "bn",
+    "kind": "control",
+    "text": "ইন্দিরা গান্ধী হত্যাকাণ্ড নিয়ে ছবি নিষিদ্ধ করতে পারে স্বরাষ্ট্র মন্ত্রক",
+    "source": "bengali/train-00018-of-00022.parquet",
+    "revision": "a33d2457cc7762e5e2605b94787ee2f9d2339d18",
+    "seconds": 4.0403125,
+    "sha256": "4064440c58b7b42d09338762378ea518699e701839592392620df041da734442",
+    "references": []
+  },
+  {
+    "id": "844424931233748-278-m",
+    "speaker": "278",
+    "lang": "bn",
+    "kind": "mixed",
+    "text": "কংগ্রেসের মুখপাত্র রনদীপ সিং সুরজেওয়ালা এরপরেই ট্যুইট করে লেখেন মোদি হ্যায় তো সব হ্যায়।",
+    "source": "bengali/train-00020-of-00022.parquet",
+    "revision": "a33d2457cc7762e5e2605b94787ee2f9d2339d18",
+    "seconds": 7.175,
+    "sha256": "0dd4b549dd1de73e7905de935e2a9d0f917f6d8bb0e876ca0b6e21c1026cf02f",
+    "references": [
+      {
+        "index": 9,
+        "from": "bn",
+        "to": "hi",
+        "at": 5.302,
+        "alternate_at": 5.302,
+        "accepted": [
+          "मोदी"
+        ]
+      }
+    ],
+    "quote": "मोदी है तो सब है",
+    "quote_index": 9,
+    "independent_decode": "kangresaramukhamaatrarandipsimsurajevalaaerpareittuittkorelekhenmadihayatosabhe"
+  },
+  {
+    "id": "844424931422257-278-m",
+    "speaker": "278",
+    "lang": "bn",
+    "kind": "control",
+    "text": "ঘটনায় জড়িতদের পুলিশ এখনো চিহ্নিত করতে পারেনি বলে জানিয়েছেন সদর মডেল থানার ওসি মো",
+    "source": "bengali/train-00020-of-00022.parquet",
+    "revision": "a33d2457cc7762e5e2605b94787ee2f9d2339d18",
+    "seconds": 6.5480625,
+    "sha256": "985053b8db368d89f915ed72f48a3096baf336fef4bc22b05ef8bdd6c438016e",
+    "references": []
+  },
+  {
+    "id": "844424930648624-278-m",
+    "speaker": "278",
+    "lang": "bn",
+    "kind": "control",
+    "text": "একটি বাসের জন্য অপেক্ষা করা মাত্র দুটি দাদু এখানে দেখার মতো কিছু নেই",
+    "source": "bengali/train-00020-of-00022.parquet",
+    "revision": "a33d2457cc7762e5e2605b94787ee2f9d2339d18",
+    "seconds": 4.3189375,
+    "sha256": "cd904ed2e6ba2bbb900b56d8689c3f0bbd41ae2df77f691a48c955f69f90a5f9",
+    "references": []
+  },
+  {
+    "id": "844424931064260-481-f",
+    "speaker": "481",
+    "lang": "hi",
+    "kind": "mixed",
+    "text": "ऐसे में कांग्रेस एकला चलो का नारा दे सकती है",
+    "source": "hindi/train-00007-of-00032.parquet",
+    "revision": "a33d2457cc7762e5e2605b94787ee2f9d2339d18",
+    "seconds": 3.9938125,
+    "sha256": "be89d150391e197fbf6fe0ba52591285c49c3fba89876a1c7495dff5243b8afb",
+    "references": [
+      {
+        "index": 3,
+        "from": "hi",
+        "to": "bn",
+        "at": 1.602,
+        "alternate_at": 1.602,
+        "accepted": [
+          "একলা"
+        ]
+      },
+      {
+        "index": 5,
+        "from": "bn",
+        "to": "hi",
+        "at": 2.342,
+        "alternate_at": 2.342,
+        "accepted": [
+          "का"
+        ]
+      }
+    ],
+    "quote": "একলা চলো",
+    "quote_index": 3,
+    "independent_decode": "aisememkaamgrasekalaacalomkaanaaraadesakatiihai"
+  },
+  {
+    "id": "844424931187317-481-f",
+    "speaker": "481",
+    "lang": "hi",
+    "kind": "control",
+    "text": "गोल्फ में भी हाथ आजमा सकेंगे मुरथल विवि के छात्र",
+    "source": "hindi/train-00007-of-00032.parquet",
+    "revision": "a33d2457cc7762e5e2605b94787ee2f9d2339d18",
+    "seconds": 4.1099375,
+    "sha256": "9049fe9f12e92329f3f44b4eb8d30cc77f861cd5a99039690bd5b2e961ff4cbb",
+    "references": []
+  },
+  {
+    "id": "844424931208484-481-f",
+    "speaker": "481",
+    "lang": "hi",
+    "kind": "control",
+    "text": "इम्तियाज ने इस फिल्म के लिए रणबीर से पहले सैफ को अप्रोच किया था",
+    "source": "hindi/train-00007-of-00032.parquet",
+    "revision": "a33d2457cc7762e5e2605b94787ee2f9d2339d18",
+    "seconds": 4.2956875,
+    "sha256": "bb24b122166e5a29a2f0b4bb584ba2ba1cf3f47a0274a32835edf168e5a5a1d2",
+    "references": []
+  },
+  {
+    "id": "844424930554286-502-m",
+    "speaker": "502",
+    "lang": "bn",
+    "kind": "mixed",
+    "text": "দুই হাজার আঠার সালেও বম্বে টকিজ দুই এবং সোনে চিড়াইয়া ছবিতে দেখা যাবে ভূমিকে।",
+    "source": "kathbath/bengali/test/audio/502/844424930554286-502-m.wav",
+    "seconds": 5.3638125,
+    "sha256": "a94349f1ae37fdcbc2d374f67b1e5e85c18565db9f1bf979c33d07e9cb85557a",
+    "references": [
+      {
+        "index": 8,
+        "from": "bn",
+        "to": "hi",
+        "at": 2.822,
+        "alternate_at": 2.822,
+        "accepted": [
+          "सोने",
+          "सोन"
+        ]
+      },
+      {
+        "index": 10,
+        "from": "hi",
+        "to": "bn",
+        "at": 3.702,
+        "alternate_at": 3.702,
+        "accepted": [
+          "ছবিতে"
+        ]
+      }
+    ],
+    "quote": "सोने चिड़ैया",
+    "quote_index": 8,
+    "independent_decode": "tuhdaaraaattaarosaaleobamberttakisaduiebangshonechiddaaiyaasabitedekhaayaabebhuumike"
+  },
+  {
+    "id": "844424930935308-502-m",
+    "speaker": "502",
+    "lang": "bn",
+    "kind": "control",
+    "text": "কেরিয়ারের প্রথম দিকে অঞ্জন দত্তের পরিচালনায় বেশ কিছু ছবিতে অভিনয় করেছিলেন পরমব্রত",
+    "source": "kathbath/bengali/test/audio/502/844424930935308-502-m.wav",
+    "seconds": 6.4319375,
+    "sha256": "b2bdd68da5d09be87ff66c4422744682b2fdc17915659a60d3bb0b432f299be5",
+    "references": []
+  },
+  {
+    "id": "844424930554246-502-m",
+    "speaker": "502",
+    "lang": "bn",
+    "kind": "control",
+    "text": "শফিকুর রহমান পাটোয়ারীর সভাপতিত্বে বিশেষ অতিথি হিসেবে বক্তব্য দেন আর্থিক প্রতিষ্ঠান বিভাগের সচিব মো",
+    "source": "kathbath/bengali/test/audio/502/844424930554246-502-m.wav",
+    "seconds": 7.639375,
+    "sha256": "5295db16eb31bd6f447d06dd14735c6a92a90a2eb4b56f66c2c026c3a4b4bc65",
+    "references": []
+  }
+]

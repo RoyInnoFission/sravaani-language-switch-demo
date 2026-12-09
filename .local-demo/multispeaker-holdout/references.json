@@ -1,0 +1,262 @@
+[
+  {
+    "clip": "844424932682898-725-f",
+    "speaker": "725",
+    "source": "844424932682898-725-f",
+    "start": 0,
+    "end": 4.435,
+    "initial": "bn",
+    "archive": "https://objectstore.e2enetworks.net/indic-superb/kathbath/clean/testunk_audio.tar",
+    "member": "kb_data_clean_m4a/bengali/test/audio/844424932682898-725-f.m4a",
+    "source_text": "ভাবতে অবাক লাগে বলে জানান ম্যায়নে প্যার কিয়া অভিনেত্রী",
+    "references": [
+      {
+        "from": "bn",
+        "to": "hi",
+        "clip_s": 2.362,
+        "source_s": 2.362,
+        "first_word_end_s": 2.682,
+        "alternative_anchor_s": 2.362,
+        "accepted": [
+          "मैंने"
+        ],
+        "mid_sentence": true
+      },
+      {
+        "from": "hi",
+        "to": "bn",
+        "clip_s": 3.342,
+        "source_s": 3.342,
+        "first_word_end_s": 3.862,
+        "alternative_anchor_s": 3.342,
+        "accepted": [
+          "অভিনেত্রী"
+        ],
+        "mid_sentence": true
+      }
+    ],
+    "wav_sha256": "28daedddbe0263ad04ae04cb452b82c183859567a2d776a97c59815a2b251bb9",
+    "alignment_acoustic_decode": "eabaagalaagebalejaanaanamyaainyepeyaarakiyaaabhineratri"
+  },
+  {
+    "clip": "844424933095886-725-f",
+    "speaker": "725",
+    "source": "844424933095886-725-f",
+    "start": 0,
+    "end": 4.760125,
+    "initial": "bn",
+    "archive": "https://objectstore.e2enetworks.net/indic-superb/kathbath/clean/testunk_audio.tar",
+    "member": "kb_data_clean_m4a/bengali/test/audio/844424933095886-725-f.m4a",
+    "source_text": "কিছুতে কাজ না হলে শোয়ার ভঙ্গি পরিবর্তন করে উপকার পাওয়া যেতে পারে",
+    "references": [],
+    "wav_sha256": "1a1f9fcdade8cfd02314a770b3a80b7c7adc7ad33b77bfce67240b6eed62c688"
+  },
+  {
+    "clip": "844424932805243-725-f",
+    "speaker": "725",
+    "source": "844424932805243-725-f",
+    "start": 0,
+    "end": 4.2725,
+    "initial": "bn",
+    "archive": "https://objectstore.e2enetworks.net/indic-superb/kathbath/clean/testunk_audio.tar",
+    "member": "kb_data_clean_m4a/bengali/test/audio/844424932805243-725-f.m4a",
+    "source_text": "আমন্ত্রণ করা সত্ত্বেও মুখ্যমন্ত্রী রাজভবনে না আসায় ক্ষুব্ধ রাজ্যপাল",
+    "references": [],
+    "wav_sha256": "202e72e3313e2768b56c025c3018927cc35d2613efee8e5de24b752fdf864265"
+  },
+  {
+    "clip": "844424931278634-834-f",
+    "speaker": "834",
+    "source": "844424931278634-834-f",
+    "start": 0,
+    "end": 8.2895625,
+    "initial": "bn",
+    "archive": "https://objectstore.e2enetworks.net/indic-superb/kathbath/clean/valid_audio.tar",
+    "member": "kb_data_clean_m4a/bengali/valid/audio/844424931278634-834-f.m4a",
+    "source_text": "পরে আবারও ম্যায় ভি চৌকিদার নামক একটি অনুষ্ঠানে এই মন্তব্য করতে শোনা গিয়েছিল প্রধানমন্ত্রীকে।",
+    "references": [
+      {
+        "from": "bn",
+        "to": "hi",
+        "clip_s": 1.522,
+        "source_s": 1.522,
+        "first_word_end_s": 1.722,
+        "alternative_anchor_s": 1.522,
+        "accepted": [
+          "मैं"
+        ],
+        "mid_sentence": true
+      },
+      {
+        "from": "hi",
+        "to": "bn",
+        "clip_s": 2.862,
+        "source_s": 2.862,
+        "first_word_end_s": 3.182,
+        "alternative_anchor_s": 2.862,
+        "accepted": [
+          "নামক"
+        ],
+        "mid_sentence": true
+      }
+    ],
+    "wav_sha256": "aa7e0425b884adf7d198f151f79f7d744ff771744e7ed3a9d91f5f2b528db5f4",
+    "alignment_acoustic_decode": "pareaabaaraomyaabhichakidaaranaamakaekattianusstthaaneeimantabbakarateshonaagiyechhilapradhaanamantrke"
+  },
+  {
+    "clip": "844424930815730-834-f",
+    "speaker": "834",
+    "source": "844424930815730-834-f",
+    "start": 0,
+    "end": 5.20125,
+    "initial": "bn",
+    "archive": "https://objectstore.e2enetworks.net/indic-superb/kathbath/clean/valid_audio.tar",
+    "member": "kb_data_clean_m4a/bengali/valid/audio/844424930815730-834-f.m4a",
+    "source_text": "ভয় লাগে ভেবে যে আমাকে তো সারা জীবন সুন্দরী দেখতে লাগবে না",
+    "references": [],
+    "wav_sha256": "d8f5ea80bf85a11fda19415c8594369b8b8e0f1dfc10f41136f3e70371ac2f48"
+  },
+  {
+    "clip": "844424930984810-834-f",
+    "speaker": "834",
+    "source": "844424930984810-834-f",
+    "start": 0,
+    "end": 3.9009375,
+    "initial": "bn",
+    "archive": "https://objectstore.e2enetworks.net/indic-superb/kathbath/clean/valid_audio.tar",
+    "member": "kb_data_clean_m4a/bengali/valid/audio/844424930984810-834-f.m4a",
+    "source_text": "লগ্ন অনুযায়ী জেনে নিন আপনার হিরে পরা উচিত কি না",
+    "references": [],
+    "wav_sha256": "787cd150b71a140976fbaa02573d3748be1456d8de7afa717f41d70852c519b3"
+  },
+  {
+    "clip": "844424932348783-384-f",
+    "speaker": "384",
+    "source": "844424932348783-384-f",
+    "start": 0,
+    "end": 8.5449375,
+    "initial": "hi",
+    "archive": "https://objectstore.e2enetworks.net/indic-superb/kathbath/clean/valid_audio.tar",
+    "member": "kb_data_clean_m4a/hindi/valid/audio/844424932348783-384-f.m4a",
+    "source_text": "सो वो इस मुहिम को चलायेंगे जरूर मगर एकला चलो रे के सिद्धांत पर",
+    "references": [
+      {
+        "from": "hi",
+        "to": "bn",
+        "clip_s": 5.062,
+        "source_s": 5.062,
+        "first_word_end_s": 5.402,
+        "alternative_anchor_s": 5.062,
+        "accepted": [
+          "একলা"
+        ],
+        "mid_sentence": true
+      },
+      {
+        "from": "bn",
+        "to": "hi",
+        "clip_s": 6.402,
+        "source_s": 6.402,
+        "first_word_end_s": 6.502,
+        "alternative_anchor_s": 6.402,
+        "accepted": [
+          "के"
+        ],
+        "mid_sentence": true
+      }
+    ],
+    "wav_sha256": "10c31bfe6f60a35fbb4b3a67a0aa5676c463c86c1fff8dcdadb114617bbd39bf",
+    "alignment_acoustic_decode": "sovahismuhiimkocalaaemkejaruurmagareklaacalorekesiddhaamdapar"
+  },
+  {
+    "clip": "844424932385458-384-f",
+    "speaker": "384",
+    "source": "844424932385458-384-f",
+    "start": 0,
+    "end": 7.4768125,
+    "initial": "hi",
+    "archive": "https://objectstore.e2enetworks.net/indic-superb/kathbath/clean/valid_audio.tar",
+    "member": "kb_data_clean_m4a/hindi/valid/audio/844424932385458-384-f.m4a",
+    "source_text": "अंधेरा और जंगल होने के कारण इस तरह की स्थिति निर्मित हुई",
+    "references": [],
+    "wav_sha256": "c5af221de440ac49340ddf3bf89e2bbc96e028006f2384f055ff1c85215e4674"
+  },
+  {
+    "clip": "844424932426980-384-f",
+    "speaker": "384",
+    "source": "844424932426980-384-f",
+    "start": 0,
+    "end": 7.52325,
+    "initial": "hi",
+    "archive": "https://objectstore.e2enetworks.net/indic-superb/kathbath/clean/valid_audio.tar",
+    "member": "kb_data_clean_m4a/hindi/valid/audio/844424932426980-384-f.m4a",
+    "source_text": "बेबस ग्रामीण स्वयं भूमि कटाव रोकने की जद्दोजहद करने में लगे हुए हैं",
+    "references": [],
+    "wav_sha256": "044b27bba0621a0a2428e5570d17d1101cd4eabe72b62da07801f373649da711"
+  },
+  {
+    "clip": "844424930907820-647-f",
+    "speaker": "647",
+    "source": "844424930907820-647-f",
+    "start": 0,
+    "end": 5.6424375,
+    "initial": "bn",
+    "archive": "https://objectstore.e2enetworks.net/indic-superb/kathbath/clean/testkn_audio.tar",
+    "member": "kb_data_clean_m4a/bengali/test_known/audio/844424930907820-647-f.m4a",
+    "source_text": "মোদীর মন কি বাত অনুষ্ঠানে আমফান আর পঙ্গপাল প্রসঙ্গ",
+    "references": [
+      {
+        "from": "bn",
+        "to": "hi",
+        "clip_s": 1.102,
+        "source_s": 1.102,
+        "first_word_end_s": 1.302,
+        "alternative_anchor_s": 1.102,
+        "accepted": [
+          "मन"
+        ],
+        "mid_sentence": true
+      },
+      {
+        "from": "hi",
+        "to": "bn",
+        "clip_s": 2.002,
+        "source_s": 2.002,
+        "first_word_end_s": 2.642,
+        "alternative_anchor_s": 2.002,
+        "accepted": [
+          "অনুষ্ঠানে"
+        ],
+        "mid_sentence": true
+      }
+    ],
+    "wav_sha256": "a8940549570cceefb356434ededbb3e44fcbdbff277bafeb9dffbcecb8018c73",
+    "alignment_acoustic_decode": "madiramanakibaataanusstthaaneaamphaanaaarapanggapaalaprasangga"
+  },
+  {
+    "clip": "844424930777901-647-f",
+    "speaker": "647",
+    "source": "844424930777901-647-f",
+    "start": 0,
+    "end": 5.8746875,
+    "initial": "bn",
+    "archive": "https://objectstore.e2enetworks.net/indic-superb/kathbath/clean/testkn_audio.tar",
+    "member": "kb_data_clean_m4a/bengali/test_known/audio/844424930777901-647-f.m4a",
+    "source_text": "শেরপুর সদরে চেয়ারম্যান পদে আওয়ামী লীগের মনোনয়ন পেলেন রফিক",
+    "references": [],
+    "wav_sha256": "44895fbe466e4a5e618562202ea9d32d5786456ca452abe75f41b6efb26fcdad"
+  },
+  {
+    "clip": "844424930907867-647-f",
+    "speaker": "647",
+    "source": "844424930907867-647-f",
+    "start": 0,
+    "end": 7.430375,
+    "initial": "bn",
+    "archive": "https://objectstore.e2enetworks.net/indic-superb/kathbath/clean/testkn_audio.tar",
+    "member": "kb_data_clean_m4a/bengali/test_known/audio/844424930907867-647-f.m4a",
+    "source_text": "মধ্যপ্রদেশে সরকারি চাকরিতে ক্রীড়াবিদদের জন্য পাঁচ শতাংশ সংরক্ষণের ভাবনা",
+    "references": [],
+    "wav_sha256": "271161bb1004c111629fe76464da48c5e7b33ea4b32d4b1e8bef91c62e3bc010"
+  }
+]

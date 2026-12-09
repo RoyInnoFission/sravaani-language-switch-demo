@@ -1,0 +1,711 @@
+{
+  "baseline": {
+    "summary": {
+      "mixed": 6,
+      "controls": 12,
+      "test_speakers": 6,
+      "control_seconds": 68.615125,
+      "reference_switches": 10,
+      "predicted_switches": 2,
+      "within_half_second": 0,
+      "missed_at_half_second": 10,
+      "unmatched_predictions_at_half_second": 2,
+      "recall": 0.0,
+      "precision": 0.0,
+      "f1": 0.0,
+      "correct_entry_boundaries": 0,
+      "correct_return_boundaries": 0,
+      "correct_both_boundaries": 0,
+      "quotes_with_return": 4,
+      "exact_entry_words": 1,
+      "missed_exact_entry_words": 5,
+      "exact_return_words": 4,
+      "correctly_routed_first_words": 0,
+      "exact_words_at_timely_switch": 0,
+      "mono_false_switches": 0,
+      "mono_false_switches_per_hour": 0.0,
+      "mixed_spurious_2s": 0
+    },
+    "recordings": [
+      {
+        "clip": "844424930785976-219-f",
+        "speaker": "219",
+        "kind": "mixed",
+        "seconds": 7.3375,
+        "checks": [
+          {
+            "word": "पहला",
+            "from": "bn",
+            "to": "hi",
+            "reference_s": 1.282,
+            "predicted_s": 0.0,
+            "within_half_second": false,
+            "aligned_word": "पहला",
+            "exact_in_transcript": true,
+            "first_in_routed_span": "सलमर",
+            "correct_routed_first": false,
+            "source_spelling_only": false
+          },
+          {
+            "word": "গানে",
+            "from": "hi",
+            "to": "bn",
+            "reference_s": 2.762,
+            "predicted_s": 2.19,
+            "within_half_second": false,
+            "aligned_word": "গানে",
+            "exact_in_transcript": true,
+            "first_in_routed_span": "পেয়ার",
+            "correct_routed_first": false,
+            "source_spelling_only": false
+          }
+        ],
+        "changes": [
+          {
+            "from": "bn",
+            "to": "hi",
+            "at": 0.0
+          },
+          {
+            "from": "hi",
+            "to": "bn",
+            "at": 2.19
+          }
+        ],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "सलमर पहला प पहला प পেয়ার হ্য গানে দুর্দান্ত নেচে তুমুল গতিতে ভিডিও ছড়িয়েছে সোশ্যাল মিডিয়ায়"
+      },
+      {
+        "clip": "844424931083213-219-f",
+        "speaker": "219",
+        "kind": "control",
+        "seconds": 6.106875,
+        "checks": [],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "এমপির করোনাভাইরাসে আক্রান্তের বিষয়টি নিশ্চিত করে জেলা সিভিল সার্জন ডা"
+      },
+      {
+        "clip": "844424931167545-219-f",
+        "speaker": "219",
+        "kind": "control",
+        "seconds": 4.3885625,
+        "checks": [],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "তিন বল বাকি থাকতেই চার উইকেট হারিয়ে লক্ষ্যে পৌঁছে গেল"
+      },
+      {
+        "clip": "844424930792645-188-m",
+        "speaker": "188",
+        "kind": "mixed",
+        "seconds": 4.8994375,
+        "checks": [
+          {
+            "word": "दिलवाले",
+            "from": "bn",
+            "to": "hi",
+            "reference_s": 1.622,
+            "predicted_s": null,
+            "within_half_second": false,
+            "aligned_word": "দিলওয়ালে",
+            "exact_in_transcript": false,
+            "first_in_routed_span": null,
+            "correct_routed_first": false,
+            "source_spelling_only": true
+          },
+          {
+            "word": "সিনেমা",
+            "from": "hi",
+            "to": "bn",
+            "reference_s": 3.522,
+            "predicted_s": null,
+            "within_half_second": false,
+            "aligned_word": "সিনেমা",
+            "exact_in_transcript": true,
+            "first_in_routed_span": null,
+            "correct_routed_first": false,
+            "source_spelling_only": false
+          }
+        ],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "আর শাহরুখ খানের দিলওয়ালে দুলহনিয়া লে যায়গে সিনেমা দেখেছিলেন"
+      },
+      {
+        "clip": "844424930746799-188-m",
+        "speaker": "188",
+        "kind": "control",
+        "seconds": 6.94275,
+        "checks": [],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "নন্দন কলাক্ষেত্রের নাচের মধ্যে দিয়ে গতকাল বিকেলে সোহরাওয়ার্দী উদ্যানের মুক্তমঞ্চে"
+      },
+      {
+        "clip": "844424930792608-188-m",
+        "speaker": "188",
+        "kind": "control",
+        "seconds": 6.0604375,
+        "checks": [],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "প্রধান উপদেষ্টা হিসেবে রয়েছে হাবের ইসির সদস্য বীর মুক্তিযোদ্ধা মো"
+      },
+      {
+        "clip": "844424932339724-1174-m",
+        "speaker": "1174",
+        "kind": "mixed",
+        "seconds": 5.6656875,
+        "checks": [
+          {
+            "word": "चौकीदार",
+            "from": "bn",
+            "to": "hi",
+            "reference_s": 4.262,
+            "predicted_s": null,
+            "within_half_second": false,
+            "aligned_word": "চৌকিদার",
+            "exact_in_transcript": false,
+            "first_in_routed_span": null,
+            "correct_routed_first": false,
+            "source_spelling_only": true
+          }
+        ],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "লোকসভা ভোটের প্রচার পূর্বে রাহুল গান্ধীর স্লোগান তুলেছিলেন চৌকিদার চোরহায়"
+      },
+      {
+        "clip": "844424930625693-1174-m",
+        "speaker": "1174",
+        "kind": "control",
+        "seconds": 7.73225,
+        "checks": [],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "ওই প্রকল্পটি বাস্তবায়িত হলে পুরো মহিষখালীর চিত্র পাল্টে যাবে বলেও স্থানীয় জনসাধারণ অভিমত ব্যক্ত করেন"
+      },
+      {
+        "clip": "844424932435605-1174-m",
+        "speaker": "1174",
+        "kind": "control",
+        "seconds": 4.0403125,
+        "checks": [],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "ইন্দিরা গান্ধী হত্যাকাণ্ড নিয়ে ছবি নিষিদ্ধ করতে পারে স্বরাষ্ট্রমন্ত্রক"
+      },
+      {
+        "clip": "844424931233748-278-m",
+        "speaker": "278",
+        "kind": "mixed",
+        "seconds": 7.175,
+        "checks": [
+          {
+            "word": "मोदी",
+            "from": "bn",
+            "to": "hi",
+            "reference_s": 5.302,
+            "predicted_s": null,
+            "within_half_second": false,
+            "aligned_word": "মোদী",
+            "exact_in_transcript": false,
+            "first_in_routed_span": null,
+            "correct_routed_first": false,
+            "source_spelling_only": false
+          }
+        ],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "কংগ্রেসের মুখপাত্র রণদীপ সিং সুরজেওয়ালা এরপরই টুইট করে লেখেন মোদী হ্যায় তো সব হ্যা"
+      },
+      {
+        "clip": "844424931422257-278-m",
+        "speaker": "278",
+        "kind": "control",
+        "seconds": 6.5480625,
+        "checks": [],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "ঘটনায় জড়িতদের পুলিশ এখনও চিহ্নিত করতে পারেনি বলে জানিয়েছেন সদর মডেল থানার ওসি মো"
+      },
+      {
+        "clip": "844424930648624-278-m",
+        "speaker": "278",
+        "kind": "control",
+        "seconds": 4.3189375,
+        "checks": [],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "একটি বাসের জন্য অপেক্ষা করা মাত্র দুটি দাদু এখানে দেখার মতো কিছু নেই"
+      },
+      {
+        "clip": "844424931064260-481-f",
+        "speaker": "481",
+        "kind": "mixed",
+        "seconds": 3.9938125,
+        "checks": [
+          {
+            "word": "একলা",
+            "from": "hi",
+            "to": "bn",
+            "reference_s": 1.602,
+            "predicted_s": null,
+            "within_half_second": false,
+            "aligned_word": "एकला",
+            "exact_in_transcript": false,
+            "first_in_routed_span": null,
+            "correct_routed_first": false,
+            "source_spelling_only": true
+          },
+          {
+            "word": "का",
+            "from": "bn",
+            "to": "hi",
+            "reference_s": 2.342,
+            "predicted_s": null,
+            "within_half_second": false,
+            "aligned_word": "का",
+            "exact_in_transcript": true,
+            "first_in_routed_span": null,
+            "correct_routed_first": false,
+            "source_spelling_only": false
+          }
+        ],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "ऐसे में कांग्रेस एकला चलो का नारा दे सकती है"
+      },
+      {
+        "clip": "844424931187317-481-f",
+        "speaker": "481",
+        "kind": "control",
+        "seconds": 4.1099375,
+        "checks": [],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "गोल्फ में भी हाथ आजमा सकेंगे मुरथल विवी के छात्र"
+      },
+      {
+        "clip": "844424931208484-481-f",
+        "speaker": "481",
+        "kind": "control",
+        "seconds": 4.2956875,
+        "checks": [],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "इम्तियाज ने इस फिल्म के लिए रणबीर से पहले सैफ को अप्रोच किया था"
+      },
+      {
+        "clip": "844424930554286-502-m",
+        "speaker": "502",
+        "kind": "mixed",
+        "seconds": 5.3638125,
+        "checks": [
+          {
+            "word": "सोने",
+            "from": "bn",
+            "to": "hi",
+            "reference_s": 2.822,
+            "predicted_s": null,
+            "within_half_second": false,
+            "aligned_word": "সনে",
+            "exact_in_transcript": false,
+            "first_in_routed_span": null,
+            "correct_routed_first": false,
+            "source_spelling_only": false
+          },
+          {
+            "word": "ছবিতে",
+            "from": "hi",
+            "to": "bn",
+            "reference_s": 3.702,
+            "predicted_s": null,
+            "within_half_second": false,
+            "aligned_word": "ছবিতে",
+            "exact_in_transcript": true,
+            "first_in_routed_span": null,
+            "correct_routed_first": false,
+            "source_spelling_only": false
+          }
+        ],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "দুহাজার আঠারো সালেও বম্বে টকিজ দুই এবং সনে চিড়াইয়া ছবিতে দেখা যাবে ভূমিকে"
+      },
+      {
+        "clip": "844424930935308-502-m",
+        "speaker": "502",
+        "kind": "control",
+        "seconds": 6.4319375,
+        "checks": [],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "কেরিয়ারের প্রথমদিকে অঞ্জন দত্তের পরিচালনায় বেশ কিছু ছবিতে অভিনয় করেছিলেন পরমব্রত"
+      },
+      {
+        "clip": "844424930554246-502-m",
+        "speaker": "502",
+        "kind": "control",
+        "seconds": 7.639375,
+        "checks": [],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "শফিকুর রহমান পাটোয়ারীর সভাপতিত্বে বিশেষ অতিথি হিসেবে বক্তব্য দেন আর্থিক প্রতিষ্ঠান বিভাগের সচিব মো"
+      }
+    ]
+  },
+  "acoustic": {
+    "summary": {
+      "mixed": 6,
+      "controls": 12,
+      "test_speakers": 6,
+      "control_seconds": 68.615125,
+      "reference_switches": 10,
+      "predicted_switches": 1,
+      "within_half_second": 1,
+      "missed_at_half_second": 9,
+      "unmatched_predictions_at_half_second": 0,
+      "recall": 0.1,
+      "precision": 1.0,
+      "f1": 0.18181818181818182,
+      "correct_entry_boundaries": 1,
+      "correct_return_boundaries": 0,
+      "correct_both_boundaries": 0,
+      "quotes_with_return": 4,
+      "exact_entry_words": 1,
+      "missed_exact_entry_words": 5,
+      "exact_return_words": 4,
+      "correctly_routed_first_words": 1,
+      "exact_words_at_timely_switch": 1,
+      "mono_false_switches": 0,
+      "mono_false_switches_per_hour": 0.0,
+      "mixed_spurious_2s": 0
+    },
+    "recordings": [
+      {
+        "clip": "844424930785976-219-f",
+        "speaker": "219",
+        "kind": "mixed",
+        "seconds": 7.3375,
+        "checks": [
+          {
+            "word": "पहला",
+            "from": "bn",
+            "to": "hi",
+            "reference_s": 1.282,
+            "predicted_s": null,
+            "within_half_second": false,
+            "aligned_word": "পহেলা",
+            "exact_in_transcript": false,
+            "first_in_routed_span": null,
+            "correct_routed_first": false,
+            "source_spelling_only": true
+          },
+          {
+            "word": "গানে",
+            "from": "hi",
+            "to": "bn",
+            "reference_s": 2.762,
+            "predicted_s": null,
+            "within_half_second": false,
+            "aligned_word": "গানে",
+            "exact_in_transcript": true,
+            "first_in_routed_span": null,
+            "correct_routed_first": false,
+            "source_spelling_only": false
+          }
+        ],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "সলমাননেরের পহেলা পেহেলা পেয়ার হ্য গানে দুর্দান্ত নেজে তুমুল গতিতে ভিডিও ছড়িয়েছে সোশ্যাল মিডিয়ায়"
+      },
+      {
+        "clip": "844424931083213-219-f",
+        "speaker": "219",
+        "kind": "control",
+        "seconds": 6.106875,
+        "checks": [],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "এমপির করোনাভাইরাসে আক্রান্তের বিষয়টি নিশ্চিত করে জেলা সিভিল সার্জন ডা"
+      },
+      {
+        "clip": "844424931167545-219-f",
+        "speaker": "219",
+        "kind": "control",
+        "seconds": 4.3885625,
+        "checks": [],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "তিন বল বাকি থাকতেই চার উইকেট হারিয়ে লক্ষ্যে পৌঁছে গেল"
+      },
+      {
+        "clip": "844424930792645-188-m",
+        "speaker": "188",
+        "kind": "mixed",
+        "seconds": 4.8994375,
+        "checks": [
+          {
+            "word": "दिलवाले",
+            "from": "bn",
+            "to": "hi",
+            "reference_s": 1.622,
+            "predicted_s": null,
+            "within_half_second": false,
+            "aligned_word": "দিলওয়ালে",
+            "exact_in_transcript": false,
+            "first_in_routed_span": null,
+            "correct_routed_first": false,
+            "source_spelling_only": true
+          },
+          {
+            "word": "সিনেমা",
+            "from": "hi",
+            "to": "bn",
+            "reference_s": 3.522,
+            "predicted_s": null,
+            "within_half_second": false,
+            "aligned_word": "সিনেমা",
+            "exact_in_transcript": true,
+            "first_in_routed_span": null,
+            "correct_routed_first": false,
+            "source_spelling_only": false
+          }
+        ],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "আর শাহরুখ খানের দিলওয়ালে দুলহনিয়া লে যায়গে সিনেমা দেখেছিলেন"
+      },
+      {
+        "clip": "844424930746799-188-m",
+        "speaker": "188",
+        "kind": "control",
+        "seconds": 6.94275,
+        "checks": [],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "নন্দন কলাক্ষেত্রের নাচের মধ্যে দিয়ে গতকাল বিকেলে সোহরাওয়ার্দী উদ্যানের মুক্তমঞ্চে"
+      },
+      {
+        "clip": "844424930792608-188-m",
+        "speaker": "188",
+        "kind": "control",
+        "seconds": 6.0604375,
+        "checks": [],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "প্রধান উপদেষ্টা হিসেবে রয়েছে হাবের ইসির সদস্য বীর মুক্তিযোদ্ধা মো"
+      },
+      {
+        "clip": "844424932339724-1174-m",
+        "speaker": "1174",
+        "kind": "mixed",
+        "seconds": 5.6656875,
+        "checks": [
+          {
+            "word": "चौकीदार",
+            "from": "bn",
+            "to": "hi",
+            "reference_s": 4.262,
+            "predicted_s": null,
+            "within_half_second": false,
+            "aligned_word": "চৌকিদার",
+            "exact_in_transcript": false,
+            "first_in_routed_span": null,
+            "correct_routed_first": false,
+            "source_spelling_only": true
+          }
+        ],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "লোকসভা ভোটের প্রচার পূর্বে রাহুল গান্ধীর স্লোগান তুলেছিলেন চৌকিদার চোরহায়"
+      },
+      {
+        "clip": "844424930625693-1174-m",
+        "speaker": "1174",
+        "kind": "control",
+        "seconds": 7.73225,
+        "checks": [],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "ওই প্রকল্পটি বাস্তবায়িত হলে পুরো মহিষখালীর চিত্র পাল্টে যাবে বলেও স্থানীয় জনসাধারণ অভিমত ব্যক্ত করেন"
+      },
+      {
+        "clip": "844424932435605-1174-m",
+        "speaker": "1174",
+        "kind": "control",
+        "seconds": 4.0403125,
+        "checks": [],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "ইন্দিরা গান্ধী হত্যাকাণ্ড নিয়ে ছবি নিষিদ্ধ করতে পারে স্বরাষ্ট্রমন্ত্রক"
+      },
+      {
+        "clip": "844424931233748-278-m",
+        "speaker": "278",
+        "kind": "mixed",
+        "seconds": 7.175,
+        "checks": [
+          {
+            "word": "मोदी",
+            "from": "bn",
+            "to": "hi",
+            "reference_s": 5.302,
+            "predicted_s": 5.28,
+            "within_half_second": true,
+            "aligned_word": "मोदी",
+            "exact_in_transcript": true,
+            "first_in_routed_span": "मोदी",
+            "correct_routed_first": true,
+            "source_spelling_only": false
+          }
+        ],
+        "changes": [
+          {
+            "from": "bn",
+            "to": "hi",
+            "at": 5.28
+          }
+        ],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "কংগ্রেসের মুখপাত্র রণদীপ সিং সুরজেওয়ালা এরপরই টুইট করে লেখেন मोदी है तो सब है"
+      },
+      {
+        "clip": "844424931422257-278-m",
+        "speaker": "278",
+        "kind": "control",
+        "seconds": 6.5480625,
+        "checks": [],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "ঘটনায় জড়িতদের পুলিশ এখনও চিহ্নিত করতে পারেনি বলে জানিয়েছেন সদর মডেল থানার ওসি মো"
+      },
+      {
+        "clip": "844424930648624-278-m",
+        "speaker": "278",
+        "kind": "control",
+        "seconds": 4.3189375,
+        "checks": [],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "একটি বাসের জন্য অপেক্ষা করা মাত্র দুটি দাদু এখানে দেখার মতো কিছু নেই"
+      },
+      {
+        "clip": "844424931064260-481-f",
+        "speaker": "481",
+        "kind": "mixed",
+        "seconds": 3.9938125,
+        "checks": [
+          {
+            "word": "একলা",
+            "from": "hi",
+            "to": "bn",
+            "reference_s": 1.602,
+            "predicted_s": null,
+            "within_half_second": false,
+            "aligned_word": "एकला",
+            "exact_in_transcript": false,
+            "first_in_routed_span": null,
+            "correct_routed_first": false,
+            "source_spelling_only": true
+          },
+          {
+            "word": "का",
+            "from": "bn",
+            "to": "hi",
+            "reference_s": 2.342,
+            "predicted_s": null,
+            "within_half_second": false,
+            "aligned_word": "का",
+            "exact_in_transcript": true,
+            "first_in_routed_span": null,
+            "correct_routed_first": false,
+            "source_spelling_only": false
+          }
+        ],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "ऐसे में कांग्रेस एकला चलो का नारा दे सकती है"
+      },
+      {
+        "clip": "844424931187317-481-f",
+        "speaker": "481",
+        "kind": "control",
+        "seconds": 4.1099375,
+        "checks": [],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "गोल्फ में भी हाथ आजमा सकेंगे मुरथल विवी के छात्र"
+      },
+      {
+        "clip": "844424931208484-481-f",
+        "speaker": "481",
+        "kind": "control",
+        "seconds": 4.2956875,
+        "checks": [],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "इम्तियाज ने इस फिल्म के लिए रणबीर से पहले सैफ को अप्रोच किया था"
+      },
+      {
+        "clip": "844424930554286-502-m",
+        "speaker": "502",
+        "kind": "mixed",
+        "seconds": 5.3638125,
+        "checks": [
+          {
+            "word": "सोने",
+            "from": "bn",
+            "to": "hi",
+            "reference_s": 2.822,
+            "predicted_s": null,
+            "within_half_second": false,
+            "aligned_word": "সনে",
+            "exact_in_transcript": false,
+            "first_in_routed_span": null,
+            "correct_routed_first": false,
+            "source_spelling_only": false
+          },
+          {
+            "word": "ছবিতে",
+            "from": "hi",
+            "to": "bn",
+            "reference_s": 3.702,
+            "predicted_s": null,
+            "within_half_second": false,
+            "aligned_word": "ছবিতে",
+            "exact_in_transcript": true,
+            "first_in_routed_span": null,
+            "correct_routed_first": false,
+            "source_spelling_only": false
+          }
+        ],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "দুহাজার আঠারো সালেও বম্বে টকিজ দুই এবং সনে চিড়াইয়া ছবিতে দেখা যাবে ভূমিকে"
+      },
+      {
+        "clip": "844424930935308-502-m",
+        "speaker": "502",
+        "kind": "control",
+        "seconds": 6.4319375,
+        "checks": [],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "কেরিয়ারের প্রথমদিকে অঞ্জন দত্তের পরিচালনায় বেশ কিছু ছবিতে অভিনয় করেছিলেন পরমব্রত"
+      },
+      {
+        "clip": "844424930554246-502-m",
+        "speaker": "502",
+        "kind": "control",
+        "seconds": 7.639375,
+        "checks": [],
+        "changes": [],
+        "extra_without_same_direction_reference_within_2s": 0,
+        "transcript": "শফিকুর রহমান পাটোয়ারীর সভাপতিত্বে বিশেষ অতিথি হিসেবে বক্তব্য দেন আর্থিক প্রতিষ্ঠান বিভাগের সচিব মো"
+      }
+    ]
+  }
+}

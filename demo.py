@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
-from detector import Change, RATE, WhisperLanguageID, route
+from detector import Change, LANGUAGES, RATE, WINDOW, WhisperLanguageID, route
 
 
 def read_pcm(audio, frames):
@@ -24,13 +24,30 @@ def collect(path, language, lid):
         def chunks():
             while block := read_pcm(audio, 16000):
                 yield block
-        for event in route(chunks(), lid, language):
+        votes = []
+        end = 0
+        def observe(pcm, fresh_frames):
+            nonlocal end
+            end += fresh_frames
+            vote = lid(pcm, fresh_frames)
+            if vote.language in LANGUAGES and vote.score >= 0.8 and vote.margin >= 0.5:
+                votes.append((end, vote.language))
+            return vote
+
+        for event in route(chunks(), observe, language, speech_regions=getattr(lid, "speech_regions", None),
+                           local_observe=getattr(lid, "local_vote", None)):
             if isinstance(event, Change):
                 events.append({"type": "switch", "from": event.previous, "to": event.language,
                                "boundary_s": event.boundary / RATE, "confirmed_at_s": event.confirmed_at / RATE})
             else:
                 events.append({"type": "span", "language": event.language, "start_s": event.start / RATE,
                                "end_s": event.end / RATE, "unconfirmed_change": event.unconfirmed})
+        if hasattr(lid, "supports_phrase"):
+            from short_turns import refine_short_turns
+            def read_range(start, stop):
+                audio.seek(start)
+                return read_pcm(audio, stop-start)
+            refine_short_turns(events, votes, len(audio), read_range, lid)
     return events
 
 
@@ -69,16 +86,23 @@ def main():
     for case in results:
         print(f"\n{case['file']}", flush=True)
         with sf.SoundFile(case["file"]) as audio:
+            switch_start = None
             for event in case["events"]:
                 if event["type"] == "switch":
+                    switch_start = round(event["boundary_s"] * RATE)
                     print(f"  switch {event['from']} -> {event['to']} at {event['boundary_s']:.3f}s"
                           f" (confirmed at {event['confirmed_at_s']:.3f}s)", flush=True)
                     continue
                 start, end = (round(event[k] * RATE) for k in ("start_s", "end_s"))
-                audio.seek(start)
-                pcm = read_pcm(audio, end - start)
+                context_start = max(0, start-WINDOW//2) if start == switch_start else start
+                audio.seek(context_start)
+                lead_in = read_pcm(audio, start-context_start) if context_start < start else b""
+                decode_end = round(event.get("decode_end_s", event["end_s"]) * RATE)
+                pcm = read_pcm(audio, decode_end - start)
+                tail_frames = min(end - decode_end, int(0.8 * RATE))
+                tail = read_pcm(audio, tail_frames) if tail_frames > 0 else b""
                 lang = event["language"]
-                event["text"] = asr.transcribe(pcm, lang) if lang in {"hi", "bn"} else None
+                event["text"] = asr.transcribe(pcm, lang, lead_in=lead_in, tail_context=tail) if lang in {"hi", "bn"} else None
                 warning = " [possible unconfirmed switch]" if event["unconfirmed_change"] else ""
                 print(f"  {start/RATE:.3f}–{end/RATE:.3f}s {lang}{warning}  "
                       f"{event['text'] or '[no transcript]'}", flush=True)
