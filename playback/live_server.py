@@ -4,12 +4,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import re
+import sys
 import threading
 import time
 from urllib.request import urlopen
 import webbrowser
 
 HERE = Path(__file__).resolve().parent
+if not __package__:
+    sys.path.insert(0, str(HERE.parent))
 PLAYER = HERE.parent / "Language switch player.html"
 PORT = 17863
 APP = "sravaani-microphone-v1"
@@ -36,8 +39,8 @@ class Engine:
         self.touched = 0
 
     def request(self, action, owner, seq, data, lang):
-        from live_decoder import LiveModel
-        from microphone_stream import MicrophoneStream
+        from playback.turn_routing import TurnModel, TurnStream
+        from playback.microphone_stream import MicrophoneStream
 
         with self.lock:
             self.last_use = time.monotonic()
@@ -45,18 +48,18 @@ class Engine:
                 self.clear()
             if action == "prepare":
                 if self.model is None:
-                    self.model = LiveModel(threads=2)
+                    self.model = TurnModel(threads=2)
                 return {"ready": True}
             if action == "start":
-                if lang not in ("hi", "bn", "en"):
-                    raise ClientError(400, "Choose Hindi, Bengali or English.")
+                if lang not in (None, "auto", "hi", "bn", "en"):
+                    raise ClientError(400, "Unsupported microphone language.")
                 if self.stream and owner != self.owner:
                     raise ClientError(409, "A microphone session is open in another player window.")
                 if self.owner != owner:
                     if self.model is None:
-                        self.model = LiveModel(threads=2)
+                        self.model = TurnModel(threads=2)
                     self.clear()
-                    self.stream = MicrophoneStream(self.model, lang)
+                    self.stream = TurnStream(self.model) if lang in (None, "auto") else MicrophoneStream(self.model, lang)
                     self.owner = owner
                 self.touched = time.monotonic()
                 return {"ready": True}

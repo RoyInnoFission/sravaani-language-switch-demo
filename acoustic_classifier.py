@@ -73,13 +73,15 @@ def decode_path(log_odds, active, initial, penalty, languages=LANGS):
         costs = np.asarray(penalty)
         if costs.ndim and costs.shape != (len(languages),len(languages)):
             raise ValueError("Transition costs must match the language inventory")
-        if len(active) != n or np.any(costs < 0) or not np.isfinite(costs).all() or initial not in languages:
+        if len(active) != n or np.any(costs < 0) or not np.isfinite(costs).all() or (initial is not None and initial not in languages):
             raise ValueError("Invalid routing configuration")
         # Relative logits, capped to limit single-window outliers; quiet cells
         # carry no evidence and may not introduce a transition.
         scores = np.clip(scores - scores.max(axis=1, keepdims=True), -10, 0) if n else scores
-        prev = np.full(len(languages), -np.inf)
-        prev[languages.index(initial)] = 0
+        prev = np.zeros(len(languages))
+        if initial is not None:
+            prev.fill(-np.inf)
+            prev[languages.index(initial)] = 0
         back = np.empty((n, len(languages)), dtype=np.int8)
         for i, row in enumerate(scores):
             candidates = np.tile(prev[:, None], (1, len(languages))) - penalty

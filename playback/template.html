@@ -63,8 +63,7 @@
   </div>
   <section id="micView" hidden aria-label="Live microphone">
     <div class="player">
-      <div class="mic-settings"><label for="micInitial">Starting language</label>
-        <select id="micInitial"><option value="hi">Hindi · हिन्दी</option><option value="bn">Bengali · বাংলা</option><option value="en">English</option></select>
+      <div class="mic-settings">
         <button id="micToggle" class="mic-toggle" type="button"><span class="mic-symbol" aria-hidden="true"></span><span id="micButtonText">Start microphone</span></button>
       </div>
       <div class="deck"><div class="readout"><div><div class="overline">Current language</div><div class="now-lang" id="micLang" role="status">—</div></div>
@@ -73,10 +72,12 @@
         <div class="mic-meter"><label for="micLevel">Mic level</label><meter id="micLevel" min="0" max="1" value="0"></meter>
           <span id="micLag"></span></div>
       </div>
-      <p id="micStatus" role="status" class="mic-status">Start the microphone, then speak when the player says “Listening”.</p>
+      <p id="micStatus" role="status" class="mic-status">Speak in Bengali, Hindi or English. Pause for one second to finish a turn.</p>
       <div id="micFileHelp" hidden class="mic-status">Microphone transcription uses the local SraVaani service.
         <a href="http://127.0.0.1:17863/#microphone">Open live player</a>. If it is closed, double-click <strong>Open live language player.cmd</strong> beside this HTML file.</div>
     </div>
+    <section class="panel"><div class="section-head"><h2>Turn language and word mix</h2></div>
+      <p id="micRoute" role="status"></p><div id="micTurns"></div></section>
     <div class="details-grid"><section class="panel"><div class="section-head"><h2>Live transcript</h2><span class="count" id="micStage"></span></div><div id="micRows"></div></section>
     <section class="panel"><div class="section-head"><h2>Detected switches</h2></div><div id="micSwitches"></div></section></div>
     <footer>SraVaani 1.0 <span>·</span> Three-language acoustic detector <span>·</span> Processed on this laptop</footer>

@@ -14,13 +14,12 @@
     el("micButtonText").textContent = label;
     el("micToggle").classList.toggle("recording", busy);
     el("micToggle").disabled = disabled;
-    el("micInitial").disabled = current !== null;
   }
   function mode(live) {
     if (live) {
       audio.pause();
       if (hosted && !current) {
-        request({id:crypto.randomUUID(), seq:0, initial:el("micInitial").value}, "prepare", undefined, false).catch(()=>{});
+        request({id:crypto.randomUUID(), seq:0}, "prepare", undefined, false).catch(()=>{});
       }
     }
     else if (current) stop(current);
@@ -35,7 +34,7 @@
   async function request(s, action, body, retry = true) {
     let response;
     const options = {method:"POST",headers:{"X-Stream-Id":s.id, "X-Sequence":String(s.seq),
-      "X-Language":s.initial, "Content-Type":"application/octet-stream"},
+      "Content-Type":"application/octet-stream"},
       body,signal:AbortSignal.timeout(action === "start" || action === "prepare" ? 120000 : 60000)};
     try {
       response = await fetch("/api/" + action, options);
@@ -95,7 +94,7 @@
     if (follow) history.scrollTop = history.scrollHeight;
     const switches = el("micSwitches");
     switches.replaceChildren();
-    let prior = s.initial;
+    let prior = rows[0]?.language;
     for (const row of rows) {
       if (row.language !== prior) {
         const change = node("p",undefined,"mic-change");
@@ -107,6 +106,26 @@
     }
     if (!switches.children.length) switches.append(node("p","No switch detected.","empty"));
     el("micStage").textContent = final ? "Final" : "Updating";
+    const live = s.route;
+    el("micRoute").textContent = live?.language ?
+      "Live route · " + names[live.language] + " · " + describe(live) :
+      (s.turns.length ? "" : "Waiting for the first words…");
+  }
+
+  function describe(turn) {
+    const parts = ["bn", "hi", "en"].map(lang => names[lang] + " " + turn.percent[lang] + "% (" + turn.counts[lang] + ")");
+    if (turn.counts.unknown) parts.push("Unassigned " + turn.percent.unknown + "% (" + turn.counts.unknown + ")");
+    if (turn.leader) parts.push(names[turn.leader] + " score " + turn.score_pct + "% · switch threshold " +
+      turn.threshold_pct + "% · " + (turn.decisive ? "threshold met" : "close result"));
+    if (turn.words) parts.push(turn.conditioned_spans ? "Language-specific decoding on matching spans" : "Multilingual decoding");
+    return parts.join(" · ");
+  }
+
+  function addTurn(turn) {
+    const row = node("div", undefined, "mic-row");
+    row.append(node("strong", "Turn " + turn.id + " · " + (names[turn.language] || "Language undetermined")),
+      node("p", turn.transcript), node("small", describe(turn)));
+    el("micTurns").prepend(row);
   }
 
   async function pump(s) {
@@ -134,6 +153,8 @@
         s.processed = result.processed;
         s.committed.push(...result.committed);
         s.partial = result.partial;
+        s.route = result.live_route;
+        for (const turn of result.turns || []) { s.turns.push(turn); addTurn(turn); }
         paint(s,final);
         lag(s);
         if (final) {
@@ -180,8 +201,9 @@
   }
   async function begin() {
     if (!hosted) { location.assign("http://127.0.0.1:17863/#microphone");return; }
-    const s = {id:crypto.randomUUID(),initial:el("micInitial").value,seq:0,queue:[],queued:0,
-      samples:0,processed:0,committed:[],partial:[]};
+    const s = {id:crypto.randomUUID(),seq:0,queue:[],queued:0,
+      samples:0,processed:0,committed:[],partial:[],turns:[],route:null};
+    el("micTurns").replaceChildren();
     current = s;
     button("Cancel");
     el("micClock").textContent = "0.0";el("micLag").textContent = "";
