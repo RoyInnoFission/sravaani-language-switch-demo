@@ -23,6 +23,9 @@ class RoutingTests(unittest.TestCase):
         self.assertGreater(short["threshold_pct"], long["threshold_pct"])
         self.assertIsNone(score("42 !")["language"])
         self.assertEqual(score("hi বাংলা")["language"], "bn")
+        near = decide([{"text":"I can speak আমি বলি"}], "bn")
+        self.assertEqual((near["leader"], near["language"], near["decisive"]), ("en","bn",False))
+        self.assertEqual(decide([{"text":"I can speak clearly আমি বলি"}], "bn")["language"], "en")
 
     def test_no_initial_language_bias(self):
         for index in range(3):

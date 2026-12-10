@@ -51,9 +51,9 @@ def decide(rows, incumbent=None):
     leader = ranked[0] if ranked else None
     best = counts[leader] if leader else 0
     second = counts[ranked[1]] if len(ranked) > 1 else 0
-    # One count-standard-deviation lead over the runner-up. The required
-    # percentage shrinks with evidence and increases in closely contested turns.
-    needed = (best + second + sqrt(best + second)) / 2
+    # Require a lead of at least sqrt(leading words) over the runner-up.
+    # Express that count margin as a share of all recognized words.
+    needed = (best + second + sqrt(best)) / 2
     clear = bool(known and best >= needed)
     language = leader if clear or incumbent not in ranked else incumbent
     return {"language": language, "leader": leader, "counts": counts, "words": total,
@@ -119,13 +119,11 @@ class TurnStream(Stream):
                          "end": (self.base+right)/RATE, "text": mixed, "alternate": alternate})
         return rows
 
-    def select(self, rows, final=False):
+    def select(self, rows):
         # The multilingual path supplies the independent word votes. Allow a
         # conditioned alternative only for matching word labels, preserving
         # minority-language words and the exact word count shown to the caller.
         decision = decide(rows, self.route)
-        if final:
-            decision["language"] = decision["leader"]
         self.route = decision["language"]
         selected = []
         for row in rows:
@@ -181,7 +179,7 @@ class TurnStream(Stream):
                     break
                 current = self.candidates(pcm[:n], observed, closing or capacity)
                 all_rows = self.fixed + current
-                selected, decision = self.select(all_rows, final=closing)
+                selected, decision = self.select(all_rows)
                 if closing:
                     if selected:
                         turns.append({**decision, "id": self.turn_id,
