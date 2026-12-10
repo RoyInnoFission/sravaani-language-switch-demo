@@ -13,6 +13,15 @@ from sravaani import encoder_identity, streaming_encoder
 
 
 class RoutingTests(unittest.TestCase):
+    def test_english_spellings_vote_in_both_scripts_without_editing_transcript(self):
+        rows = [{"text": "एक डॉक्यूमेंट এবং কোল্ড ব্রিজ ৫"}]
+        self.assertEqual(decide(rows)["counts"], {"bn":1, "hi":1, "en":3, "unknown":1})
+
+    def test_single_word_cannot_replace_the_previous_turn_language(self):
+        self.stream.previous_turn_language = "bn"
+        _, vote = self.stream.select([{"text":"सेबा", "alternate":"सेबा", "language":"hi"}])
+        self.assertEqual((vote["leader"], vote["language"], vote["decisive"]), ("hi","bn",False))
+
     def test_prepared_encoder_requires_matching_source_and_complete_weights(self):
         with TemporaryDirectory() as directory:
             base = Path(directory) / "encoder-sravaani.onnx"

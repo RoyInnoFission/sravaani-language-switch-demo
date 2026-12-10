@@ -8,6 +8,7 @@ import numpy as np
 from threadpoolctl import ThreadpoolController
 
 from acoustic_classifier import decode_path
+from playback.english_spellings import ENGLISH_SPELLINGS
 from playback.live_decoder import HOP, RATE, WIDTH, LiveModel, Stream
 
 LANGUAGES = ("bn", "hi", "en")
@@ -40,6 +41,9 @@ def word_languages(text):
     separated = "".join(" " if unicodedata.category(c)[0] in ("P", "S") and c not in ("'", "’") else c
                         for c in text)
     for token in separated.split():
+        if unicodedata.normalize("NFC", token) in ENGLISH_SPELLINGS:
+            yield "en"
+            continue
         letters = [c for c in token if c.isalpha()]
         if not letters:
             if any(c.isdecimal() for c in token):
@@ -68,7 +72,7 @@ def decide(rows, incumbent=None):
     # Require a lead of at least sqrt(leading words) over the runner-up.
     # Express that count margin as a share of all recognized words.
     needed = (best + second + sqrt(best)) / 2
-    clear = bool(known and best >= needed)
+    clear = bool(best >= 2 and best >= needed)
     language = leader if clear or incumbent not in ranked else incumbent
     return {"language": language, "leader": leader, "counts": counts, "words": total,
             "percent": {key: round(100 * value / total, 2) if total else 0 for key, value in counts.items()},
@@ -84,6 +88,7 @@ class TurnStream(Stream):
         super().__init__(model, model.languages[0])
         self.fixed = []
         self.route = None
+        self.previous_turn_language = None
         self.turn_id = 1
         self.last_voice = None
         self.heard_speech = False
@@ -204,6 +209,15 @@ class TurnStream(Stream):
         # conditioned alternative only for matching word labels, preserving
         # minority-language words and the exact word count shown to the caller.
         decision = decide(rows, self.route)
+        if not decision["decisive"] and decision["words"] > 1:
+            durations = dict.fromkeys(LANGUAGES, 0.0)
+            for row in rows:
+                if row["text"].strip() and decision["counts"][row["language"]]:
+                    durations[row["language"]] += row["end"] - row["start"]
+            if max(durations.values()) > 0:
+                decision["acoustic_language"] = max(durations, key=durations.get)
+        if decision["words"] == 1 and self.previous_turn_language:
+            decision["language"] = self.previous_turn_language
         self.route = decision["language"]
         selected = []
         for row in rows:
@@ -299,6 +313,7 @@ class TurnStream(Stream):
                                       "endpoint_s": (self.base+n)/RATE,
                                       "reason": "pause" if boundary is not None else "stop"})
                         committed.extend(selected)
+                        self.previous_turn_language = decision["language"]
                         self.turn_id += 1
                     self.advance(n)
                     self.fixed, self.route, self.block_prior, self.last_voice, self.lead = [], None, None, None, b""
