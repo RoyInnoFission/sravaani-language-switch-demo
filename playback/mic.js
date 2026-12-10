@@ -2,7 +2,8 @@
 (() => {
   const hosted = location.origin === "http://127.0.0.1:17863";
   const rate = 16000;
-  const batch = 15360; // 0.96 s; combine waiting batches if inference falls behind.
+  const batch = 3840; // 240 ms; the worklet supplies 120 ms blocks.
+  const maxPacket = 61440; // Drain queued audio when the CPU is catching up.
   let current = null;
 
   function message(text, error = false) {
@@ -16,7 +17,12 @@
     el("micInitial").disabled = current !== null;
   }
   function mode(live) {
-    if (live) audio.pause();
+    if (live) {
+      audio.pause();
+      if (hosted && !current) {
+        request({id:crypto.randomUUID(), seq:0, initial:el("micInitial").value}, "prepare", undefined, false).catch(()=>{});
+      }
+    }
     else if (current) stop(current);
     el("micView").hidden = !live;
     el("replayView").hidden = live;
@@ -30,7 +36,7 @@
     let response;
     const options = {method:"POST",headers:{"X-Stream-Id":s.id, "X-Sequence":String(s.seq),
       "X-Language":s.initial, "Content-Type":"application/octet-stream"},
-      body,signal:AbortSignal.timeout(action === "start" ? 120000 : 60000)};
+      body,signal:AbortSignal.timeout(action === "start" || action === "prepare" ? 120000 : 60000)};
     try {
       response = await fetch("/api/" + action, options);
       if (!response.ok) {
@@ -113,7 +119,7 @@
         if (!final) {
           const blocks = [];
           let length = 0;
-          while (s.queue.length && length + s.queue[0].length <= batch * 4) {
+          while (s.queue.length && length + s.queue[0].length <= maxPacket) {
             const part = s.queue.shift();
             blocks.push(part); length += part.length;
           }
@@ -195,10 +201,8 @@
       if (s !== current) return;
       message("Allow microphone access when the browser asks.");
       const askedAt = performance.now();
-      // Replay audio is paused in microphone mode; request the unprocessed signal
-      // so short speech onsets reach the same frontend used on the recordings.
-      const media = await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:false,
-        noiseSuppression:false,autoGainControl:false}});
+      const media = await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,
+        noiseSuppression:true,autoGainControl:false}});
       if (s !== current) { media.getTracks().forEach(track=>track.stop());return; }
       s.media = media;
       if (performance.now() - askedAt > 60000) {
@@ -215,7 +219,7 @@
       s.listening = true;
       button("Stop microphone",true);
       el("micCaption").textContent = "Listening for speech…";
-      message("Listening. Speak in Hindi or Bengali. Recent words and switch times can update as you speak.");
+      message("Listening for Hindi, Bengali and English.");
     } catch (error) {
       let reason = error.message;
       if (error.name === "NotAllowedError") reason = "Microphone access was denied. Allow it in your browser’s site settings and try again.";

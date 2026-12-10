@@ -58,8 +58,8 @@ def main():
     cli.add_argument("--asr-model", default=Path("models/sravaani_onnx"), type=Path)
     cli.add_argument("--json", type=Path, help="Save full timestamped results")
     args = cli.parse_args()
-    if any(lang not in {"hi", "bn"} for lang, _ in args.input):
-        cli.error("Starting language must be hi or bn")
+    if any(lang not in LANGUAGES for lang, _ in args.input):
+        cli.error("Starting language must be hi, bn or en")
     if args.lid_model and not args.lid_model.is_dir():
         cli.error("Supply a local multilingual language identification model directory")
     required = ("tokenizer.model", "encoder-sravaani.onnx", "ctc-sravaani.onnx")
@@ -102,7 +102,7 @@ def main():
                 tail_frames = min(end - decode_end, int(0.8 * RATE))
                 tail = read_pcm(audio, tail_frames) if tail_frames > 0 else b""
                 lang = event["language"]
-                event["text"] = asr.transcribe(pcm, lang, lead_in=lead_in, tail_context=tail) if lang in {"hi", "bn"} else None
+                event["text"] = asr.transcribe(pcm, lang, lead_in=lead_in, tail_context=tail) if lang in LANGUAGES else None
                 warning = " [possible unconfirmed switch]" if event["unconfirmed_change"] else ""
                 print(f"  {start/RATE:.3f}–{end/RATE:.3f}s {lang}{warning}  "
                       f"{event['text'] or '[no transcript]'}", flush=True)

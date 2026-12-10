@@ -6,10 +6,13 @@ import numpy as np
 import onnxruntime as ort
 import sentencepiece as spm
 
-from detector import Observation, RATE
+from detector import Observation, RATE, LANGUAGES
 
 
 def token_in_language(piece, language):
+    if language == "en":
+        return all(unicodedata.category(c)[0] not in ("L", "M")
+                   or "LATIN" in unicodedata.name(c, "") for c in unicodedata.normalize("NFC", piece))
     low, high = {"hi": (0x0900, 0x097F), "bn": (0x0980, 0x09FF)}[language]
     for char in piece:
         if unicodedata.category(char)[0] in ("L", "M") and not low <= ord(char) <= high:
@@ -34,9 +37,9 @@ class SraVaani:
             if not letters or self.sp.is_control(idx) or self.sp.is_unknown(idx) or self.sp.is_byte(idx):
                 self.scripts.append(None)
             else:
-                self.scripts.append(next((lang for lang in ("hi", "bn") if token_in_language(piece, lang)), "other"))
+                self.scripts.append(next((lang for lang in LANGUAGES if token_in_language(piece, lang)), "other"))
         self.allowed = {}
-        for lang in ("hi", "bn"):
+        for lang in LANGUAGES:
             ids = [idx for idx in range(self.blank)
                    if not (self.sp.is_control(idx) or self.sp.is_unknown(idx) or self.sp.is_byte(idx))
                    and token_in_language(self.sp.id_to_piece(idx), lang)]
@@ -144,7 +147,7 @@ class SraVaaniLanguageID:
             return Observation(False)
         if recent < RATE // 4:
             return Observation(True)
-        votes = {"hi": 0, "bn": 0, "other": 0}
+        votes = dict.fromkeys((*LANGUAGES, "other"), 0)
         ids = self.model.emissions(pcm).argmax(axis=1)
         for i, idx in enumerate(ids):
             if idx == self.model.blank or (i and ids[i-1] == idx):
@@ -155,5 +158,5 @@ class SraVaaniLanguageID:
         total = sum(votes.values())
         if total < 3:
             return Observation(True)
-        first, second, _ = sorted(votes, key=votes.get, reverse=True)
+        first, second = sorted(votes, key=votes.get, reverse=True)[:2]
         return Observation(True, first, votes[first] / total, (votes[first] - votes[second]) / total)

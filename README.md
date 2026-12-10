@@ -1,6 +1,6 @@
-# Hindi and Bengali call-language switching
+# Hindi, Bengali and English call-language switching
 
-A local, CPU-only player for Hindi and Bengali speech. The microphone shows the detected language, a changing transcript in the corresponding script, and estimated switch times. Recording mode lets you listen to 18 public evaluation clips and compare three saved detector outputs. SraVaani 1.0 supplies the speech encoder, CTC head and tokenizer.
+A local, CPU-only player for Hindi, Bengali and English speech. The microphone shows the detected language, a changing transcript in the corresponding script, and estimated switch times. Recording mode lets you listen to 18 public evaluation clips and compare three saved detector outputs. SraVaani 1.0 supplies the speech encoder, CTC head and tokenizer.
 
 ## Open the microphone player
 
@@ -13,6 +13,8 @@ Double-click **Open live language player.cmd**, or run this from the repository 
 ```
 
 Choose your starting language, press **Start microphone**, allow access in Edge or Chrome, and speak when the status says **Listening**. Recent words and boundaries can change as more audio arrives. **Stop microphone** releases the input device and finishes the transcript. Microphone audio is processed in memory on the laptop. The service listens on `127.0.0.1:17863`.
+
+The microphone uses the frozen three-language classifier in `assets/probe-hi-bn-en.npz`. Opening the microphone tab starts loading the model. Capture sends 240 ms packets and requests browser noise suppression and echo cancellation. The first caption is provisional. Speech detection lets the server finish an utterance during a pause even when steady background sound continues. Another person speaking nearby can still affect captions and language detection.
 
 To build just the standalone replay window, run `.\.venv\Scripts\python.exe playback/build.py` and open **Language switch player.html** in the repository directory.
 
@@ -34,7 +36,7 @@ Open this folder in Cursor and use its PowerShell terminal.
 .\.venv\Scripts\python.exe demo.py --input hi .local-demo/hi-bn-hi.wav --json .local-demo/switch-demo.json
 ```
 
-The first input argument is the caller's chosen starting language. Supply `hi` for Hindi or `bn` for Bengali. You can use your own 16 kHz mono WAV. The JSON file is UTF-8 and preserves both native scripts.
+The first input argument is the caller's chosen starting language. Supply `hi` for Hindi, `bn` for Bengali or `en` for English. You can use your own 16 kHz mono WAV. The JSON file is UTF-8 and preserves the original scripts.
 
 To run the five reference cases and evaluate the results, run these commands from the project root.
 

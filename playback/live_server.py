@@ -36,22 +36,27 @@ class Engine:
         self.touched = 0
 
     def request(self, action, owner, seq, data, lang):
-        from live_decoder import LiveModel, Stream
+        from live_decoder import LiveModel
+        from microphone_stream import MicrophoneStream
 
         with self.lock:
             self.last_use = time.monotonic()
             if self.owner and time.monotonic() - self.touched > 90:
                 self.clear()
+            if action == "prepare":
+                if self.model is None:
+                    self.model = LiveModel(threads=2)
+                return {"ready": True}
             if action == "start":
-                if lang not in ("hi", "bn"):
-                    raise ClientError(400, "Choose Hindi or Bengali.")
+                if lang not in ("hi", "bn", "en"):
+                    raise ClientError(400, "Choose Hindi, Bengali or English.")
                 if self.stream and owner != self.owner:
                     raise ClientError(409, "A microphone session is open in another player window.")
                 if self.owner != owner:
                     if self.model is None:
-                        self.model = LiveModel()
+                        self.model = LiveModel(threads=2)
                     self.clear()
-                    self.stream = Stream(self.model, lang)
+                    self.stream = MicrophoneStream(self.model, lang)
                     self.owner = owner
                 self.touched = time.monotonic()
                 return {"ready": True}
@@ -130,7 +135,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.valid_host() or self.headers.get("Origin") != "http://" + self.server.authority:
             return self.send_json(403, {"error": "Open the microphone in the local player."})
-        if self.path not in {"/api/start", "/api/audio", "/api/finish", "/api/release"}:
+        if self.path not in {"/api/prepare", "/api/start", "/api/audio", "/api/finish", "/api/release"}:
             return self.send_json(404, {})
         action = self.path.rsplit("/", 1)[-1]
         try:

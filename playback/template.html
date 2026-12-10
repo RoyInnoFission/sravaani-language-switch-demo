@@ -14,7 +14,7 @@
 </div></header>
 <main class="wrap">
   <h1>Language switch player</h1>
-  <p class="intro">Follow the Hindi and Bengali transcript from a recording or your microphone.</p>
+  <p class="intro">Follow the Hindi, Bengali and English transcript from a recording or your microphone.</p>
   <nav class="modes" aria-label="Audio source">
     <button id="replayMode" type="button" aria-pressed="true" aria-controls="replayView">Recordings</button>
     <button id="micMode" type="button" aria-pressed="false" aria-controls="micView"><span class="mic-symbol" aria-hidden="true"></span>Microphone</button>
@@ -64,7 +64,7 @@
   <section id="micView" hidden aria-label="Live microphone">
     <div class="player">
       <div class="mic-settings"><label for="micInitial">Starting language</label>
-        <select id="micInitial"><option value="hi">Hindi · हिन्दी</option><option value="bn">Bengali · বাংলা</option></select>
+        <select id="micInitial"><option value="hi">Hindi · हिन्दी</option><option value="bn">Bengali · বাংলা</option><option value="en">English</option></select>
         <button id="micToggle" class="mic-toggle" type="button"><span class="mic-symbol" aria-hidden="true"></span><span id="micButtonText">Start microphone</span></button>
       </div>
       <div class="deck"><div class="readout"><div><div class="overline">Current language</div><div class="now-lang" id="micLang" role="status">—</div></div>
@@ -79,7 +79,7 @@
     </div>
     <div class="details-grid"><section class="panel"><div class="section-head"><h2>Live transcript</h2><span class="count" id="micStage"></span></div><div id="micRows"></div></section>
     <section class="panel"><div class="section-head"><h2>Detected switches</h2></div><div id="micSwitches"></div></section></div>
-    <footer>SraVaani 1.0 <span>·</span> Acoustic detector, sensitive setting <span>·</span> Processed on this laptop</footer>
+    <footer>SraVaani 1.0 <span>·</span> Three-language acoustic detector <span>·</span> Processed on this laptop</footer>
   </section>
 </main>
 <audio id="audio" preload="auto"></audio>

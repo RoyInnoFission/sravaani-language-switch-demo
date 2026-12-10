@@ -7,22 +7,39 @@ from threadpoolctl import threadpool_limits
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from acoustic_classifier import (LAB, RATE, ROOT, STEP, WIDTH, SraVaani, boundaries,
-                                 decode_path, score_features)
+                                 decode_path, score_features, transition_cost)
 
-QUIET = (0.003 * 32768) ** 2
+QUIET = (0.0001 * 32768) ** 2
 HOP = 2 * STEP
 MAX_CELLS = 30
 
 
 class LiveModel:
-    def __init__(self):
-        self.asr = SraVaani(ROOT / "models/sravaani_onnx")
-        with np.load(LAB / "probe-dev-f1.npz", allow_pickle=False) as probe:
+    def __init__(self, probe_path=None, *, threads=4):
+        self.asr = SraVaani(ROOT / "models/sravaani_onnx", threads=threads)
+        from faster_whisper.vad import VadOptions, get_speech_timestamps
+        self.vad = get_speech_timestamps
+        self.vad_options = VadOptions(min_speech_duration_ms=64, min_silence_duration_ms=128, speech_pad_ms=160)
+        with np.load(probe_path or ROOT / "assets/probe-hi-bn-en.npz", allow_pickle=False) as probe:
             self.probe = dict(probe)
+        self.languages = tuple(self.probe["languages"].tolist()) if "languages" in self.probe else ("hi", "bn")
+        coef, bias = self.probe["coef"], self.probe["bias"]
+        if coef.ndim == 2 and (coef.shape != (2048, len(self.languages)) or bias.shape != (len(self.languages),)):
+            raise ValueError("Classifier shape does not match its language labels")
+        if not np.isfinite(coef).all() or not np.isfinite(bias).all():
+            raise ValueError("Classifier contains non-finite weights")
         # Keep the switch cost per second consistent with the probe's training grid.
-        self.penalty = float(self.probe["penalty"].item()) * STEP / HOP
+        self.penalty = transition_cost(self.probe) * STEP / HOP
         # Pay frontend initialization costs before the microphone starts.
         self.analyze(np.zeros((1, WIDTH), dtype=np.int16))
+
+    def speech_regions(self, pcm):
+        audio = pcm.astype("float32") / 32768
+        # Quiet speech must not be discarded solely by microphone gain. Gain is
+        # applied only to VAD; ASR continues to receive the original waveform.
+        rms = float(np.sqrt(np.mean(audio**2)))
+        audio = np.clip(audio * min(20.0, .03/max(rms,1e-8)), -1, 1)
+        return self.vad(audio, self.vad_options)
 
     def analyze(self, crops):
         """One encoder pass supplies language evidence and caption tokens for each crop."""
@@ -40,7 +57,7 @@ class LiveModel:
             h = h[:, :int(n)]
             center = h[:, h.shape[1]//3:(2*h.shape[1]+2)//3]
             vector = np.concatenate((center.mean(axis=1),h.mean(axis=1)))
-            odds = float(score_features(vector,self.probe))
+            odds = score_features(vector,self.probe)
             tokens = {lang: ids[np.argmax(post[:n][:,ids],axis=1)] for lang,ids in self.asr.allowed.items()}
             result.append((odds,tokens))
         return result
@@ -48,6 +65,8 @@ class LiveModel:
 
 class Stream:
     def __init__(self, model, language):
+        if language not in model.languages:
+            raise ValueError("Starting language is not supported by this probe")
         self.model = model
         self.language = language
         self.base = 0
@@ -85,7 +104,8 @@ class Stream:
         for left,right,center in zip(starts[valid],ends[valid],centers[valid],strict=True):
             power = float(np.mean(pcm[left:right].astype("float32")**2))
             i = len(self.cells)
-            self.cells.append((power,0.0,{}))
+            zero = np.zeros(len(self.model.languages)) if self.model.probe["coef"].ndim == 2 else 0.0
+            self.cells.append((power,zero,{}))
             if power >= QUIET:
                 slices.append(padded[center:center+WIDTH])
                 jobs.append((i,left,right,center))
@@ -95,7 +115,8 @@ class Stream:
                 n = len(tokens["hi"])
                 t = center - pad + (np.arange(n)+0.5)*WIDTH/n
                 ids = {lang:v[(left<=t)&(t<right)] for lang,v in tokens.items()}
-                self.cells[i] = (self.cells[i][0],float(np.clip(odds,-5,5)) * (right-left)/HOP,ids)
+                evidence = np.clip(odds,-5,5) if self.model.probe["coef"].ndim == 1 else np.asarray(odds)
+                self.cells[i] = (self.cells[i][0],evidence * (right-left)/HOP,ids)
 
     def partial_words(self, left, right, lang):
         blank = self.model.asr.blank
@@ -114,8 +135,15 @@ class Stream:
         if powers.max() < QUIET:
             return []
         active = powers >= max(QUIET,0.006*np.quantile(powers,0.85))
-        route = decode_path([v[1] for v in self.cells],active,self.language,self.model.penalty)
-        ends = [(at * (HOP//STEP), old, new) for at, old, new in boundaries(route,self.language)]
+        if final:
+            regions = self.model.speech_regions(pcm)
+            voiced = np.array([any(r["start"] < min((i+1)*HOP,len(pcm)) and r["end"] > i*HOP
+                                   for r in regions) for i in range(len(self.cells))])
+            active &= voiced
+            if not active.any():
+                return []
+        route = decode_path([v[1] for v in self.cells],active,self.language,self.model.penalty,self.model.languages)
+        ends = [(at * (HOP//STEP), old, new) for at, old, new in boundaries(route,self.language,self.model.languages)]
         spans = []
         left = 0
         lang = self.language
@@ -133,6 +161,8 @@ class Stream:
         return spans
 
     def feed(self, data, final=False):
+        if len(data) % 2:
+            raise ValueError("PCM packet ends inside a 16-bit sample")
         samples = np.frombuffer(data, dtype="<i2")
         self.pcm = np.concatenate((self.pcm, samples))
         committed = []

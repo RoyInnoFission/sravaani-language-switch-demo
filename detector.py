@@ -7,7 +7,7 @@ RATE = 16_000
 HOP = RATE
 WINDOW = 3 * RATE
 MAX_BUFFER = 16 * RATE
-LANGUAGES = ("hi", "bn")
+LANGUAGES = ("hi", "bn", "en")
 
 
 @dataclass(frozen=True)
