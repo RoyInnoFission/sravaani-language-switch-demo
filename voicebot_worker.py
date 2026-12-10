@@ -32,8 +32,10 @@ def transcribe(model, pcm, language, field=None):
         raise ValueError("Expected 0.1–30 seconds of mono PCM16 little endian at 16000 Hz")
     started = time.monotonic()
     if language == "auto" and field is None:
-        result = TurnStream(model).feed(pcm, final=True)
-        return final_result(result["committed"], result["turns"], len(pcm), started)
+        stream = TurnStream(model)
+        result = stream.feed(pcm, final=True)
+        return {**final_result(result["committed"], result["turns"], len(pcm), started),
+                "speech_detected": stream.heard_speech}
     if field == "phone":
         # Preserve the gateway's alternate number-word recognition contract.
         # Unmasked CTC is evidence only; gateway still checks conflicting digits.
@@ -54,12 +56,19 @@ def transcribe(model, pcm, language, field=None):
 
 
 class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    disable_nagle_algorithm = True
+    timeout = 30
+
     def log_message(self, *args):
         pass
 
     def reply(self, status, result):
         body = json.dumps(result, ensure_ascii=False).encode("utf8")
         self.send_response(status)
+        if status >= 400:
+            # A rejected packet may still have unread body bytes.
+            self.send_header("Connection", "close")
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -75,6 +84,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.authorized():
             return self.reply(403, {"detail": "Local gateway access only"})
+        if self.headers.get("Transfer-Encoding") or self.headers.get_all("Content-Length", []) not in ([], ["0"]):
+            return self.reply(400, {"detail": "Unexpected request body"})
         if self.path != "/health":
             return self.reply(404, {})
         self.reply(200, {"ready": True, "model": "SraVaani-1.0-ONNX-CTC",
@@ -84,6 +95,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.authorized():
             return self.reply(403, {"detail": "Local gateway access only"})
+        if self.headers.get("Transfer-Encoding") or len(self.headers.get_all("Content-Length", [])) != 1:
+            return self.reply(400, {"detail": "Expected a single content length"})
         url = urlsplit(self.path)
         if url.path == "/stream":
             return self.stream_packet(url)
@@ -172,11 +185,20 @@ class WorkerStreams:
         s["ms"] += (time.monotonic()-now)*1000
         if final:
             result = final_result(s["spans"], s["turns"], s["size"], now)
+            result["speech_detected"] = s["stream"].heard_speech
             result["elapsed_ms"] = round(s["ms"])
             s["stream"] = None
         else:
             result = {"text": " ".join(span["text"] for span in s["spans"]+r["partial"]),
-                      "live_route": r["live_route"] or (s["turns"][-1] if s["turns"] else None)}
+                      "live_route": r["live_route"] or (s["turns"][-1] if s["turns"] else None),
+                      "endpointing": "speech_pause", "samples_to_endpoint": r.get("samples_to_endpoint")}
+            if s["turns"] and r["live_route"] is None:
+                # Everything through this packet has been checked by the ASR.
+                # The gateway can close on this boundary even under steady noise.
+                result["last_speech_s"] = s["turns"][-1]["last_speech_s"]
+                result["endpoint_s"] = s["turns"][-1]["endpoint_s"]
+                result["endpoint_result"] = final_result(s["spans"], s["turns"], s["size"], now)
+                result["endpoint_result"]["elapsed_ms"] = round(s["ms"])
         s.update(next=seq+1, last=result, final=final)
         return result
 
@@ -185,7 +207,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8104)
     args = parser.parse_args()
-    model = TurnModel(threads=2)
+    model = TurnModel()
     with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
         server.model = model
         server.lock = threading.Lock()

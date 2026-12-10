@@ -1,5 +1,6 @@
 """CPU inference with the official SraVaani 1.0 ONNX encoder and CTC head."""
 from pathlib import Path
+import json
 import unicodedata
 
 import numpy as np
@@ -7,6 +8,23 @@ import onnxruntime as ort
 import sentencepiece as spm
 
 from detector import Observation, RATE, LANGUAGES
+
+
+def streaming_encoder(source):
+    """Use the prepared graph only for the base encoder it was built from."""
+    dest = source.parent / "stream-int8"
+    try:
+        if json.loads((dest / "source.json").read_text()) == encoder_identity(source):
+            if (dest / "encoder.onnx").is_file() and (dest / "encoder.onnx.data").is_file():
+                return dest / "encoder.onnx"
+    except (OSError, ValueError):
+        pass
+    return source
+
+
+def encoder_identity(source):
+    stat = source.stat()
+    return {"size": stat.st_size, "mtime_ns": stat.st_mtime_ns}
 
 
 def token_in_language(piece, language):
@@ -21,12 +39,18 @@ def token_in_language(piece, language):
 
 
 class SraVaani:
-    def __init__(self, model_dir, threads=4):
+    def __init__(self, model_dir, threads=4, *, streaming=False):
         root = Path(model_dir)
         options = ort.SessionOptions()
         options.intra_op_num_threads = threads
-        # Avoid large graph-rewrite copies of the 1.7 GB encoder on a laptop.
+        encoder = root / "encoder-sravaani.onnx"
         options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_DISABLE_ALL
+        if streaming:
+            options.add_session_config_entry("session.intra_op.allow_spinning", "0")
+            original = encoder
+            encoder = streaming_encoder(original)
+            options.graph_optimization_level = (ort.GraphOptimizationLevel.ORT_ENABLE_BASIC if encoder == original
+                                                else ort.GraphOptimizationLevel.ORT_ENABLE_EXTENDED)
         options.enable_cpu_mem_arena = False
         self.sp = spm.SentencePieceProcessor(model_file=str(root / "tokenizer.model"))
         self.blank = self.sp.get_piece_size()
@@ -44,7 +68,7 @@ class SraVaani:
                    if not (self.sp.is_control(idx) or self.sp.is_unknown(idx) or self.sp.is_byte(idx))
                    and token_in_language(self.sp.id_to_piece(idx), lang)]
             self.allowed[lang] = np.array([*ids, self.blank])
-        self.encoder = ort.InferenceSession(str(root / "encoder-sravaani.onnx"), options,
+        self.encoder = ort.InferenceSession(str(encoder), options,
                                             providers=["CPUExecutionProvider"])
         self.ctc = ort.InferenceSession(str(root / "ctc-sravaani.onnx"), options,
                                         providers=["CPUExecutionProvider"])

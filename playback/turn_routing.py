@@ -1,24 +1,38 @@
 """Two CTC decoding paths over a shared encoder, with one decision per speech turn."""
 from itertools import groupby
 from math import sqrt
+import os
 import unicodedata
 
 import numpy as np
-from threadpoolctl import threadpool_limits
+from threadpoolctl import ThreadpoolController
 
 from acoustic_classifier import decode_path
-from playback.live_decoder import HOP, MAX_CELLS, RATE, LiveModel, Stream
+from playback.live_decoder import HOP, RATE, WIDTH, LiveModel, Stream
 
 LANGUAGES = ("bn", "hi", "en")
+CORE = 8 * HOP
+CONTEXT = WIDTH // 2
+BLOCK_SAMPLES = ((30 * RATE + HOP - 1) // HOP) * HOP
 
 
 class TurnModel(LiveModel):
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
+    def __init__(self, *, threads=None, **kwargs):
+        super().__init__(streaming=True, threads=threads or min(4, os.cpu_count() or 1), **kwargs)
         self.vad_options.speech_pad_ms = 0
         # analyze() computes both the multilingual and script-conditioned token
         # paths from the same CTC emissions. Only the logits selection differs.
         self.asr.allowed["mixed"] = np.unique(np.concatenate(list(self.asr.allowed.values())))
+
+    def same_pause(self, pcm, speech_end):
+        # Verify a cached pause on Silero's original sample grid. Match the
+        # full-buffer gain and the exact last speech boundary. If the shorter
+        # context disagrees, run the full detector before making a decision.
+        start = max(0, speech_end // 512 - 32) * 512
+        if not start:
+            return False
+        regions = self.speech_regions(pcm, start=start)
+        return bool(regions and start + regions[-1]["end"] == speech_end)
 
 
 def word_languages(text):
@@ -72,14 +86,68 @@ class TurnStream(Stream):
         self.route = None
         self.turn_id = 1
         self.last_voice = None
+        self.heard_speech = False
         self.block_prior = None
+        self.blas = ThreadpoolController()
+        self.refined = {}
+        self.pause_key = None
+        self.pause_rows = []
+        self.pause_result = None
+
+    def frame_ids(self, pcm, start, end, language):
+        key = (start, end, language)
+        if key not in self.refined:
+            scores = self.model.asr.emissions(pcm[start:end].tobytes())
+            paths = []
+            for path in ("mixed", language):
+                allowed = self.model.asr.allowed[path]
+                paths.append(allowed[scores[:, allowed].argmax(axis=1)])
+            self.refined[key] = paths
+        return self.refined[key]
+
+    def refine_span(self, pcm, start, end, language, complete):
+        # Cache bounded, overlapping CTC windows while the caller speaks.
+        # Context frames never contribute words twice. Collapse the joined
+        # frame paths once so a piece crossing a window edge can stay one piece.
+        left = start
+        parts = [[], []]
+        # Short spans benefit from one full-context decode, especially with
+        # competing scripts in noise. Long spans have bounded tail work.
+        whole = complete and end-start <= 2*CORE
+        while left < end:
+            settled = not whole and left + CORE + CONTEXT <= end
+            if not complete and not settled:
+                return
+            right = left + CORE if settled else end
+            a, b = max(start, left - CONTEXT), min(end, right + CONTEXT)
+            paths = self.frame_ids(pcm, a, b, language)
+            if complete:
+                count = len(paths[0])
+                if count:
+                    centers = (np.arange(count) + .5) * (b-a) / count + a
+                    central = (left <= centers) & (centers < right)
+                    for pieces, ids in zip(parts, paths):
+                        pieces.append(ids[central])
+            left = right
+        if complete:
+            words = []
+            for pieces in parts:
+                ids = np.concatenate(pieces) if pieces else np.empty(0, dtype=int)
+                if len(ids):
+                    keep = (ids != self.model.asr.blank) & np.r_[True, ids[1:] != ids[:-1]]
+                    ids = ids[keep]
+                words.append(self.model.asr.sp.decode(ids.tolist()))
+            return words
 
     def candidates(self, pcm, regions, final):
         if not len(pcm) or not regions:
             return []
-        if final:
-            del self.cells[(len(pcm)+HOP-1)//HOP:]
-        self.extend(pcm, final)
+        self.extend(pcm, False)
+        # The full-span multilingual CTC pass below hears the entire tail.
+        # Only a short utterance or a new onset beyond the last centered cell
+        # requires additional right-padded crops for acoustic routing.
+        if final and (not self.cells or regions[-1]["start"] >= len(self.cells)*HOP):
+            self.extend(pcm, True)
         if not self.cells:
             return []
         covered = min(len(pcm), len(self.cells) * HOP)
@@ -96,28 +164,40 @@ class TurnStream(Stream):
             if not any(active[i] for i in indices):
                 continue
             left, right = indices[0]*HOP, min((indices[-1]+1)*HOP, covered)
+            if final and indices[-1] == len(path)-1:
+                right = len(pcm)
             language = languages[state]
-            if final:
-                # Refine both paths in one utterance-level encoder pass, with
-                # silence trimmed but a small amount of context on either side.
-                overlaps = [r for r in regions if r["start"] < right and r["end"] > left]
-                start = max(left, overlaps[0]["start"] - RATE//8)
-                end = min(right, overlaps[-1]["end"] + RATE//8)
-                scores = self.model.asr.emissions(pcm[start:end].tobytes())
-                def decode(key):
-                    allowed = self.model.asr.allowed[key]
-                    ids = allowed[scores[:, allowed].argmax(axis=1)]
-                    if not len(ids):
-                        return ""
-                    keep = (ids != self.model.asr.blank) & np.r_[True, ids[1:] != ids[:-1]]
-                    return self.model.asr.sp.decode(ids[keep].tolist())
+            stable = final or right + HOP <= covered
+            available = len(pcm) if indices[-1] == len(path)-1 else right
+            overlaps = [r for r in regions if r["start"] < available and r["end"] > left]
+            start = max(left, overlaps[0]["start"] - RATE//8)
+            end = min(available, overlaps[-1]["end"] + RATE//8)
+            wording = self.refine_span(pcm, start, end, language, stable)
+            if wording is None:
+                mixed = self.partial_words(left, right, "mixed")
+                alternate = self.partial_words(left, right, language)
             else:
-                def decode(key):
-                    return self.partial_words(left, right, key)
-            mixed, alternate = decode("mixed"), decode(language)
+                mixed, alternate = wording
             rows.append({"language": language, "start": (self.base+left)/RATE,
                          "end": (self.base+right)/RATE, "text": mixed, "alternate": alternate})
         return rows
+
+    def paused_candidates(self, pcm, regions):
+        # Use the same real 125 ms of trailing context during preparation and
+        # commitment. Recompute if VAD revises any boundary or speech resumes.
+        key = tuple((r["start"], r["end"]) for r in regions)
+        if key != self.pause_key:
+            end = regions[-1]["end"] + RATE//8
+            saved = self.cells
+            complete = max(0, (end - WIDTH//2 + HOP//2)//HOP)
+            self.cells = saved[:complete]
+            try:
+                self.pause_rows = self.candidates(pcm[:end], regions, True)
+            finally:
+                self.cells = saved
+            self.pause_result = self.select(self.fixed + self.pause_rows)
+            self.pause_key = key
+        return self.pause_rows
 
     def select(self, rows):
         # The multilingual path supplies the independent word votes. Allow a
@@ -145,17 +225,40 @@ class TurnStream(Stream):
         self.pcm = self.pcm[n:]
         self.base += n
         self.cells.clear()
+        self.refined.clear()
+        self.pause_key = None
+        self.pause_rows = []
+        self.pause_result = None
+
+    def speech_regions(self, pcm):
+        if not len(pcm):
+            return []
+        if self.last_voice is None:
+            return self.model.speech_regions(pcm)
+        # An internal ASR buffer rollover can land in the middle of a word.
+        # Give VAD 32 of its 512-sample frames as context for the tail.
+        prior = np.frombuffer(self.lead, dtype="<i2")[-32*512:]
+        regions = self.model.speech_regions(np.concatenate((prior, pcm)))
+        return [{"start": max(0, r["start"]-len(prior)), "end": r["end"]-len(prior)}
+                for r in regions if r["end"] > len(prior)]
 
     def feed(self, data, final=False):
         self.pcm = np.concatenate((self.pcm, np.frombuffer(data, dtype="<i2")))
         committed, turns, partial = [], [], []
         live = None
-        with threadpool_limits(limits=1, user_api="blas"):
+        samples_to_endpoint = None
+        with self.blas.limit(limits=1, user_api="blas"):
             while len(self.pcm) or (final and self.fixed):
                 # An internal capacity flush preserves the same turn. Look for
                 # internal pauses too when a backlogged packet spans two turns.
-                pcm = self.pcm[:MAX_CELLS*HOP]
-                regions = self.model.speech_regions(pcm) if len(pcm) else []
+                pcm = self.pcm[:BLOCK_SAMPLES]
+                if self.pause_key and (not np.any(pcm[self.pause_key[-1][1]:])
+                                       or self.model.same_pause(pcm, self.pause_key[-1][1])):
+                    regions = [{"start": start, "end": end} for start, end in self.pause_key]
+                else:
+                    regions = self.speech_regions(pcm)
+                if regions:
+                    self.heard_speech = True
                 previous = self.last_voice
                 boundary = None
                 for region in regions:
@@ -165,7 +268,7 @@ class TurnStream(Stream):
                     previous = self.base + region["end"]
                 if previous is not None and self.base + len(pcm) - previous >= RATE:
                     boundary = previous + RATE
-                capacity = len(pcm) == MAX_CELLS*HOP
+                capacity = len(pcm) == BLOCK_SAMPLES
                 closing = boundary is not None or (final and len(pcm) == len(self.pcm))
                 n = min(len(pcm), max(0, boundary-self.base)) if boundary is not None else len(pcm)
                 observed = [r for r in regions if r["start"] < n]
@@ -177,9 +280,17 @@ class TurnStream(Stream):
                         if capacity:
                             continue
                     break
-                current = self.candidates(pcm[:n], observed, closing or capacity)
-                all_rows = self.fixed + current
-                selected, decision = self.select(all_rows)
+                if observed and n - observed[-1]["end"] >= RATE//8:
+                    current = self.paused_candidates(pcm[:n], observed)
+                    selected, decision = self.pause_result
+                    samples_to_endpoint = max(0, observed[-1]["end"] + RATE - n)
+                else:
+                    self.pause_key = None
+                    current = self.candidates(pcm[:n], observed, closing or capacity)
+                    selected, decision = self.select(self.fixed + current)
+                    samples_to_endpoint = None
+                    if previous is not None and not observed:
+                        samples_to_endpoint = max(0, previous + RATE - self.base - n)
                 if closing:
                     if selected:
                         turns.append({**decision, "id": self.turn_id,
@@ -192,6 +303,7 @@ class TurnStream(Stream):
                     self.advance(n)
                     self.fixed, self.route, self.block_prior, self.last_voice, self.lead = [], None, None, None, b""
                     partial, live = [], None
+                    samples_to_endpoint = None
                     continue
                 if capacity:
                     self.fixed.extend(current)
@@ -204,4 +316,5 @@ class TurnStream(Stream):
                 partial, live = selected, decision
                 break
         return {"committed": committed, "partial": partial, "turns": turns, "live_route": live,
+                "samples_to_endpoint": samples_to_endpoint,
                 "processed": (self.base + min(len(self.pcm), len(self.cells)*HOP))/RATE}

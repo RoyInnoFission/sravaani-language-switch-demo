@@ -2,7 +2,7 @@
 (() => {
   const hosted = location.origin === "http://127.0.0.1:17863";
   const rate = 16000;
-  const batch = 3840; // 240 ms; the worklet supplies 120 ms blocks.
+  const batch = 2560; // 160 ms, shortened near a pending turn endpoint.
   const maxPacket = 61440; // Drain queued audio when the CPU is catching up.
   let current = null;
 
@@ -121,18 +121,22 @@
     return parts.join(" · ");
   }
 
-  function addTurn(turn) {
+  function addTurn(turn, captureSeconds) {
     const row = node("div", undefined, "mic-row");
     row.append(node("strong", "Turn " + turn.id + " · " + (names[turn.language] || "Language undetermined")),
       node("p", turn.transcript), node("small", describe(turn)));
+    if (turn.last_speech_s != null && Number.isFinite(captureSeconds)) {
+      const delay = Math.max(0, captureSeconds - turn.last_speech_s);
+      row.append(node("p", "Final received " + delay.toFixed(2) + " s after detected speech."));
+    }
     el("micTurns").prepend(row);
   }
 
   async function pump(s) {
-    if (s.busy || s !== current || (s.queued < batch && !s.flushed)) return;
+    if (s.busy || s !== current || (s.queued < (s.nextBatch || batch) && !s.flushed)) return;
     s.busy = true;
     try {
-      while (current === s && (s.queued >= batch || s.flushed)) {
+      while (current === s && (s.queued >= (s.nextBatch || batch) || s.flushed)) {
         const final = s.flushed && !s.queued;
         let pcm;
         if (!final) {
@@ -150,11 +154,13 @@
         const result = await request(s,final ? "finish" : "audio",pcm?.buffer);
         if (s !== current) return;
         s.seq++;
+        s.nextBatch = Math.min(batch, result.samples_to_endpoint || batch);
         s.processed = result.processed;
         s.committed.push(...result.committed);
         s.partial = result.partial;
         s.route = result.live_route;
-        for (const turn of result.turns || []) { s.turns.push(turn); addTurn(turn); }
+        const captureSeconds = (performance.now() - s.captureStartMs) / 1000;
+        for (const turn of result.turns || []) { s.turns.push(turn); addTurn(turn, captureSeconds); }
         paint(s,final);
         lag(s);
         if (final) {
@@ -175,6 +181,7 @@
     if (current !== s) return;
     if (event.data.end) { finishCapture(s);return; }
     const part = new Int16Array(event.data.pcm);
+    if (s.captureStartMs === undefined) s.captureStartMs = performance.now() - part.length / rate * 1000;
     s.queue.push(part);s.queued += part.length;s.samples += part.length;
     el("micLevel").value = Math.min(1,event.data.peak * 3);
     el("micClock").textContent = (s.samples / rate).toFixed(1);

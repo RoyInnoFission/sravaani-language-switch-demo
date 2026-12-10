@@ -48,7 +48,7 @@ class Engine:
                 self.clear()
             if action == "prepare":
                 if self.model is None:
-                    self.model = TurnModel(threads=2)
+                    self.model = TurnModel()
                 return {"ready": True}
             if action == "start":
                 if lang not in (None, "auto", "hi", "bn", "en"):
@@ -57,7 +57,7 @@ class Engine:
                     raise ClientError(409, "A microphone session is open in another player window.")
                 if self.owner != owner:
                     if self.model is None:
-                        self.model = TurnModel(threads=2)
+                        self.model = TurnModel()
                     self.clear()
                     self.stream = TurnStream(self.model) if lang in (None, "auto") else MicrophoneStream(self.model, lang)
                     self.owner = owner

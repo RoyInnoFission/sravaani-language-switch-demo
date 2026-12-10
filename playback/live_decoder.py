@@ -15,8 +15,8 @@ MAX_CELLS = 30
 
 
 class LiveModel:
-    def __init__(self, probe_path=None, *, threads=4):
-        self.asr = SraVaani(ROOT / "models/sravaani_onnx", threads=threads)
+    def __init__(self, probe_path=None, *, threads=4, streaming=False):
+        self.asr = SraVaani(ROOT / "models/sravaani_onnx", threads=threads, streaming=streaming)
         from faster_whisper.vad import VadOptions, get_speech_timestamps
         self.vad = get_speech_timestamps
         self.vad_options = VadOptions(min_speech_duration_ms=64, min_silence_duration_ms=128, speech_pad_ms=160)
@@ -33,12 +33,12 @@ class LiveModel:
         # Pay frontend initialization costs before the microphone starts.
         self.analyze(np.zeros((1, WIDTH), dtype=np.int16))
 
-    def speech_regions(self, pcm):
+    def speech_regions(self, pcm, *, start=0):
         audio = pcm.astype("float32") / 32768
         # Quiet speech must not be discarded solely by microphone gain. Gain is
         # applied only to VAD; ASR continues to receive the original waveform.
         rms = float(np.sqrt(np.mean(audio**2)))
-        audio = np.clip(audio * min(20.0, .03/max(rms,1e-8)), -1, 1)
+        audio = np.clip(audio[start:] * min(20.0, .03/max(rms,1e-8)), -1, 1)
         return self.vad(audio, self.vad_options)
 
     def analyze(self, crops):
