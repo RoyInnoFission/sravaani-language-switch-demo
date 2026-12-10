@@ -16,6 +16,8 @@ Choose your starting language, press **Start microphone**, allow access in Edge 
 
 The microphone uses the frozen three-language classifier in `assets/probe-hi-bn-en.npz`. Opening the microphone tab starts loading the model. Capture sends 240 ms packets and requests browser noise suppression and echo cancellation. The first caption is provisional. Speech detection lets the server finish an utterance during a pause even when steady background sound continues. Another person speaking nearby can still affect captions and language detection.
 
+In a real-time HTTP replay on one Windows CPU, the Bengali recording with a Hindi quote and recorded rain reached its final caption 3.13 s after the clip ended (previously 8.53 s). Both versions made eight word errors. The English recording with rain finished in 1.19 s (previously 7.18 s), with ten word errors compared with eight previously. The five-second rain-only control produced zero temporary language switches compared with two previously. A Hindi recording played over quieter English speech still included words from the background speaker. These were single runs using a warm model, human Kathbath and FLEURS recordings, and speech 10 dB above the background. Replay bypassed browser audio processing and the physical microphone.
+
 To build just the standalone replay window, run `.\.venv\Scripts\python.exe playback/build.py` and open **Language switch player.html** in the repository directory.
 
 ## Results from the published version
