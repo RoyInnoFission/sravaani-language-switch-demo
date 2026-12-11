@@ -13,3 +13,6 @@ class RomanBanglaTests(unittest.TestCase):
 
     def test_independent_conjunct_and_word_boundary(self):
         self.assertEqual(roman_bangla("অন্য কথা"), "onno kotha")
+
+    def test_final_iye_in_both_unicode_spellings(self):
+        self.assertEqual(roman_bangla("নি\u09dfে, নিয়ে! দিয়ে আমি"), "niye, niye! diye ami")

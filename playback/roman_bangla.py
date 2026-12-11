@@ -44,6 +44,12 @@ def roman_bangla(text):
             word = match.group()
             if word not in readings:
                 spelling = unicodedata.normalize("NFC", word).replace("\u200d","").replace("\u200c","")
+                # The bn voice drops final য়ে after ি (নিয়ে → ni).
+                # Pronounce the stem with its ি and render the written glide.
+                ending = ""
+                if spelling.endswith("ি\u09af\u09bcে"):
+                    spelling = spelling[:-3]
+                    ending = "ye"
                 # Noninitial ন্য with an inherent vowel commonly reads as ন্নো.
                 spelling = re.sub(r"(?<=[অ-হা-ৌ])ন্য(?![ািীুূৃেৈোৌ্])", "ন্নো", spelling)
                 cursor = ctypes.c_char_p(spelling.encode("utf8"))
@@ -53,6 +59,6 @@ def roman_bangla(text):
                     raw = engine.espeak_TextToPhonemes(ctypes.byref(cursor), 1, 2 | (ord("|") << 8))
                     if raw:
                         pieces.extend(raw.decode("utf8").split("|"))
-                readings[word] = "".join(PHONES.sub(lambda m: ROMAN[m[0]], p) for p in pieces)
+                readings[word] = "".join(PHONES.sub(lambda m: ROMAN[m[0]], p) for p in pieces) + ending
             return readings[word]
         return WORDS.sub(read, text)
