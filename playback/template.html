@@ -78,6 +78,11 @@
     </div>
     <section class="panel"><div class="section-head"><h2>Turn language and word mix</h2></div>
       <p id="micRoute" role="status"></p><div id="micTurns"></div></section>
+    <section class="panel"><h2>Conversation handoff</h2>
+      <p>Speak or paste a completed turn. The local assistant can discuss your request. Clinic availability is disconnected.</p>
+      <form id="dialogueForm"><textarea aria-label="Test a completed turn" id="dialogueText" rows="2"></textarea>
+      <button>Send turn</button><button type="button" id="dialogueReset">New conversation</button></form>
+      <div id="dialogueLog" aria-live="polite"></div></section>
     <div class="details-grid"><section class="panel"><div class="section-head"><h2>Live transcript</h2><span class="count" id="micStage"></span></div><div id="micRows"></div></section>
     <section class="panel"><div class="section-head"><h2>Detected switches</h2></div><div id="micSwitches"></div></section></div>
     <footer>SraVaani 1.0 <span>·</span> Three-language acoustic detector <span>·</span> Processed on this laptop</footer>
@@ -87,5 +92,6 @@
 <script type="application/json" id="recordings">__RECORDINGS__</script>
 <script>__PLAYER_SCRIPT__</script>
 <script>__MIC_SCRIPT__</script>
+<script>__DIALOGUE_SCRIPT__</script>
 </body>
 </html>

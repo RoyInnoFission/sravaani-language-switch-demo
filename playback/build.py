@@ -78,6 +78,7 @@ def build():
     for token, value in {
         "__PLAYER_STYLES__": (HERE / "player.css").read_text(encoding="utf8"),
         "__PLAYER_SCRIPT__": (HERE / "player.js").read_text(encoding="utf8"),
+        "__DIALOGUE_SCRIPT__": (HERE / "dialogue.js").read_text(encoding="utf8"),
         "__MIC_SCRIPT__": (HERE / "mic.js").read_text(encoding="utf8"),
         "__RECORDINGS__": bundle,
     }.items():

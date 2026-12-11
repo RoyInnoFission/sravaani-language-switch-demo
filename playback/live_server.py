@@ -7,7 +7,7 @@ import re
 import sys
 import threading
 import time
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 import webbrowser
 
 HERE = Path(__file__).resolve().parent
@@ -27,9 +27,66 @@ class ClientError(Exception):
 class Engine:
     def __init__(self):
         self.lock = threading.Lock()
+        self.dialogues = {}
+        self.dialogue_lock = threading.Lock()
         self.model = None
         self.last_use = 0
         self.clear()
+
+    def dialogue(self, owner, seq, payload):
+        from playback.reply_preference import ReplyPreference
+        from playback.turn_routing import decide
+
+        if not isinstance(payload, dict):
+            raise ClientError(400, "Expected a completed turn.")
+        text = payload.get("text")
+        if not isinstance(text, str) or not 0 < len(text.strip()) <= 32000:
+            raise ClientError(400, "Supply a completed turn.")
+        supplied = payload.get("route")
+        if supplied is not None and not isinstance(supplied, dict):
+            raise ClientError(400, "Invalid turn language evidence.")
+        route = decide([{"text": text}])
+        if supplied:
+            # Recompute word votes from the transcript. Only the live acoustic
+            # hint and incumbent come from the completed microphone turn.
+            for key in ("acoustic_language", "language"):
+                if supplied.get(key) in ("en", "bn", "hi"):
+                    route[key] = supplied[key]
+        with self.dialogue_lock:
+            now = time.monotonic()
+            self.dialogues = {k: v for k, v in self.dialogues.items() if now-v["time"] < 3600}
+            if owner not in self.dialogues:
+                if seq != 0 or len(self.dialogues) >= 64:
+                    raise ClientError(409, "Start a new conversation.")
+                self.dialogues[owner] = dict(state=ReplyPreference(), language="en", seq=-1, time=now, history=[])
+            session = self.dialogues[owner]
+            if seq == session["seq"]:
+                return session["last"]
+            if seq != session["seq"]+1:
+                raise ClientError(409, "Turn sequence interrupted.")
+            from copy import copy
+            state = copy(session["state"])
+            action, content, lang, evidence = state.accept(text, route, session["language"])
+            reply = content
+            if action == "answer":
+                from playback.appointment_preview import INSTRUCTION, SCHEMA, render
+                messages = [{"role": "system", "content": INSTRUCTION + " Reply language: " + lang},
+                            *session["history"][-6:], {"role": "user", "content": content}]
+                body = json.dumps(dict(model="player-local", messages=messages, temperature=0, max_tokens=128,
+                                       response_format={"type": "json_schema", "json_schema": {
+                                           "name": "appointment", "schema": SCHEMA}})).encode()
+                try:
+                    req = Request("http://127.0.0.1:17866/v1/chat/completions", data=body,
+                                  headers={"Content-Type": "application/json"})
+                    with urlopen(req, timeout=120) as response:
+                        plan = json.loads(json.load(response)["choices"][0]["message"]["content"])
+                    reply = render(plan, content, lang)
+                except (OSError, ValueError, KeyError, IndexError) as exc:
+                    raise ClientError(503, "Local reply model unavailable. Retry this turn when the model is ready.") from exc
+                session["history"] = [*session["history"][-4:], messages[-1], {"role": "assistant", "content": reply}]
+            result = dict(action=action, language=lang, content=content, reply=reply, evidence=evidence)
+            session.update(state=state, language=lang, seq=seq, time=now, last=result)
+            return result
 
     def clear(self):
         self.owner = None
@@ -138,7 +195,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.valid_host() or self.headers.get("Origin") != "http://" + self.server.authority:
             return self.send_json(403, {"error": "Open the microphone in the local player."})
-        if self.path not in {"/api/prepare", "/api/start", "/api/audio", "/api/finish", "/api/release"}:
+        if self.path not in {"/api/prepare", "/api/start", "/api/audio", "/api/finish", "/api/release", "/api/dialogue"}:
             return self.send_json(404, {})
         action = self.path.rsplit("/", 1)[-1]
         try:
@@ -147,6 +204,12 @@ class Handler(BaseHTTPRequestHandler):
                 raise ClientError(400, "Missing session identifier.")
             size = int(self.headers.get("Content-Length", "-1"))
             seq = int(self.headers.get("X-Sequence", "0"))
+            if action == "dialogue":
+                if not 0 < size <= 128000:
+                    raise ClientError(400, "Invalid dialogue request.")
+                self.connection.settimeout(15)
+                payload = json.loads(self.rfile.read(size))
+                return self.send_json(200, self.server.engine.dialogue(owner, seq, payload))
             if not 0 <= size <= 128000 or size % 2 or (action != "audio" and size):
                 raise ClientError(400, "Invalid audio chunk.")
             self.connection.settimeout(15)

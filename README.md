@@ -208,3 +208,13 @@ The first command verifies the frozen audiobook manifest and WAV checksums and w
 The eight confirmed audiobook changes give 100% precision, 80% recall and 88.9% F1. Their median absolute error was 0.042 s. Final confirmation required a median of 3.91 s and a 95th percentile of 8.56 s of subsequent recorded audio. This file-based test excludes bot response generation. It took 134 s of wall time to process 143 s of audiobook audio on CPU.
 
 The two missed changes were into and out of the single Hindi word **कौआ**. Its isolated 0.42 s oracle crop produced **गवा** under Hindi decoding. Of the four detected Hindi entries, three opened with the expected word. The first refrain produced **तफा** for **तफात**. All four detected Bengali returns began with the expected word. The remaining Bengali opening, **বলছিল**, is present in a continuing Bengali span. Every earlier benchmark transcript and event matched the prior run. These two books share one narrator, use automatically aligned reference times, and guided this revision.
+
+### Test the conversation handoff locally
+
+Open the microphone view and use **Conversation handoff** to test from a completed transcript or from speech. For a close first mixed turn the player asks once, saves the original request and accepts Bengali, Hindi or English as the next turn. **New conversation** clears the browser conversation. The local model has no clinic calendar.
+
+The optional reply service uses an OpenAI-compatible loopback server on port 17866. With llama.cpp and a multilingual instruction-tuned GGUF downloaded, start it before the player:
+
+```powershell
+llama-server -m PATH_TO_MODEL.gguf --alias player-local --host 127.0.0.1 --port 17866 -c 4096
+```

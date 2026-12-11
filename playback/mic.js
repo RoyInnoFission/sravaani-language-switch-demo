@@ -122,6 +122,7 @@
   }
 
   function addTurn(turn, captureSeconds) {
+    window.dispatchEvent(new CustomEvent("mic-turn-final", {detail:turn}));
     const row = node("div", undefined, "mic-row");
     row.append(node("strong", "Turn " + turn.id + " · " + (names[turn.language] || "Language undetermined")),
       node("p", turn.transcript), node("small", describe(turn)));
