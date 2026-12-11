@@ -126,6 +126,7 @@
     const row = node("div", undefined, "mic-row");
     row.append(node("strong", "Turn " + turn.id + " · " + (names[turn.language] || "Language undetermined")),
       node("p", turn.transcript), node("small", describe(turn)));
+    if (turn.roman_bangla) row.append(node("p", "Roman Bangla · " + turn.roman_bangla));
     if (turn.last_speech_s != null && Number.isFinite(captureSeconds)) {
       const delay = Math.max(0, captureSeconds - turn.last_speech_s);
       row.append(node("p", "Final received " + delay.toFixed(2) + " s after detected speech."));

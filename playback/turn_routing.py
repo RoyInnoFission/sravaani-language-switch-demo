@@ -10,6 +10,7 @@ from threadpoolctl import ThreadpoolController
 from acoustic_classifier import decode_path
 from playback.english_spellings import ENGLISH_SPELLINGS, mixed_orthography
 from playback.ctc_search import compact_frames, english_word_weight, mixed_transcript
+from playback.roman_bangla import roman_bangla
 from playback.live_decoder import HOP, RATE, WIDTH, LiveModel, Stream
 
 LANGUAGES = ("bn", "hi", "en")
@@ -331,8 +332,9 @@ class TurnStream(Stream):
                         samples_to_endpoint = max(0, previous + RATE - self.base - n)
                 if closing:
                     if selected:
+                        transcript = " ".join(r["text"] for r in selected)
                         turns.append({**decision, "id": self.turn_id,
-                                      "transcript": " ".join(r["text"] for r in selected),
+                                      "transcript": transcript, "roman_bangla": roman_bangla(transcript),
                                       "last_speech_s": previous/RATE if previous is not None else None,
                                       "endpoint_s": (self.base+n)/RATE,
                                       "reason": "pause" if boundary is not None else "stop"})
