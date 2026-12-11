@@ -209,6 +209,22 @@ The eight confirmed audiobook changes give 100% precision, 80% recall and 88.9% 
 
 The two missed changes were into and out of the single Hindi word **कौआ**. Its isolated 0.42 s oracle crop produced **गवा** under Hindi decoding. Of the four detected Hindi entries, three opened with the expected word. The first refrain produced **तफा** for **तफात**. All four detected Bengali returns began with the expected word. The remaining Bengali opening, **বলছিল**, is present in a continuing Bengali span. Every earlier benchmark transcript and event matched the prior run. These two books share one narrator, use automatically aligned reference times, and guided this revision.
 
+### Why the player asks on a close first turn
+
+```mermaid
+flowchart TD
+    A["42 recognized words<br/>21 English · 20 Bengali · 1 unassigned"]
+    A --> B["English share = 21 / 42 = 50.00%"]
+    A --> C["Required lead = √21 ≈ 4.58 words<br/>Actual lead = 21 − 20 = 1 word"]
+    C --> D["Threshold = 100 × (21 + 20 + √21) / (2 × 42)<br/>= 54.26%"]
+    B --> E{"Does English clear the threshold?"}
+    D --> E
+    E -->|"No · 50.00% < 54.26%"| F{"Has the caller chosen a reply language?"}
+    F -->|"Yes"| G["Answer in the saved language"]
+    F -->|"No · first mixed turn"| H["Ask once and keep the original request"]
+    H -->|"Caller says Hindi"| I["Send the original request to the LLM in its original wording<br/>Set the reply language to Hindi for this conversation"]
+```
+
 ### Test the conversation handoff locally
 
 Open the microphone view and use **Conversation handoff** to test from a completed transcript or from speech. For a close first mixed turn the player asks once, saves the original request and accepts Bengali, Hindi or English as the next turn. **New conversation** clears the browser conversation. The local model has no clinic calendar.
