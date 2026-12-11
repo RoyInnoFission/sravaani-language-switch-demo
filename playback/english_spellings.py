@@ -4,6 +4,7 @@ Use exact normalized matches. Short homophones such as হল and দস are
 ambiguous without context and deliberately receive no English override.
 """
 from unicodedata import normalize
+import re
 
 ENGLISH_SPELLINGS = frozenset(normalize("NFC", word) for word in """
 ইমপ্রেস ইম্প্রেস इंप्रेस इम्प्रेस
@@ -19,3 +20,32 @@ ENGLISH_SPELLINGS = frozenset(normalize("NFC", word) for word in """
 অ্যাপয়েন্টমেন্ট अपॉइंटमेंट ক্লিনিক क्लिनिक রিপোর্ট रिपोर्ट
 হসপিটাল हॉस्पिटल পেশেন্ট पेशेंट ডোজ डोज़ ট্যাবলেট टैबलेट
 """.split())
+
+# Render conservative whole-word variants. Leave ambiguous homophones, drug
+# names, quantities and units exactly as decoded.
+_LATIN = {}
+for _line in """
+impress ইমপ্রেস ইম্প্রেস इंप्रेस इम्प्रेस
+document ডকুমেন্ট डॉक्यूमेंट डॉक्युमेंट
+formatting ফরম্যাটিং ফর্ম্যাটিং फॉर्मेटिंग फॉर्मैटिंग
+spoken স্পোকেন स्पोकन
+tutorial টিউটোরিয়াল ट्यूटोरियल ट्यूटोरल
+workspace ওয়ার্কস্পেস वर्कस्पेस
+tabs ট্যাবস टैब्स
+screen স্ক্রিন स्क्रीन
+software সফটওয়্যার सॉफ्टवेयर
+download ডাউনলোড डाउनलोड
+keyboard কিবোর্ড कीबोर्ड
+cold কোল্ড कोल्ड
+huge হিউজ ह्यूज
+group গ্রুপ ग्रुप
+bike বাইক बाइक
+actually একচুালি অ্যাকচুয়ালি एक्चुअली
+""".strip().splitlines():
+    _canonical, *_forms = _line.split()
+    _LATIN.update((normalize("NFC", form), _canonical) for form in _forms)
+
+
+def mixed_orthography(text):
+    text = re.sub(r"(?<!\S)(?:वर्क स्पेस|ওয়ার্ক স্পেস)(?!\S)", "workspace", text)
+    return re.sub(r"\S+", lambda m: _LATIN.get(normalize("NFC", m[0]), m[0]), text)

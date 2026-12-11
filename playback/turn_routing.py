@@ -8,7 +8,8 @@ import numpy as np
 from threadpoolctl import ThreadpoolController
 
 from acoustic_classifier import decode_path
-from playback.english_spellings import ENGLISH_SPELLINGS
+from playback.english_spellings import ENGLISH_SPELLINGS, mixed_orthography
+from playback.ctc_search import compact_frames, prefix_decode
 from playback.live_decoder import HOP, RATE, WIDTH, LiveModel, Stream
 
 LANGUAGES = ("bn", "hi", "en")
@@ -107,7 +108,7 @@ class TurnStream(Stream):
             for path in ("mixed", language):
                 allowed = self.model.asr.allowed[path]
                 paths.append(allowed[scores[:, allowed].argmax(axis=1)])
-            self.refined[key] = paths
+            self.refined[key] = (*paths, compact_frames(scores, self.model.asr.allowed["mixed"], self.model.asr.blank))
         return self.refined[key]
 
     def refine_span(self, pcm, start, end, language, complete):
@@ -119,6 +120,10 @@ class TurnStream(Stream):
         # Short spans benefit from one full-context decode, especially with
         # competing scripts in noise. Long spans have bounded tail work.
         whole = complete and end-start <= 2*CORE
+        # A short completed span uses one full-context decode. Computing its
+        # first subwindow during speech would discard that encoder pass.
+        if not complete and end-start <= 2*CORE:
+            return
         while left < end:
             settled = not whole and left + CORE + CONTEXT <= end
             if not complete and not settled:
@@ -126,6 +131,17 @@ class TurnStream(Stream):
             right = left + CORE if settled else end
             a, b = max(start, left - CONTEXT), min(end, right + CONTEXT)
             paths = self.frame_ids(pcm, a, b, language)
+            if whole:
+                key = (a, b, language, "text")
+                if key in self.refined:
+                    return self.refined[key]
+                mixed = prefix_decode(*paths[2], render=lambda ids: mixed_orthography(self.model.asr.sp.decode(ids)))
+                conditioned = paths[1]
+                if len(conditioned):
+                    conditioned = conditioned[(conditioned != self.model.asr.blank) &
+                                              np.r_[True, conditioned[1:] != conditioned[:-1]]]
+                self.refined[key] = [mixed, self.model.asr.sp.decode(conditioned.tolist())]
+                return self.refined[key]
             if complete:
                 count = len(paths[0])
                 if count:
@@ -184,7 +200,8 @@ class TurnStream(Stream):
             else:
                 mixed, alternate = wording
             rows.append({"language": language, "start": (self.base+left)/RATE,
-                         "end": (self.base+right)/RATE, "text": mixed, "alternate": alternate})
+                         "end": (self.base+right)/RATE, "text": mixed_orthography(mixed),
+                         "alternate": mixed_orthography(alternate)})
         return rows
 
     def paused_candidates(self, pcm, regions):
