@@ -8,11 +8,21 @@ import numpy as np
 
 from acoustic_classifier import decode_path
 from playback.turn_routing import BLOCK_SAMPLES, CONTEXT, CORE, LANGUAGES, RATE, TurnStream, decide
-from voicebot_worker import WorkerStreams
+from voicebot_worker import WorkerStreams, final_result
 from sravaani import encoder_identity, streaming_encoder
 
 
 class RoutingTests(unittest.TestCase):
+    def test_batched_turns_keep_acoustic_evidence_for_llm_routing(self):
+        spans = [{"text": "we are home", "language": "en", "start": 0., "end": 1.},
+                 {"text": "আমি আছি", "language": "bn", "start": 1., "end": 3.},
+                 {"text": "जी", "language": "hi", "start": 4., "end": 4.2}]
+        result = final_result(spans, [{}, {}], 160000, 0.)
+        route = result["turn_route"]
+        self.assertFalse(route["decisive"])
+        self.assertEqual(route["counts"], {"en": 3, "bn": 2, "hi": 1, "unknown": 0})
+        self.assertEqual(route["acoustic_language"], "bn")
+
     def test_english_spellings_vote_in_both_scripts_without_editing_transcript(self):
         rows = [{"text": "एक डॉक्यूमेंट এবং কোল্ড ব্রিজ ৫"}]
         self.assertEqual(decide(rows)["counts"], {"bn":1, "hi":1, "en":3, "unknown":1})

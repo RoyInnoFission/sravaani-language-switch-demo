@@ -9,7 +9,7 @@ from threadpoolctl import ThreadpoolController
 
 from acoustic_classifier import decode_path
 from playback.english_spellings import ENGLISH_SPELLINGS, mixed_orthography
-from playback.ctc_search import compact_frames, prefix_decode
+from playback.ctc_search import compact_frames, english_word_weight, mixed_transcript
 from playback.live_decoder import HOP, RATE, WIDTH, LiveModel, Stream
 
 LANGUAGES = ("bn", "hi", "en")
@@ -22,6 +22,7 @@ class TurnModel(LiveModel):
     def __init__(self, *, threads=None, **kwargs):
         super().__init__(streaming=True, threads=threads or min(4, os.cpu_count() or 1), **kwargs)
         self.vad_options.speech_pad_ms = 0
+        english_word_weight("speech")  # Load the lexicon before the first microphone packet.
         # analyze() computes both the multilingual and script-conditioned token
         # paths from the same CTC emissions. Only the logits selection differs.
         self.asr.allowed["mixed"] = np.unique(np.concatenate(list(self.asr.allowed.values())))
@@ -82,6 +83,18 @@ def decide(rows, incumbent=None):
             "decisive": clear}
 
 
+def span_decision(rows, incumbent=None):
+    decision = decide(rows, incumbent)
+    if not decision["decisive"] and decision["words"] > 1:
+        durations = dict.fromkeys(LANGUAGES, 0.0)
+        for row in rows:
+            if row["text"].strip() and decision["counts"][row["language"]]:
+                durations[row["language"]] += row["end"] - row["start"]
+        if max(durations.values()) > 0:
+            decision["acoustic_language"] = max(durations, key=durations.get)
+    return decision
+
+
 class TurnStream(Stream):
     def __init__(self, model):
         # Stream.extend uses the common frame cache. Initial language is inferred
@@ -135,7 +148,8 @@ class TurnStream(Stream):
                 key = (a, b, language, "text")
                 if key in self.refined:
                     return self.refined[key]
-                mixed = prefix_decode(*paths[2], render=lambda ids: mixed_orthography(self.model.asr.sp.decode(ids)))
+                mixed = mixed_transcript(*paths[2], self.model.asr.sp,
+                                         render=lambda ids: mixed_orthography(self.model.asr.sp.decode(ids)))
                 conditioned = paths[1]
                 if len(conditioned):
                     conditioned = conditioned[(conditioned != self.model.asr.blank) &
@@ -225,14 +239,7 @@ class TurnStream(Stream):
         # The multilingual path supplies the independent word votes. Allow a
         # conditioned alternative only for matching word labels, preserving
         # minority-language words and the exact word count shown to the caller.
-        decision = decide(rows, self.route)
-        if not decision["decisive"] and decision["words"] > 1:
-            durations = dict.fromkeys(LANGUAGES, 0.0)
-            for row in rows:
-                if row["text"].strip() and decision["counts"][row["language"]]:
-                    durations[row["language"]] += row["end"] - row["start"]
-            if max(durations.values()) > 0:
-                decision["acoustic_language"] = max(durations, key=durations.get)
+        decision = span_decision(rows, self.route)
         if decision["words"] == 1 and self.previous_turn_language:
             decision["language"] = self.previous_turn_language
         self.route = decision["language"]

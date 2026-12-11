@@ -14,12 +14,12 @@ import numpy as np
 
 from detector import LANGUAGES, RATE
 from playback.live_decoder import Stream
-from playback.turn_routing import TurnModel, TurnStream, decide
+from playback.turn_routing import TurnModel, TurnStream, span_decision
 from uuid import UUID
 
 
 def final_result(spans, turns, audio_bytes, started):
-    route = turns[0] if len(turns) == 1 else decide(spans)
+    route = turns[0] if len(turns) == 1 else span_decision(spans)
     return {"text": " ".join(s["text"] for s in spans), "language": route["language"],
             "turn_route": route, "turns": turns, "spans": spans, "language_mode": "automatic_turn",
             "elapsed_ms": round((time.monotonic()-started)*1000), "audio_ms": audio_bytes/32}
