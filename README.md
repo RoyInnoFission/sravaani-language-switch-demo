@@ -1,6 +1,8 @@
 # Hindi, Bengali and English call-language switching
 
-A local, CPU-only player for Hindi, Bengali and English speech. The microphone shows the detected language, a changing transcript in the corresponding script, and estimated switch times. Recording mode lets you listen to 18 public evaluation clips and compare three saved detector outputs. SraVaani 1.0 supplies the speech encoder, CTC head and tokenizer.
+English is now supported in the file decoder, acoustic routing, and live microphone. The live path uses the trained three-language head in `assets/probe-hi-bn-en.npz`. The microphone detects its starting language automatically. For file decoding pass `--input en WAV` to the CLI. [Training, research, evaluation and voice-bot integration](ENGLISH_ASR.md). The historical Hindi/Bengali results below describe earlier checkpoints; the recording replay still shows those saved outputs.
+
+A local, CPU-only player for Hindi, Bengali and English speech. The microphone shows the detected language, a changing transcript in the corresponding script, and estimated switch times. Recording mode lets you listen to 18 public Hindi/Bengali evaluation clips and compare three saved historical detector outputs. SraVaani 1.0 supplies the speech encoder, CTC head and tokenizer.
 
 ## Open the microphone player
 
@@ -14,7 +16,7 @@ Double-click **Open live language player.cmd**, or run this from the repository 
 
 Press **Start microphone**, allow access in Edge or Chrome, and speak when the status says **Listening**. Recent words and boundaries can change as more audio arrives. **Stop microphone** releases the input device and finishes the transcript. Microphone audio is processed in memory on the laptop. The service listens on `127.0.0.1:17863`.
 
-The microphone uses the frozen three-language classifier in `assets/probe-hi-bn-en.npz`. Opening the microphone tab starts loading the model. Capture uses 20 ms frames, normally sends 160 ms of audio per request, and shortens the last packet to reach the one-second boundary. The browser requests noise suppression and echo cancellation. The first caption is provisional. Speech detection lets the server finish an utterance during a pause even when steady background sound continues. Another person speaking nearby can still affect captions and language detection.
+Opening the microphone tab starts loading the model. Capture uses 20 ms frames, normally sends 160 ms of audio per request, and shortens the last packet to reach the one-second boundary. The browser requests noise suppression and echo cancellation. The first caption is provisional. Speech detection lets the server finish an utterance during a pause even when steady background sound continues. Another person speaking nearby can still affect captions and language detection.
 
 In an earlier real-time HTTP replay on one Windows CPU, the Bengali recording with a Hindi quote and recorded rain reached its final caption 3.13 s after the clip ended (previously 8.53 s). Both versions made eight word errors. The English recording with rain finished in 1.19 s (previously 7.18 s), with ten word errors compared with eight previously. The five-second rain-only control produced zero temporary language switches compared with two previously. A Hindi recording played over quieter English speech still included words from the background speaker. These were single runs using a warm model, human Kathbath and FLEURS recordings, and speech 10 dB above the background. Replay bypassed browser audio processing and the physical microphone.
 

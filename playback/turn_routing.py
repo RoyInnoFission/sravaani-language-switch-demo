@@ -149,8 +149,11 @@ class TurnStream(Stream):
                 key = (a, b, language, "text")
                 if key in self.refined:
                     return self.refined[key]
+                edits = []
                 mixed = mixed_transcript(*paths[2], self.model.asr.sp,
-                                         render=lambda ids: mixed_orthography(self.model.asr.sp.decode(ids)))
+                                         render=lambda ids: mixed_orthography(self.model.asr.sp.decode(ids)), edits=edits)
+                if edits:
+                    self.refined[(a, b, language, "edits")] = edits
                 conditioned = paths[1]
                 if len(conditioned):
                     conditioned = conditioned[(conditioned != self.model.asr.blank) &
@@ -217,6 +220,9 @@ class TurnStream(Stream):
             rows.append({"language": language, "start": (self.base+left)/RATE,
                          "end": (self.base+right)/RATE, "text": mixed_orthography(mixed),
                          "alternate": mixed_orthography(alternate)})
+            edits = self.refined.get((start, end, language, "edits"))
+            if edits:
+                rows[-1]["edits"] = edits
         return rows
 
     def paused_candidates(self, pcm, regions):
@@ -254,6 +260,8 @@ class TurnStream(Stream):
                     and labels == list(word_languages(row["alternate"]))):
                 result["text"] = row["alternate"]
                 result["decoder"] = "language_conditioned"
+                if result["text"] != row["text"]:
+                    result.pop("edits", None)
             if result["text"].strip():
                 selected.append(result)
         decision["conditioned_spans"] = sum(row["decoder"] == "language_conditioned" for row in selected)

@@ -1,6 +1,8 @@
 "use strict";
 (() => {
-  const hosted = location.origin === "http://127.0.0.1:17863";
+  const corrections = document.body.hasAttribute("data-corrections");
+  const hosted = location.origin === "http://127.0.0.1:17863" ||
+    (corrections && location.origin === "http://127.0.0.1:17865");
   const rate = 16000;
   const batch = 2560; // 160 ms, shortened near a pending turn endpoint.
   const maxPacket = 61440; // Drain queued audio when the CPU is catching up.
@@ -67,13 +69,31 @@
     button("Start microphone");
     message(reason,error);
     el("micStage").textContent = "Stopped";
-    if (!s.partial.length && !s.committed.length) {
+    if (!corrections && !s.partial.length && !s.committed.length) {
       el("micCaption").textContent = "Microphone off.";
       el("micLang").textContent = "—";
     }
   }
 
   function paint(s, final = false) {
+    if (corrections) {
+      const list = el("changes");
+      list.replaceChildren();
+      for (const [rows, label] of [[s.committed,"Confirmed"], [s.partial,"Provisional"]]) {
+        for (const row of rows) for (const [before, after] of row.edits) {
+          const item = document.createElement("li");
+          item.textContent = before + " → " + after;
+          const detail = document.createElement("small");
+          detail.textContent = label;
+          item.append(detail);
+          list.append(item);
+        }
+      }
+      el("empty").hidden = !!list.children.length;
+      el("empty").textContent = s.turns.length ? "No word corrections detected." : "Waiting for a word correction…";
+      el("micStage").textContent = s.turns.length + " completed turns";
+      return;
+    }
     const rows = s.committed.concat(s.partial);
     const last = rows.at(-1);
     const lang = last?.language;
@@ -122,6 +142,7 @@
   }
 
   function addTurn(turn, captureSeconds) {
+    if (corrections) return;
     window.dispatchEvent(new CustomEvent("mic-turn-final", {detail:turn}));
     const row = node("div", undefined, "mic-row");
     row.append(node("strong", "Turn " + turn.id + " · " + (names[turn.language] || "Language undetermined")),
@@ -168,7 +189,7 @@
         if (final) {
           current = null;
           button("Start microphone");
-          message("Microphone stopped. The transcript is final.");
+          message(corrections ? "Microphone stopped." : "Microphone stopped. The transcript is final.");
           return;
         }
       }
@@ -259,8 +280,10 @@
       abandon(s,reason || "Could not start the microphone.",true);
     }
   }
-  el("micMode").onclick = ()=>mode(true);
-  el("replayMode").onclick = ()=>mode(false);
+  if (!corrections) {
+    el("micMode").onclick = ()=>mode(true);
+    el("replayMode").onclick = ()=>mode(false);
+  }
   el("micToggle").onclick = ()=>current ? stop(current) : begin();
   if (!hosted) {
     el("micFileHelp").hidden = false;el("micStatus").hidden = true;button("Open live player");

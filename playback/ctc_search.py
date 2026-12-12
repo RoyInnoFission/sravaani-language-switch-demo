@@ -68,7 +68,7 @@ def prefix_decode(ids, weights, width=4, render=None, *, pieces=None):
     return max(support, key=support.get)
 
 
-def mixed_transcript(ids, weights, tokenizer, render):
+def mixed_transcript(ids, weights, tokenizer, render, edits=None):
     baseline = prefix_decode(ids, weights, render=render)
     words = baseline.split()
     def english(word):
@@ -87,5 +87,7 @@ def mixed_transcript(ids, weights, tokenizer, render):
                 if (i in eligible and english(candidate) and len(candidate) == len(words[i])
                         and sum(x != y for x, y in zip(candidate, words[i])) == 1
                         and english_word_weight(candidate) == 1.):
+                    if edits is not None:
+                        edits.append((words[i], candidate))
                     words[i] = candidate
     return " ".join(words)
