@@ -6,3 +6,4 @@ models/
 *.pcm
 *.jsonl
 /Language switch player.html
+/batch-output/

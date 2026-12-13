@@ -1,5 +1,41 @@
 # Hindi, Bengali and English call-language switching
 
+## Batch Roman Bangla review
+
+`batch_roman_bangla.py` processes caller clips with Bengali decoding fixed to `bn`.
+This command bypasses language identification, switch scoring and LLM routing.
+It reuses the player's Roman Bangla pronunciation function, including the `নিয়ে` → `niye` correction.
+
+```powershell
+.\.venv\Scripts\python.exe batch_roman_bangla.py "D:\path\to\in" --output batch-output --limit 1000
+node export_roman_review.mjs batch-output
+```
+
+The Excel exporter requires Node.js with `@oai/artifact-tool` available.
+The batch command uses the existing Python requirements and ONNX model files.
+The prepared INT8 encoder is used when it matches its source model.
+
+Each immediate subfolder represents one call. Only filenames ending in
+`__clip_0002.wav` or `__clip_0003.wav` are selected, case-insensitively.
+Calls are shuffled using a reproducible seed. The limit counts audio clips.
+Available second and third parts stay together, so a 1,000-clip limit can select 1,001 clips.
+Use `--limit 0` for all eligible parts or `--plan-only` to inspect selection before inference.
+
+Outputs include a private source manifest, resumable JSONL results, copies of the
+selected audio under anonymous call IDs, and an Excel review workbook containing
+Bangla text, Roman Bangla, durations, processing times, status and editable corrections.
+Keep the workbook beside its `audio` folder when sharing it. The source manifest
+contains original local filenames. Generated records and caller audio stay outside Git.
+Empty and failed transcripts retain their rows for review. Long clips are decoded
+in chunks of at most 20 seconds, with boundaries chosen in quieter audio.
+Processing time measures offline decoding and file handling, excluding initial
+model loading. Roman Bangla is derived from recognized spelling and needs listening review.
+
+Rerun the identical batch command to resume completed checkpoints. Use a new output
+folder after changing the model or pronunciation code. An exclusive `running.lock`
+prevents concurrent writers. After a forced interruption, remove that lock only
+after verifying its recorded process has stopped.
+
 English is now supported in the file decoder, acoustic routing, and live microphone. The live path uses the trained three-language head in `assets/probe-hi-bn-en.npz`. The microphone detects its starting language automatically. For file decoding pass `--input en WAV` to the CLI. [Training, research, evaluation and voice-bot integration](ENGLISH_ASR.md). The historical Hindi/Bengali results below describe earlier checkpoints; the recording replay still shows those saved outputs.
 
 A local, CPU-only player for Hindi, Bengali and English speech. The microphone shows the detected language, a changing transcript in the corresponding script, and estimated switch times. Recording mode lets you listen to 18 public Hindi/Bengali evaluation clips and compare three saved historical detector outputs. SraVaani 1.0 supplies the speech encoder, CTC head and tokenizer.
