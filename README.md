@@ -11,6 +11,20 @@ It reuses the player's Roman Bangla pronunciation function, including the `ржирж
 node export_roman_review.mjs batch-output
 ```
 
+To expand an existing review set, specify the desired total number of calls.
+For example, increasing 506 calls to 1,006 adds 500 distinct calls with their
+available second and third parts. Repeating the target does not select more calls.
+
+```powershell
+.\.venv\Scripts\python.exe extend_roman_batch.py batch-output --target-calls 1006
+.\.venv\Scripts\python.exe batch_roman_bangla.py "D:\path\to\in" --output batch-output --limit 1000
+node export_roman_review.mjs batch-output
+```
+
+Use the original batch command settings when resuming. Existing completed clips
+are skipped. The Excel exporter preserves the corrected Bangla, corrected
+pronunciation and reviewer notes by call ID and part when rebuilding the workbook.
+
 The Excel exporter requires Node.js with `@oai/artifact-tool` available.
 The batch command uses the existing Python requirements and ONNX model files.
 The prepared INT8 encoder is used when it matches its source model.

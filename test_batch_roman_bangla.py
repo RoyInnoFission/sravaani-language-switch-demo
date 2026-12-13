@@ -7,9 +7,28 @@ import numpy as np
 import soundfile as sf
 
 from batch_roman_bangla import select_clips, transcribe_clip
+from extend_roman_batch import extend_selection
 
 
 class BatchTests(unittest.TestCase):
+    def test_extension_adds_distinct_calls_and_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in ('a', 'b', 'c'):
+                folder = root / name
+                folder.mkdir()
+                (folder / 'caller__clip_0002.wav').write_bytes(b'example')
+                (folder / 'caller__clip_0003.wav').write_bytes(b'example')
+            first, _ = select_clips(root, limit=2)
+            manifest = dict(config=dict(source=str(root), seed=20261011), clips=first)
+            extended = extend_selection(manifest, 2)
+            self.assertEqual(len(extended['clips']), 4)
+            self.assertEqual(extended['clips'][:2], first)
+            self.assertEqual(len(manifest['clips']), 2)
+            self.assertEqual(extend_selection(extended, 2), extended)
+            with self.assertRaises(ValueError):
+                extend_selection(manifest, 4)
+
     def test_numbered_parts_and_pair_preserving_limit(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
