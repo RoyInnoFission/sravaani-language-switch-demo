@@ -1,0 +1,564 @@
+{
+  "source": "User-supplied Sonoscan English doctor directory",
+  "alias_note": "Bengali aliases are reviewable matching aids inferred from English spellings, not verified audio pronunciations.",
+  "doctors": [
+    {
+      "name": "Abhik Ray",
+      "aliases": [
+        "অভীক রায়"
+      ]
+    },
+    {
+      "name": "Amanul Hoque",
+      "aliases": [
+        "আমানুল হক"
+      ]
+    },
+    {
+      "name": "Angan Karmakar",
+      "aliases": [
+        "অঙ্গন কর্মকার"
+      ]
+    },
+    {
+      "name": "Aniket Debnath",
+      "aliases": [
+        "অনিকেত দেবনাথ"
+      ]
+    },
+    {
+      "name": "Ankit Agarwal",
+      "aliases": [
+        "অঙ্কিত আগরওয়াল"
+      ]
+    },
+    {
+      "name": "Ankur Banik",
+      "aliases": [
+        "অঙ্কুর বণিক"
+      ]
+    },
+    {
+      "name": "Ansu Sen",
+      "aliases": [
+        "অংশু সেন"
+      ]
+    },
+    {
+      "name": "Anup Kumar Dutta",
+      "aliases": [
+        "অনুপ কুমার দত্ত"
+      ]
+    },
+    {
+      "name": "Ashfaque Ahmed",
+      "aliases": [
+        "আশফাক আহমেদ"
+      ]
+    },
+    {
+      "name": "Ashoke Kr. Chanda",
+      "aliases": [
+        "অশোক কুমার চন্দ"
+      ]
+    },
+    {
+      "name": "Awanish Tewari",
+      "aliases": [
+        "অবনীশ তিওয়ারি"
+      ]
+    },
+    {
+      "name": "Ayush Bindal",
+      "aliases": [
+        "আয়ুষ বিন্দাল"
+      ]
+    },
+    {
+      "name": "B.P.Chatterjee",
+      "aliases": [
+        "বি পি চ্যাটার্জী"
+      ]
+    },
+    {
+      "name": "Barun Kumar Sen",
+      "aliases": [
+        "বরুণ কুমার সেন"
+      ]
+    },
+    {
+      "name": "Bipul Barman",
+      "aliases": [
+        "বিপুল বর্মন"
+      ]
+    },
+    {
+      "name": "Biswarup Sarkar",
+      "aliases": [
+        "বিশ্বরূপ সরকার"
+      ]
+    },
+    {
+      "name": "Chandrachur Bhattacharyya",
+      "aliases": [
+        "চন্দ্রচূড় ভট্টাচার্য"
+      ]
+    },
+    {
+      "name": "D.Biswas",
+      "aliases": [
+        "ডি বিশ্বাস"
+      ]
+    },
+    {
+      "name": "Debasis Datta",
+      "aliases": [
+        "দেবাশিস দত্ত"
+      ]
+    },
+    {
+      "name": "Dharmendra Kumar Singh",
+      "aliases": [
+        "ধর্মেন্দ্র কুমার সিং"
+      ]
+    },
+    {
+      "name": "Dipankar Bera",
+      "aliases": [
+        "দীপঙ্কর বেরা"
+      ]
+    },
+    {
+      "name": "Diptanshu Mukherjee",
+      "aliases": [
+        "দীপ্তাংশু মুখার্জী"
+      ]
+    },
+    {
+      "name": "Fakhra Masroor",
+      "aliases": [
+        "ফাখরা মাসরুর"
+      ]
+    },
+    {
+      "name": "Farhat Fatima",
+      "aliases": [
+        "ফারহাত ফাতিমা"
+      ]
+    },
+    {
+      "name": "Gourab Bhaduri",
+      "aliases": [
+        "গৌরব ভাদুড়ী"
+      ]
+    },
+    {
+      "name": "H.Akhtar",
+      "aliases": [
+        "এইচ আখতার"
+      ]
+    },
+    {
+      "name": "Huma Nasrin Haque",
+      "aliases": [
+        "হুমা নাসরিন হক"
+      ]
+    },
+    {
+      "name": "Ishba Najam",
+      "aliases": [
+        "ইশবা নজম"
+      ]
+    },
+    {
+      "name": "K.K.Sarda",
+      "aliases": [
+        "কে কে সারদা"
+      ]
+    },
+    {
+      "name": "Kajari Biswas (Sarkar)",
+      "aliases": [
+        "কাজরী বিশ্বাস সরকার"
+      ]
+    },
+    {
+      "name": "Kapildev Mondal",
+      "aliases": [
+        "কপিলদেব মণ্ডল"
+      ]
+    },
+    {
+      "name": "Kaunteya Ghosh",
+      "aliases": [
+        "কৌন্তেয় ঘোষ"
+      ]
+    },
+    {
+      "name": "Kaushiki Hajra",
+      "aliases": [
+        "কৌশিকী হাজরা"
+      ]
+    },
+    {
+      "name": "Lina Mukhopadhyay",
+      "aliases": [
+        "লীনা মুখোপাধ্যায়"
+      ]
+    },
+    {
+      "name": "Malay Acharyya",
+      "aliases": [
+        "মলয় আচার্য"
+      ]
+    },
+    {
+      "name": "Manik Kataruka",
+      "aliases": [
+        "মানিক কাটারুকা"
+      ]
+    },
+    {
+      "name": "Marium Haque",
+      "aliases": [
+        "মারিয়াম হক"
+      ]
+    },
+    {
+      "name": "Meghdeep Mukhopadhyay",
+      "aliases": [
+        "মেঘদীপ মুখোপাধ্যায়"
+      ]
+    },
+    {
+      "name": "Naveed M Ahmed",
+      "aliases": [
+        "নাভিদ এম আহমেদ"
+      ]
+    },
+    {
+      "name": "Nilanjan Mitra",
+      "aliases": [
+        "নীলাঞ্জন মিত্র"
+      ]
+    },
+    {
+      "name": "Nilay Biswas",
+      "aliases": [
+        "নিলয় বিশ্বাস"
+      ]
+    },
+    {
+      "name": "Nishat Parveen Begg",
+      "aliases": [
+        "নিশাত পারভীন বেগ"
+      ]
+    },
+    {
+      "name": "P.K.Das",
+      "aliases": [
+        "পি কে দাস"
+      ]
+    },
+    {
+      "name": "Pinaki Mukherjee",
+      "aliases": [
+        "পিনাকী মুখার্জী"
+      ]
+    },
+    {
+      "name": "Pranjal Praveen",
+      "aliases": [
+        "প্রাঞ্জল প্রবীণ"
+      ]
+    },
+    {
+      "name": "Priya Tiwari",
+      "aliases": [
+        "প্রিয়া তিওয়ারি"
+      ]
+    },
+    {
+      "name": "Priyanka Ghosh",
+      "aliases": [
+        "প্রিয়াঙ্কা ঘোষ"
+      ]
+    },
+    {
+      "name": "Prof.B.K.Roychaudhuri",
+      "aliases": [
+        "বি কে রায়চৌধুরী"
+      ]
+    },
+    {
+      "name": "Rajib De",
+      "aliases": [
+        "রাজীব দে"
+      ]
+    },
+    {
+      "name": "Ranen Dasgupta",
+      "aliases": [
+        "রণেন দাশগুপ্ত"
+      ]
+    },
+    {
+      "name": "Ranjan Kumar Dey",
+      "aliases": [
+        "রঞ্জন কুমার দে"
+      ]
+    },
+    {
+      "name": "Rizwan Akhter Sadique",
+      "aliases": [
+        "রিজওয়ান আখতার সিদ্দিক"
+      ]
+    },
+    {
+      "name": "Salil Kr Pal",
+      "aliases": [
+        "সলিল কুমার পাল"
+      ]
+    },
+    {
+      "name": "Sanjay Kr. Biswas",
+      "aliases": [
+        "সঞ্জয় কুমার বিশ্বাস"
+      ]
+    },
+    {
+      "name": "Sanjukta Sarkar",
+      "aliases": [
+        "সংযুক্তা সরকার"
+      ]
+    },
+    {
+      "name": "Santanu De",
+      "aliases": [
+        "শান্তনু দে"
+      ]
+    },
+    {
+      "name": "Saujatya Chakraborty",
+      "aliases": [
+        "সৌজাত্য চক্রবর্তী"
+      ]
+    },
+    {
+      "name": "Selim Mondal",
+      "aliases": [
+        "সেলিম মণ্ডল"
+      ]
+    },
+    {
+      "name": "Shabana Munshi",
+      "aliases": [
+        "শাবানা মুন্সী"
+      ]
+    },
+    {
+      "name": "Shankar Prasad Saha",
+      "aliases": [
+        "শঙ্কর প্রসাদ সাহা"
+      ]
+    },
+    {
+      "name": "Shazia Gulshan",
+      "aliases": [
+        "শাজিয়া গুলশন"
+      ]
+    },
+    {
+      "name": "Shinjini Chakraborty",
+      "aliases": [
+        "শিঞ্জিনী চক্রবর্তী"
+      ]
+    },
+    {
+      "name": "Shoeb Kaiser",
+      "aliases": [
+        "শোয়েব কাইজার"
+      ]
+    },
+    {
+      "name": "Shyamajit Samaddar",
+      "aliases": [
+        "শ্যামজিত সমাদ্দার"
+      ]
+    },
+    {
+      "name": "Soham Das Bakshi",
+      "aliases": [
+        "সোহম দাস বক্সী"
+      ]
+    },
+    {
+      "name": "Soham Ghosh",
+      "aliases": [
+        "সোহম ঘোষ"
+      ]
+    },
+    {
+      "name": "Soma Datta",
+      "aliases": [
+        "সোমা দত্ত"
+      ]
+    },
+    {
+      "name": "Somnath Sarkar",
+      "aliases": [
+        "সোমনাথ সরকার"
+      ]
+    },
+    {
+      "name": "Somodyuti Chandra",
+      "aliases": [
+        "সোমদ্যুতি চন্দ্র"
+      ]
+    },
+    {
+      "name": "Sonal Bansal",
+      "aliases": [
+        "সোনাল বনসাল"
+      ]
+    },
+    {
+      "name": "Soumendra Nath Haldar",
+      "aliases": [
+        "সৌমেন্দ্র নাথ হালদার"
+      ]
+    },
+    {
+      "name": "Soumita Mandal",
+      "aliases": [
+        "সৌমিতা মণ্ডল"
+      ]
+    },
+    {
+      "name": "Soumyojit Saha",
+      "aliases": [
+        "সৌম্যজিৎ সাহা"
+      ]
+    },
+    {
+      "name": "Sourav Mukherjee",
+      "aliases": [
+        "সৌরভ মুখার্জী"
+      ]
+    },
+    {
+      "name": "Souvik Roy Choudhury",
+      "aliases": [
+        "সৌভিক রায় চৌধুরী"
+      ]
+    },
+    {
+      "name": "Srijit Ghosh",
+      "aliases": [
+        "সৃজিত ঘোষ"
+      ]
+    },
+    {
+      "name": "Subhra Aditya",
+      "aliases": [
+        "শুভ্র আদিত্য"
+      ]
+    },
+    {
+      "name": "Sugata Narayan Biswas",
+      "aliases": [
+        "সুগত নারায়ণ বিশ্বাস"
+      ]
+    },
+    {
+      "name": "Sujata Choudhury",
+      "aliases": [
+        "সুজাতা চৌধুরী"
+      ]
+    },
+    {
+      "name": "Sujata Mazumdar",
+      "aliases": [
+        "সুজাতা মজুমদার"
+      ]
+    },
+    {
+      "name": "Sujoy Panchadhyayee",
+      "aliases": [
+        "সুজয় পঞ্চাধ্যায়ী"
+      ]
+    },
+    {
+      "name": "Sumanta Jha",
+      "aliases": [
+        "সুমন্ত ঝা"
+      ]
+    },
+    {
+      "name": "Sumit Sen",
+      "aliases": [
+        "সুমিত সেন"
+      ]
+    },
+    {
+      "name": "Surajit Santra",
+      "aliases": [
+        "সুরজিৎ সাঁতরা"
+      ]
+    },
+    {
+      "name": "Suvro Ganguly",
+      "aliases": [
+        "শুভ্র গাঙ্গুলী"
+      ]
+    },
+    {
+      "name": "Swagata Das",
+      "aliases": [
+        "স্বাগতা দাস"
+      ]
+    },
+    {
+      "name": "Swapan Sarkar",
+      "aliases": [
+        "স্বপন সরকার"
+      ]
+    },
+    {
+      "name": "Syed Mahammad Azad",
+      "aliases": [
+        "সৈয়দ মহম্মদ আজাদ"
+      ]
+    },
+    {
+      "name": "Syed Tabish Areeb Rahman",
+      "aliases": [
+        "সৈয়দ তাবিশ আরিব রহমান"
+      ]
+    },
+    {
+      "name": "T A Ghazali",
+      "aliases": [
+        "টি এ গাজালি"
+      ]
+    },
+    {
+      "name": "Tapabrata Das",
+      "aliases": [
+        "তাপব্রত দাস"
+      ]
+    },
+    {
+      "name": "Tuhin Mitra",
+      "aliases": [
+        "তুহিন মিত্র"
+      ]
+    },
+    {
+      "name": "Uddeepta Dutta",
+      "aliases": [
+        "উদ্দীপ্ত দত্ত"
+      ]
+    }
+  ]
+}

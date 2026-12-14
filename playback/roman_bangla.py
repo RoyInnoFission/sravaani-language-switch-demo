@@ -9,7 +9,25 @@ import unicodedata
 import espeakng_loader
 
 
-WORDS = re.compile(r"[\u0981-\u09e3]+(?:[\u200c\u200d][\u0981-\u09e3]+)*")
+WORDS = re.compile(r"[\u0981-\u09e3\u09f0\u09f1]+(?:[\u200c\u200d][\u0981-\u09e3\u09f0\u09f1]+)*")
+# Reviewed readings retain vowels that the bn voice drops in these spellings.
+READINGS = {
+    "প্রিয়াঙ্কা": "priyangka", "প্রিয়ঙ্কা": "priyongka", "ময়ূর": "moyur",
+    "পূর্ণিয়া": "purniya", "সাড়ে": "sare", "বাড়ি": "bari", "গাড়ি": "gari",
+    "হয়ে": "hoye", "পেয়ে": "peye", "পাওয়া": "pawa", "নেওয়া": "newa",
+    "দেওয়া": "dewa", "বিষয়ে": "bishoye", "প্রসাদ": "proshad",
+    "শঙ্করপ্রসাদ": "shongkorproshad",
+}
+LETTERS = {
+    "অ":"o", "আ":"a", "ই":"i", "ঈ":"i", "উ":"u", "ঊ":"u",
+    "ঋ":"ri", "এ":"e", "ঐ":"oi", "ও":"o", "ঔ":"ou",
+    "ক":"ko", "খ":"kho", "গ":"go", "ঘ":"gho", "ঙ":"ngo",
+    "চ":"cho", "ছ":"chho", "জ":"jo", "ঝ":"jho", "ঞ":"nyo",
+    "ট":"to", "ঠ":"tho", "ড":"do", "ঢ":"dho", "ণ":"no",
+    "ত":"to", "থ":"tho", "দ":"do", "ধ":"dho", "ন":"no",
+    "প":"po", "ফ":"fo", "ব":"bo", "ভ":"bho", "ম":"mo",
+    "য":"yo", "র":"ro", "ল":"lo", "শ":"sho", "ষ":"sho", "স":"so", "হ":"ho",
+}
 LOCK = threading.Lock()  # eSpeak's selected voice and returned string are process-global.
 ROMAN = {"ɔ":"o", "ə":"o", "æ":"ae", "ɛ":"e", "ɪ":"i", "ʊ":"u", "ŋ":"ng",
          "ɲ":"ny", "ɾ":"r", "ɽ":"r", "r.":"r", "ɡ":"g", "ʃ":"sh", "ʂ":"sh",
@@ -44,6 +62,11 @@ def roman_bangla(text):
             word = match.group()
             if word not in readings:
                 spelling = unicodedata.normalize("NFC", word).replace("\u200d","").replace("\u200c","")
+                spelling = spelling.translate(str.maketrans({"ৰ": "র", "ৱ": "ব"}))
+                reading = READINGS.get(spelling, LETTERS.get(spelling))
+                if reading is not None:
+                    readings[word] = reading
+                    return reading
                 # The bn voice drops final য়ে after ি (নিয়ে → ni).
                 # Pronounce the stem with its ি and render the written glide.
                 ending = ""
