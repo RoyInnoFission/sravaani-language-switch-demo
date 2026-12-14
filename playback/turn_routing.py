@@ -11,7 +11,6 @@ from acoustic_classifier import decode_path
 from playback.english_spellings import ENGLISH_SPELLINGS, mixed_orthography
 from playback.ctc_search import compact_frames, english_word_weight, mixed_transcript
 from playback.roman_bangla import roman_bangla
-from playback.doctor_names import doctor_text
 from playback.live_decoder import HOP, RATE, WIDTH, LiveModel, Stream
 
 LANGUAGES = ("bn", "hi", "en")
@@ -265,23 +264,6 @@ class TurnStream(Stream):
                     result.pop("edits", None)
             if result["text"].strip():
                 selected.append(result)
-        if selected:
-            names = doctor_text(" ".join(row["text"] for row in selected))
-            if names["name_corrections"]:
-                # Reviewed replacements preserve word counts. Apply across span
-                # boundaries so a doctor cue or surname in another span works.
-                words = names["text"].split()
-                offset = 0
-                for row in selected:
-                    count = len(row["text"].split())
-                    corrected = " ".join(words[offset:offset+count])
-                    if corrected != row["text"]:
-                        row["raw_text"] = row["text"]
-                        row["text"] = corrected
-                    offset += count
-                selected[0]["name_corrections"] = names["name_corrections"]
-            if names["doctor_matches"]:
-                selected[0]["doctor_matches"] = names["doctor_matches"]
         decision["conditioned_spans"] = sum(row["decoder"] == "language_conditioned" for row in selected)
         return selected, decision
 
@@ -361,8 +343,7 @@ class TurnStream(Stream):
                         transcript = " ".join(r["text"] for r in selected)
                         turns.append({**decision, "id": self.turn_id,
                                       "transcript": transcript, "roman_bangla": roman_bangla(transcript),
-                                      "name_corrections": [edit for row in selected for edit in row.get("name_corrections", [])],
-                                      "doctor_matches": [name for row in selected for name in row.get("doctor_matches", [])],
+                                      "name_corrections": [], "doctor_matches": [],
                                       "last_speech_s": previous/RATE if previous is not None else None,
                                       "endpoint_s": (self.base+n)/RATE,
                                       "reason": "pause" if boundary is not None else "stop"})

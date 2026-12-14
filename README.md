@@ -2,23 +2,26 @@
 
 ## Doctor names and pronunciation
 
-The reviewed Sonoscan directory contains 93 distinct English names in
-`assets/doctor-names.json`. Its Bengali aliases are inferred matching aids and
-can be reviewed in that file. Exact alias matches return the directory name in
-`doctor_matches`. This metadata describes a lexical match.
+The user-supplied doctor list serves as an offline reference for reviewing saved
+ASR and Roman Bangla outputs. `assets/doctor-names.json` contains 93 distinct
+English names with inferred Bengali matching aliases and observed spelling variants.
+The aliases and their matches are review aids that require confirmation.
 
-Three reviewed full-name variants can be normalized with a nearby Bengali doctor
-cue. For example, `ডাক্তার তিনাকী মুখার্জি` becomes `ডাক্তার পিনাকী মুখার্জি`.
-`শঙ্করপসাদ সাহা` and `শঙ্করপসাদ সহা` can become `শঙ্করপ্রসাদ সাহা` in that context.
-The original text and explicit `name_corrections` remain in the result. A nearby
-negation blocks the correction. Partial names and surname similarities require
-review. Additions to the correction list need their own audio and regression checks.
+Recognition preserves the ASR name spelling. Batch `bangla` and `raw_bangla`
+contain the same decoded text, and Roman Bangla is generated directly from that
+text. The live player and gateway receive the decoded transcript. Legacy
+`doctor_matches` and `name_corrections` fields contain empty lists in recognition
+responses. Doctor-reference matching runs separately when reviewing results.
 
-Batch results expose `raw_bangla`, `doctor_matches` and `name_corrections`.
-Live spans retain `raw_text` when corrected, final turns include the correction
-metadata, and the microphone displays each applied directory correction. The
-gateway receives the corrected final transcript. Word counts and turn endpoints
-are retained by the reviewed replacements, including names split across spans.
+```powershell
+.\.venv\Scripts\python.exe review_doctor_reference.py batch-output/results.jsonl --output batch-output/doctor-reference-review.csv
+```
+
+The review CSV preserves the saved transcript and Roman output, identifies its
+raw text source field, recomputes a reading from the raw text, and lists exact
+reference alias matches. A differing saved reading is flagged for inspection.
+Utterance-specific human references are needed to establish which names were
+spoken and measure accuracy. The source results file is read as input.
 
 Roman Bangla uses reviewed readings for Priyanka and observed vowel/glide losses,
 including `সাড়ে → sare`, `ময়ূর → moyur` and `নিয়ে → niye`. Standalone Bengali
@@ -26,12 +29,7 @@ letters use short readings. Assamese-script ৰ and ৱ are handled within Benga
 pronunciation conversion. These reading choices can be reviewed in
 `playback/roman_bangla.py`.
 
-The 15-clip before/after CPU replay retained identical raw ASR hypotheses and audio
-hashes. Directory normalization changed two transcripts and pronunciation changed
-five Roman lines. This validates postprocessing behavior. Clip-specific human name
-references are still required to measure name recognition accuracy.
-
-New batches use mode `bengali-only-roman-v2`. Create a new output folder after
+New batches use mode `bengali-only-roman-v3`. Create a new output folder after
 updating to this processing version so earlier and newer results stay identifiable.
 
 ## Batch Roman Bangla review

@@ -1,12 +1,12 @@
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from playback.doctor_names import directory, doctor_text
 from playback.roman_bangla import roman_bangla
 
 
 class DoctorTests(unittest.TestCase):
-    def test_live_span_boundary_keeps_names_and_gateway_text_consistent(self):
+    def test_live_span_boundary_keeps_raw_name_in_gateway_text(self):
         from playback.turn_routing import TurnStream
         from voicebot_worker import final_result
         import time
@@ -14,24 +14,48 @@ class DoctorTests(unittest.TestCase):
         rows = [{'text':text, 'alternate':text, 'language':'bn'}
                 for text in ('ডাক্তার তিনাকী', 'মুখার্জিকে দেখাবো')]
         spans, decision = stream.select(rows)
-        self.assertEqual([row['text'] for row in spans], ['ডাক্তার পিনাকী', 'মুখার্জিকে দেখাবো'])
+        self.assertEqual([row['text'] for row in spans], ['ডাক্তার তিনাকী', 'মুখার্জিকে দেখাবো'])
         payload = final_result(spans, [], 32000, time.monotonic())
-        self.assertEqual(payload['text'], 'ডাক্তার পিনাকী মুখার্জিকে দেখাবো')
-        self.assertEqual(spans[0]['name_corrections'][0]['doctor'], 'Pinaki Mukherjee')
+        self.assertEqual(payload['text'], 'ডাক্তার তিনাকী মুখার্জিকে দেখাবো')
+        self.assertFalse(any(row.get('name_corrections') for row in spans))
         self.assertEqual(decision['words'], 4)
 
-    def test_contextual_correction_and_provenance(self):
+    def test_reference_review_preserves_exact_input_and_never_corrects(self):
         result = doctor_text("ডাক্তার তিনাকী মুখার্জিকে দেখাবো")
-        self.assertEqual(result['text'], "ডাক্তার পিনাকী মুখার্জিকে দেখাবো")
+        self.assertEqual(result['text'], "ডাক্তার তিনাকী মুখার্জিকে দেখাবো")
         self.assertEqual(result['raw_text'], "ডাক্তার তিনাকী মুখার্জিকে দেখাবো")
-        self.assertEqual(result['doctor_matches'][0]['doctor'], 'Pinaki Mukherjee')
-        self.assertEqual(len(result['name_corrections']), 1)
+        self.assertEqual(result['doctor_matches'], [])
+        self.assertEqual(result['name_corrections'], [])
         self.assertEqual(doctor_text(result['text'])['name_corrections'], [])
 
-    def test_suffix_and_joined_name(self):
+    def test_reference_matching_reports_recognized_alias_only(self):
         result = doctor_text("ওই ডটর শঙ্করপসাদ সাহার অ্যাপয়েন্টমেন্ট আছে")
-        self.assertIn("শঙ্করপ্রসাদ সাহার", result['text'])
-        self.assertEqual(len(result['text'].split()), len(result['raw_text'].split()))
+        self.assertIn("শঙ্করপসাদ সাহার", result['text'])
+        self.assertEqual(result['doctor_matches'], [])
+        exact = doctor_text("ডাক্তার পিনাকী মুখার্জিকে দেখাবো")
+        self.assertEqual(exact['doctor_matches'][0]['doctor'], 'Pinaki Mukherjee')
+        self.assertEqual(exact['doctor_matches'][0]['method'], 'reference_alias')
+        self.assertEqual(exact['name_corrections'], [])
+
+    def test_recognition_is_independent_of_reference_directory(self):
+        from playback.turn_routing import TurnStream
+        stream = TurnStream(Mock(languages=('bn', 'hi', 'en')))
+        text = 'ডাক্তার শঙ্করপসাদ সাহার কাছে যাব'
+        with patch('playback.doctor_names.directory', side_effect=RuntimeError('Reference unavailable')):
+            spans, _ = stream.select([{'text':text, 'alternate':text, 'language':'bn'}])
+        self.assertEqual(spans[0]['text'], text)
+
+    def test_offline_review_uses_raw_text_and_preserves_saved_pronunciation(self):
+        from review_doctor_reference import review_row
+        row = dict(id='sample',raw_bangla='ডাক্তার তিনাকী মুখার্জি',
+                   bangla='ডাক্তার পিনাকী মুখার্জি',roman_bangla='daktar pinaki mukharji')
+        original = dict(row)
+        reviewed = review_row(row)
+        self.assertEqual(row, original)
+        self.assertEqual(reviewed['raw_bangla'], row['raw_bangla'])
+        self.assertIn('tinaki', reviewed['roman_from_raw'])
+        self.assertEqual(reviewed['saved_roman_bangla'], row['roman_bangla'])
+        self.assertFalse(reviewed['saved_roman_matches_raw_rendering'])
 
     def test_ambiguous_unlisted_and_patient_names_are_preserved(self):
         for text in ("রায় চৌধুরীর কাছে যাব", "সঞ্জয় দাস", "ডাক্তার সৌরভ মজুমদার",

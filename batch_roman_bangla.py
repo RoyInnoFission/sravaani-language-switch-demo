@@ -16,7 +16,6 @@ from scipy.signal import resample_poly
 
 from sravaani import SraVaani
 from playback.roman_bangla import roman_bangla
-from playback.doctor_names import doctor_text
 
 
 def select_clips(source, limit=1000, seed=20261011):
@@ -63,10 +62,8 @@ def transcribe_clip(model, path):
         texts.append(model.transcribe(pcm[start:end].tobytes(), "bn"))
         start = end
     text = " ".join(t.strip() for t in texts if t.strip())
-    names = doctor_text(text)
-    text = names["text"]
-    return dict(duration_s=round(duration, 3), bangla=text, raw_bangla=names["raw_text"],
-                doctor_matches=names["doctor_matches"], name_corrections=names["name_corrections"],
+    return dict(duration_s=round(duration, 3), bangla=text, raw_bangla=text,
+                doctor_matches=[], name_corrections=[],
                 roman_bangla=roman_bangla(text) or "", status="ok" if text else "empty",
                 chunks=len(texts))
 
@@ -87,7 +84,7 @@ def main():
     manifest_path = args.output / "manifest.json"
     config = dict(source=str(args.source.resolve()), limit=args.limit, seed=args.seed,
                   model_dir=str(args.model_dir.resolve()), threads=args.threads,
-                  mode="bengali-only-roman-v2")
+                  mode="bengali-only-roman-v3")
     if manifest_path.exists():
         manifest = json.loads(manifest_path.read_text(encoding="utf8"))
         if manifest["config"] != config:

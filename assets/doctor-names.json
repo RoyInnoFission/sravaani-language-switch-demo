@@ -263,7 +263,8 @@
     {
       "name": "Pinaki Mukherjee",
       "aliases": [
-        "পিনাকী মুখার্জী"
+        "পিনাকী মুখার্জী",
+        "পিনাকী মুখার্জি"
       ]
     },
     {
@@ -359,7 +360,8 @@
     {
       "name": "Shankar Prasad Saha",
       "aliases": [
-        "শঙ্কর প্রসাদ সাহা"
+        "শঙ্কর প্রসাদ সাহা",
+        "শঙ্করপ্রসাদ সাহা"
       ]
     },
     {
@@ -560,5 +562,6 @@
         "উদ্দীপ্ত দত্ত"
       ]
     }
-  ]
+  ],
+  "usage": "Offline reference comparison only; aliases never rewrite ASR text or select a pronunciation"
 }
