@@ -1,0 +1,128 @@
+"""Bounded rescoring for short, single-script Hindi and English turns."""
+from functools import lru_cache
+import logging
+from math import exp
+import os
+from threading import Lock
+import numpy as np
+from wordfreq import zipf_frequency
+from playback.ctc_search import compact_frames, prefix_decode
+from playback.english_spellings import mixed_orthography
+from playback.turn_endpoint import STRUCTURED_FIELDS
+
+_lock = Lock()
+_POLARITY = frozenset({"हाँ", "हां", "नहीं", "नही", "ना", "मत", "जी", "कभी", "बिना",
+                       "yes", "no", "not", "never", "without", "cancel", "stop"})
+
+
+def polarity(text):
+    words = text.casefold().replace("’", "").replace("'", "").split()
+    negatives = {"not", "dont", "wont", "didnt", "isnt", "havent", "hasnt", "hadnt",
+                 "doesnt", "werent", "couldnt", "wouldnt", "shouldnt", "arent", "wasnt",
+                 "cant", "cannot", "mustnt"}
+    return ["not" if w in negatives else w for w in words if w in _POLARITY or w in negatives]
+
+
+def apply_reading(row, decision, text, decoder):
+    """Recompute counts after a boundary change and preserve raw acoustic evidence."""
+    if text == row["text"] or polarity(row["text"]) != polarity(text):
+        return [row], decision
+    from playback.turn_routing import span_decision
+    revised = dict(row, text=text, decoder=decoder)
+    revised.pop("edits", None)
+    updated = span_decision([revised], decision["language"])
+    if updated["language"] != decision["language"]:
+        return [row], decision
+    return [revised], dict(decision, **updated, conditioned_spans=0)
+
+
+@lru_cache(maxsize=1)
+def english_model():
+    from acoustic_classifier import ROOT
+    from faster_whisper import WhisperModel
+    return WhisperModel(str(ROOT / "models" / "whisper-base"), device="cpu", compute_type="int8",
+                        cpu_threads=3, local_files_only=True)
+
+
+def english_reading(pcm, text):
+    with _lock:
+        segments, _ = english_model().transcribe(
+            pcm.astype(np.float32) / 32768, language="en", beam_size=3, temperature=0.,
+            condition_on_previous_text=False, without_timestamps=True)
+        segments = list(segments)
+    if not segments or any(s.no_speech_prob >= .55 or s.avg_logprob < -.85 or s.compression_ratio > 2.2
+                           for s in segments):
+        return text
+    heard = " ".join(s.text.strip() for s in segments).lower()
+    heard = " ".join(w.strip('.,!?') for w in heard.split()).strip()
+    if not single_script(heard,"en") or not .65 <= len(heard.split()) / len(text.split()) <= 1.5:
+        return text
+    common = set(heard.split()) & set(text.lower().split())
+    return heard if common else text
+
+def single_script(text, language):
+    if language == "hi":
+        return all(c.isspace() or ("\u0900" <= c <= "\u097f" and not c.isdecimal()) for c in text)
+    return language == "en" and all(c.isspace() or c in "'’" or c.isascii() and c.isalpha() for c in text)
+
+
+@lru_cache(maxsize=8192)
+def weight(word, language):
+    if not word:
+        return 1.
+    return exp(-.36 * max(0., 3.75 - zipf_frequency(word, language)))
+
+
+def rescore(stream, pcm, regions, rows, decision):
+    lang = decision.get("language")
+    if (lang not in ("hi", "en") or not regions or stream.fixed or len(rows) != 1
+            or stream.field in STRUCTURED_FIELDS
+            or not stream.detect_language or all(r.get("tentative") for r in regions)):
+        return rows, decision
+    row = rows[0]
+    text = row["text"]
+    if (row.get("decoder") not in ("multilingual","language_conditioned") or row.get("context_terms")
+            or row.get("language") != lang or not single_script(text, lang) or len(text.split()) < 2):
+        return rows, decision
+    mode = os.getenv("SRAVAANI_" + lang.upper() + "_FINAL", "off")
+    if mode not in ("beam", "precision", "whisper"):
+        return rows, decision
+    try:
+        start, end = regions[0]["start"], regions[-1]["end"]
+        if end - start > 16000 * 10:
+            return rows, decision
+        if mode == "whisper":
+            if lang != "en" or end - start < 12000:
+                return rows, decision
+            new = english_reading(pcm[max(0,start-4000):end+4000], text)
+            return apply_reading(row, decision, new, "en_whisper")
+        if mode == "beam":
+            scores = stream.refined.get((max(0, start-2000), min(len(pcm), end+2000), "emissions"))
+            if scores is None:
+                return rows, decision
+            model = stream.model.asr
+            allowed = model.allowed["mixed"]
+        else:
+            from playback.bengali_final import prepare
+            resources = prepare()
+            if resources is None:
+                return rows, decision
+            model, allowed, _ = resources
+            audio = np.pad(pcm[max(0,start-8000):end+8000], (2560,5120))
+            scores = model.emissions(audio.tobytes())
+        ids, weights = compact_frames(scores, allowed, model.blank, alternatives=8)
+        pieces = {int(i):model.sp.id_to_piece(int(i)) for i in np.unique(ids)}
+        new = prefix_decode(ids, weights, width=12, render=model.sp.decode,
+                            pieces=pieces, word_weight=lambda w:weight(w,lang))
+        if not single_script(new, lang):
+            return rows, decision
+        if os.getenv("SRAVAANI_MATCH_TRANSCRIPT_LANGUAGE") != "on":
+            new = mixed_orthography(new)
+        tolerance = int(lang == "hi" and mode == "precision" and len(text.split()) >= 4)
+        if (not new or not single_script(new, lang)
+                or abs(len(new.split()) - len(text.split())) > tolerance):
+            return rows, decision
+        return apply_reading(row, decision, new, lang+"_"+mode)
+    except Exception:
+        logging.getLogger(__name__).exception("Retaining original ASR final")
+        return rows, decision

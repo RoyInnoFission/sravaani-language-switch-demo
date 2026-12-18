@@ -51,11 +51,12 @@ def _engine():
     return lib
 
 
-def roman_bangla(text):
+def roman_bangla(text, *, readings=None):
     """Return a reading for mixed text, or None when there are no Bengali words."""
     if not WORDS.search(text):
         return None
-    readings = {}
+    if readings is None:
+        readings = {}
     with LOCK:
         engine = _engine()
         def read(match):
@@ -85,3 +86,9 @@ def roman_bangla(text):
                 readings[word] = "".join(PHONES.sub(lambda m: ROMAN[m[0]], p) for p in pieces) + ending
             return readings[word]
         return WORDS.sub(read, text)
+
+
+def join_roman_bangla(spans):
+    if not any(span.get("roman_bangla") for span in spans):
+        return None
+    return " ".join(span.get("roman_bangla") or span["text"] for span in spans)

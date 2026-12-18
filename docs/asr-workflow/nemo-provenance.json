@@ -1,0 +1,19 @@
+{
+ "version": "2.5.0",
+ "source": "https://files.pythonhosted.org/packages/ed/a8/76766657526a3f6c0da852b4dbac0f3d85049778084fd5df7281a2677791/nemo_toolkit-2.5.0-py3-none-any.whl",
+ "wheel_sha256": "605149b8ee57feba2f0ea90f71e59ab3fddb82ff3be9408988cb4a0d2ba95adc",
+ "files": {
+  "context_graph_ctc.py": {
+   "upstream_file": "nemo/collections/asr/parts/context_biasing/context_graph_ctc.py",
+   "matches_after_import_relocation": true,
+   "original_sha256": "bf02da885d79774ae5254447499375f044c9edf560600dc7ff1fd29954b9974e",
+   "local_sha256": "bf02da885d79774ae5254447499375f044c9edf560600dc7ff1fd29954b9974e"
+  },
+  "ctc_based_word_spotter.py": {
+   "upstream_file": "nemo/collections/asr/parts/context_biasing/ctc_based_word_spotter.py",
+   "matches_after_import_relocation": true,
+   "original_sha256": "0bf90faa4d3e6249ff154498b6b9e3d457b138f5efd8fd33699fea1cc37f23cb",
+   "local_sha256": "934903e920c5bfc03756b72af0186b5aa86eb1c68d6b8c655f77d58383706bb5"
+  }
+ }
+}

@@ -1,0 +1,44 @@
+{
+  "workflow": [
+    ["A · Laptop microphone", "This is where your voice enters when you speak into the website. The browser turns the sound into small pieces that the program can read."],
+    ["B · Telephone gateway", "This is where a caller’s voice enters during a phone call. It sends the caller’s sound to the speech program."],
+    ["Local website engine", "This receives sound from the website and keeps track of your recording. It sends each piece of sound to the next step."],
+    ["Local telephone worker", "This does the same job for phone calls. If the caller and the bot have separate audio tracks, it can select the caller’s track."],
+    ["TurnStream · shared orchestration", "This keeps the steps working together while sound arrives. It tracks the current reply and collects the words and checks needed to finish it."],
+    ["Silence timeline", "This records when the sound becomes very quiet and how long the quiet lasts. A quiet moment by itself does not mean that you have finished speaking."],
+    ["Silero speech activity → SraVaani ONNX", "Silero checks which parts sound like speech. SraVaani then listens to the sound and works out the likely letters and words."],
+    ["NeMo CTC word spotting", "This can help the program recognize words from a special list, such as doctor names. The default list is empty, so this step is currently off."],
+    ["Language spans and text candidates", "This works out whether you are speaking English, Hindi or Bengali and chooses a possible transcript. On the test website, it also makes the writing follow the detected language."],
+    ["Live caption preview", "This shows words while you are still speaking. The words can change as the program hears more of your sentence."],
+    ["End-of-turn decision", "This tries to decide whether you have finished your reply or are just taking a breath. It looks at the pause and the words you have spoken."],
+    ["Speaker and overlap evidence", "This compares voices and checks whether people may be speaking at the same time. In Direct microphone mode it only shows checks. In filtering mode it can help block a reply."],
+    ["Finalize or hold", "This decides whether a finished reply can continue. When voice filtering is on, a reply can be held if the voice check does not pass."],
+    ["Held result", "This shows why a reply was blocked. That reply is not added to the accepted transcript."],
+    ["Accepted final transcript", "This prepares the finished text for the reply. When suitable, another speech model checks the wording before the text is shown."],
+    ["Async diagnostic metadata", "This adds extra information, such as an estimated age, sound quality and possible names. These checks can finish after the words appear. Loudspeaker status needs a report from the phone."],
+    ["Website results", "This shows your words, finished replies, turn endings and extra information on the page. You can also download the recorded results."],
+    ["Gateway results and downstream boundary", "For a connected phone bot, accepted words can go to the assistant. The assistant decides what to do and prepares a spoken answer. The normal microphone test page does not automatically send replies to the booking assistant."]
+  ],
+  "nemo": [
+    ["1 · Terms configuration", "This is the special word list. You can put names or phrases here that the program should pay extra attention to. The default list has no words yet."],
+    ["2 · WordSpotter.load", "When the program starts, it reads the word list. If the list is empty, it skips this extra check."],
+    ["3 · Acoustic scores come from SraVaani", "SraVaani listens to the recording first. It produces possible letters and words for NeMo to check."],
+    ["4 · Optional NeMo CTC-WS branch", "NeMo looks for words from the special list in what SraVaani heard. A word must have enough support in the sound before it can be used."],
+    ["5a · Ordinary decoding", "If NeMo is off or finds no matching word, the program continues with the usual transcript."],
+    ["5b · Hit merged at word boundaries", "If NeMo finds a supported match, it puts the preferred spelling into the transcript. The result also records which listed word was used."],
+    ["Observed result of the isolated verification", "The extra check worked when tested with a temporary word list. It recognized the Hindi word आपके. Your default word list was left empty, so the feature stays off in the normal setup."]
+  ],
+  "endpoint": [
+    ["Find a possible pause", "The program notices that speech has stopped for a moment."],
+    ["Check the sentence", "It looks at the words to see whether you may still be in the middle of a thought."],
+    ["Wait for a continuation", "It gives you time to continue. If you speak again, it keeps listening."],
+    ["Finish the reply", "When the waiting time has passed, it treats the reply as finished. Voice filtering can still hold the reply if that mode is on."],
+    ["Decide whether to stop the bot", "During a phone call, the program makes another check before interrupting the bot’s spoken answer."]
+  ],
+  "speaker": [
+    ["Check who is speaking", "The program looks for one voice or several voices in the sound."],
+    ["Learn a reference voice", "When filtering is on, it uses suitable opening replies to learn the caller’s voice. Later replies are compared with that voice."],
+    ["Choose how to use the check", "Direct microphone mode shows the check without blocking the words. Filtering mode can hold speech that does not pass."],
+    ["Try to separate the caller’s voice", "The optional isolation feature tries to remove other voices before speech recognition. It needs a learned caller voice and is off by default."]
+  ]
+}

@@ -147,7 +147,7 @@ function drawSwitches() {
   rows.sort((a,b) => (a.expected ?? a.actual) - (b.expected ?? b.actual));
   const table = node("table", undefined, "switch-list");
   const head = table.createTHead().insertRow();
-  for (const name of ["Switch", "Ref. (s)", "Det. (s)", "Timing"]) head.append(node("th", name));
+  for (const name of ["Language change", "Marked time", "Detected time", "Timing"]) head.append(node("th", name));
   const body = table.createTBody();
   for (const r of rows) {
     const tr = body.insertRow();

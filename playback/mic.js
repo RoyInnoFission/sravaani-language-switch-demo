@@ -7,15 +7,122 @@
   const batch = 2560; // 160 ms, shortened near a pending turn endpoint.
   const maxPacket = 61440; // Drain queued audio when the CPU is catching up.
   let current = null;
+  let eventSource = null;
+  let downloadTurn = null;
+  let displayedSession = null;
+
+  function showAsrEvents(s, path) {
+    if (corrections || !path) return;
+    eventSource?.close();
+    downloadTurn = null;
+    s.displayedMetadataTurn = 0;
+    el("micDownloadTurn").disabled = true;
+    el("micTranscriptionEvent").textContent = el("micMetadataEvent").textContent = "—";
+    el("micLoudspeaker").textContent = "Unknown";
+    el("micLoudspeakerEvent").textContent = "—";
+    if (s.ageTurn === undefined) {
+      s.ageTurn = 0;
+      el("micAge").textContent = "Waiting for speech";
+      el("micAgeHelp").textContent = "Broad voice estimate. Speak a clear reply, then pause.";
+    }
+    el("micEndpoint").textContent = "Waiting for a reply";
+    el("micEndpointDetail").textContent = "A boundary appears when the model finishes a turn.";
+    const stream = eventSource = new EventSource(path);
+    s.events = stream;
+    el("micEventStatus").textContent = "Connecting to the event feed…";
+    stream.onopen = () => {
+      if (eventSource === stream) el("micEventStatus").textContent = "Showing the latest event data.";
+    };
+    for (const [event, output] of [["transcription", "micTranscriptionEvent"], ["asr_metadata", "micMetadataEvent"]]) {
+      stream.addEventListener(event, message => {
+        if (eventSource !== stream) return;
+        const payload = JSON.parse(message.data);
+        if (event === "asr_metadata") {
+          if (payload.scope === "caller_route") {
+            el("micLoudspeaker").textContent = payload.caller_loudspeaker;
+            el("micLoudspeakerEvent").textContent = JSON.stringify(payload, null, 2);
+            return;
+          }
+          const age = payload.detected_age;
+          const validAge = age && Number.isFinite(age.min_years) && Number.isFinite(age.max_years) &&
+            age.min_years >= 0 && age.max_years <= 120 && age.min_years <= age.max_years &&
+            payload.accepted !== false && payload.speaker?.accepted !== false;
+          if (validAge && payload.turn_id >= s.ageTurn) {
+            s.ageTurn = payload.turn_id;
+            el("micAge").textContent = age.min_years + "–" + age.max_years + " years";
+            el("micAgeHelp").textContent = "Apparent age from voice · turn " + payload.turn_id + ". Uncalibrated estimate; it can differ from your actual age.";
+          } else if (!s.ageTurn) {
+            const status = payload.senior_voice?.status;
+            el("micAge").textContent = status === "pending" ? "Estimating…" :
+              status === "unavailable" ? "Unavailable" : "More clear speech needed";
+            el("micAgeHelp").textContent = payload.accepted === false || payload.speaker?.accepted === false
+              ? "This reply was held by the voice filter." : "Speak a longer clear reply, then pause.";
+          } else if (payload.turn_id >= s.ageTurn) {
+            el("micAgeHelp").textContent = "Last available estimate · turn " + s.ageTurn +
+              ". This reply has no new age reading. The range is approximate.";
+          }
+          // Age jobs finish independently. A valid delayed age can update
+          // its own display while the latest turn's JSON stays in place.
+          if (payload.turn_id < s.displayedMetadataTurn) return;
+          s.displayedMetadataTurn = payload.turn_id;
+          const end = payload.end_of_turn;
+          if (Number.isFinite(end?.endpoint_s)) {
+            el("micEndpoint").textContent = "Turn " + payload.turn_id + " ended";
+            el("micEndpointDetail").textContent = "Boundary " + end.endpoint_s.toFixed(2) +
+              " s · " + (payload.accepted === false || payload.speaker?.accepted === false ? "Held" : "Kept") +
+              (end.reason ? " · " + end.reason.replaceAll("_", " ") : "");
+          }
+        }
+        el(output).textContent = JSON.stringify(payload, null, 2);
+        if (event === "transcription" && payload.final) s.finalTranscriptEvent = payload;
+        const transcript = s.finalTranscriptEvent;
+        if (event === "asr_metadata" && transcript?.stream_id === payload.stream_id &&
+            transcript.turn_id === payload.turn_id) {
+          downloadTurn = {transcription: transcript, asr_metadata: payload};
+          el("micDownloadTurn").disabled = false;
+        }
+      });
+    }
+    stream.onerror = () => {
+      if (eventSource === stream) el("micEventStatus").textContent = s.finished
+        ? "The event feed has ended." : "The event feed was interrupted. The transcript can still update.";
+    };
+  }
 
   function message(text, error = false) {
     el("micStatus").textContent = text;
     el("micStatus").dataset.error = String(error);
   }
+  function stage(text, phase) {
+    const badge = el("micStage");
+    badge.textContent = text;
+    if (!corrections) badge.dataset.phase = phase;
+  }
   function button(label, busy = false, disabled = false) {
     el("micButtonText").textContent = label;
     el("micToggle").classList.toggle("recording", busy);
     el("micToggle").disabled = disabled;
+    if (!corrections) updateModeControls();
+  }
+  function updateModeControls() {
+    const detector = el("micLanguageDetection");
+    detector.disabled = current !== null;
+    el("micSpeechCheck").disabled = current !== null || !detector.checked;
+    const speechMode = el("micSpeechCheck").value;
+    const modeHelp = {
+      guard: "Say two short replies in your own voice, with a pause between them. SraVaani uses these to recognize you.",
+      isolate: "Say two clear replies, with a pause between them. The trial separates your voice from the background after it learns your voice.",
+      observe: "Speak directly to the microphone. Speech detection finds your replies, and voice checks appear as diagnostics. Enrollment does not block your words. Other audible speech can also be transcribed.",
+      off: "Keep every transcript with the voice filter turned off.",
+      original: "Use the voice filter before sending finished replies to the local assistant.",
+    };
+    el("micModeHelp").textContent = detector.checked
+      ? modeHelp[speechMode] : "The player writes the words with language tracking and the voice filter turned off.";
+    if (!displayedSession) {
+      const guarded = ["guard", "isolate", "original"].includes(speechMode);
+      updateVoiceStatus({speechMode: detector.checked ? (guarded ? "guard" : speechMode) : "off",
+        isolatedTrial: detector.checked && speechMode === "isolate"});
+    }
   }
   function mode(live) {
     if (live) {
@@ -29,15 +136,21 @@
     el("replayView").hidden = live;
     el("replayMode").setAttribute("aria-pressed", String(!live));
     el("micMode").setAttribute("aria-pressed", String(live));
-    el("modeStatus").textContent = live ? "Local microphone" : "Offline replay";
+    el("modeStatus").textContent = live ? "On this device" : "Saved recordings";
     if (!live) drawWave();
   }
 
   async function request(s, action, body, retry = true) {
     let response;
     const options = {method:"POST",headers:{"X-Stream-Id":s.id, "X-Sequence":String(s.seq),
-      "Content-Type":"application/octet-stream"},
+      "Content-Type":"application/octet-stream", "X-Speech-Check":s.speechMode || "off",
+      "X-Language-Detection":s.detectLanguage === false ? "off" : "on"},
       body,signal:AbortSignal.timeout(action === "start" || action === "prepare" ? 120000 : 60000)};
+    if (action === "start" && !corrections) options.headers["X-Live-Preview"] = "on";
+    if (action === "start" && s.isolatedTrial) options.headers["X-Caller-Isolation"] = "on";
+    if ((action === "audio" || action === "finish") && s.packetDuringPlayback) {
+      options.headers["X-During-Playback"] = "on";
+    }
     try {
       response = await fetch("/api/" + action, options);
       if (!response.ok) {
@@ -63,15 +176,20 @@
   function abandon(s, reason, error) {
     if (current !== s) return;
     current = null;
+    clearTimeout(s.checkTimer);
+    s.events?.close();
     freeDevice(s);
     s.queue.length = 0;
     release(s);
     button("Start microphone");
     message(reason,error);
-    el("micStage").textContent = "Stopped";
-    if (!corrections && !s.partial.length && !s.committed.length) {
-      el("micCaption").textContent = "Microphone off.";
-      el("micLang").textContent = "—";
+    stage("Stopped", "ready");
+    if (!corrections) {
+      el("micDraft").hidden = true;
+      el("micCaption").replaceChildren();
+      el("micProgress").hidden = true;
+      el("micEmpty").hidden = !!(s.turns.length || s.heldCount);
+      if (!s.committed.length) el("micEmpty").textContent = "Start the microphone to try again.";
     }
   }
 
@@ -94,29 +212,81 @@
       el("micStage").textContent = s.turns.length + " completed turns";
       return;
     }
-    const rows = s.committed.concat(s.partial);
-    const last = rows.at(-1);
-    const lang = last?.language;
+    const live = s.route;
+    const draft = final ? "" : s.preview === undefined
+      ? s.partial.map(row => row.text).filter(Boolean).join(" ") : s.preview?.text || "";
+    const lang = live?.language || s.turns.at(-1)?.language || s.committed.at(-1)?.language;
     el("micLang").dataset.lang = lang || "";
-    el("micLang").replaceChildren(node("i"),node("span",names[lang] || "Waiting for speech"));
-    if (lang) el("micLang").append(node("small",nativeNames[lang]));
-    el("micCaption").lang = lang || "en";
-    el("micCaption").textContent = last?.text || (final ? "No words decoded." : "Listening for speech…");
+    el("micLang").textContent = s.detectLanguage ? names[lang] || "—" : "Tracking off";
+    const caption = el("micCaption");
+    caption.lang = s.preview?.language || s.partial.at(-1)?.language || "";
+    // Highlight agreement without treating it as a final transcript. Keep
+    // the two text runs in place so refreshing the tail preserves selection.
+    const count = s.preview?.agreed_words || 0;
+    if (caption.textContent !== draft || caption.dataset.agreed !== String(count)) {
+      const words = draft.split(/\s+/u);
+      const prefix = count ? words.slice(0, count).join(" ") + " " : "";
+      const suffix = words.slice(count).join(" ");
+      if (!caption.firstElementChild) {
+        caption.replaceChildren(document.createElement("span"), document.createElement("span"));
+      }
+      if (caption.firstChild.textContent !== prefix) caption.firstChild.textContent = prefix;
+      if (caption.lastChild.textContent !== suffix) caption.lastChild.textContent = suffix;
+      caption.dataset.agreed = String(count);
+    }
+    el("micDraft").hidden = !draft || final;
+    el("micDraftStatus").hidden = s.speechMode !== "guard";
+    el("micEmpty").hidden = !!(s.turns.length || s.heldCount || draft || (s.listening && !final));
+    el("micEmpty").textContent = final ? "No finished replies in this recording." : "Start the microphone to see your words here.";
+    paintProgress(s, final);
+    el("micKeptCount").textContent = s.turns.length;
+    el("micHeldCount").textContent = s.heldCount;
+    updateVoiceStatus(s);
+    if (el("micTimeline").open) paintTimeline(s);
+    if (final) stage("Finished", "ready");
+    if (el("micAsrEvents").open) paintLanguageScore(s);
+  }
+
+  function updateVoiceStatus(s) {
+    const checkOn = ["guard", "observe"].includes(s.speechMode);
+    el("micVoiceStatus").textContent = s.speechMode === "observe" ? "Direct microphone · diagnostic check" : !checkOn ? "Voice check off" :
+      s.callerReady ? "Voice learned" : "Waiting to learn your voice";
+    const isolationLabels = {active: "On", learning_voice: "Waiting for a clear voice sample",
+      unavailable: "Unavailable"};
+    el("micIsolation").textContent = s.isolatedTrial
+      ? isolationLabels[s.isolation] || "Waiting for a clear voice sample" : "Off";
+  }
+
+  function paintLanguageScore(s) {
+    const live = s.route;
+    const latest = live?.counts ? live : s.turns.at(-1);
+    el("micRoute").textContent = !s.detectLanguage ? "Language tracking is off." : latest?.counts
+      ? describe(latest) : "Scores appear after you start speaking.";
+  }
+
+  function paintTimeline(s) {
+    const rows = s.committed.concat(s.partial);
     const history = el("micRows");
     const follow = history.scrollHeight - history.scrollTop - history.clientHeight < 20;
     history.replaceChildren();
     for (const row of rows) {
-      const div = node("div",undefined,"mic-row " + row.language);
-      div.append(node("span",names[row.language] + " · " + row.start.toFixed(2) + "–" + row.end.toFixed(2) + " s","stamp"));
-      const words = node("p",row.text || "…","words"); words.lang = row.language;
-      div.append(words);history.append(div);
+      const div = node("div",undefined,"mic-row " + (row.language || ""));
+      const timestamp = row.start.toFixed(2) + "–" + row.end.toFixed(2) + " s";
+      div.append(node("span",row.language ? names[row.language] + " · " + timestamp : timestamp,"stamp"));
+      const words = node("p",row.text || "…","words");
+      if (row.language) words.lang = row.language;
+      div.append(words);
+      if (row.roman_bangla) div.append(node("p", "Bengali in Latin letters · " + row.roman_bangla, "raw-ctc"));
+      if (row.raw_ctc?.text) div.append(node("p", "First model reading (raw CTC) · " + row.raw_ctc.text, "raw-ctc"));
+      history.append(div);
     }
+    if (!rows.length) history.append(node("p", "No transcript spans yet.", "empty"));
     if (follow) history.scrollTop = history.scrollHeight;
     const switches = el("micSwitches");
     switches.replaceChildren();
     let prior = rows[0]?.language;
     for (const row of rows) {
-      if (row.language !== prior) {
+      if (names[row.language] && names[prior] && row.language !== prior) {
         const change = node("p",undefined,"mic-change");
         change.append(node("span",row.start.toFixed(2) + " s","stamp"),
           node("span",names[prior] + " → " + names[row.language]));
@@ -124,35 +294,149 @@
       }
       prior = row.language;
     }
-    if (!switches.children.length) switches.append(node("p","No switch detected.","empty"));
-    el("micStage").textContent = final ? "Final" : "Updating";
-    const live = s.route;
-    el("micRoute").textContent = live?.language ?
-      "Live route · " + names[live.language] + " · " + describe(live) :
-      (s.turns.length ? "" : "Waiting for the first words…");
+    if (!switches.children.length) switches.append(node("p",
+      s.detectLanguage ? "No switch detected." : "Language switch detection is off.","empty"));
   }
 
   function describe(turn) {
+    if (turn.language_detection_enabled === false) return "Language tracking is off.";
+    if (!turn.counts || !turn.percent) return "No language scores for this turn.";
     const parts = ["bn", "hi", "en"].map(lang => names[lang] + " " + turn.percent[lang] + "% (" + turn.counts[lang] + ")");
     if (turn.counts.unknown) parts.push("Unassigned " + turn.percent.unknown + "% (" + turn.counts.unknown + ")");
-    if (turn.leader) parts.push(names[turn.leader] + " score " + turn.score_pct + "% · switch threshold " +
-      turn.threshold_pct + "% · " + (turn.decisive ? "threshold met" : "close result"));
-    if (turn.words) parts.push(turn.conditioned_spans ? "Language-specific decoding on matching spans" : "Multilingual decoding");
+    if (names[turn.leader]) parts.push(names[turn.leader] + " scored " + turn.score_pct + "%. The cutoff was " +
+      turn.threshold_pct + "%. " + (turn.decisive ? "Enough evidence to choose a language." : "The result was too close to confirm a change."));
+    if (turn.words) parts.push(turn.conditioned_spans ? "Used a language-specific decoder for matching words." : "Used the multilingual decoder.");
     return parts.join(" · ");
   }
 
-  function addTurn(turn, captureSeconds) {
+  const checkLabels = {
+    reference_pending: "Learning your voice",
+    reference_required: "Waiting for a second voice sample",
+    unverified_speaker: "Voice match uncertain",
+    reference_ready: "Voice learned",
+    caller_match: "Voice matched",
+    other_voice_possible: "Possibly another voice",
+    uncertain: "Voice match uncertain",
+    overlap: "Voices may overlap",
+    short: "Too short to check the voice",
+    busy: "Voice check was busy",
+    model_missing: "Voice check unavailable",
+    model_error: "Voice check could not finish"
+  };
+
+  function fact(list, label, value, help) {
+    const item = node("div", undefined, "turn-fact");
+    const description = node("dd", value);
+    if (help) description.append(node("small", help, "turn-fact-help"));
+    item.append(node("dt", label), description);
+    list.append(item);
+  }
+
+  function speakerFacts(list, speaker) {
+    if (!speaker) return;
+    fact(list, "Voice check", speakerResult(speaker), "The player’s estimate of who spoke.");
+    if (speaker.caller_isolation === "active") {
+      fact(list, "Caller-only audio", "On", "The decoder received the extracted caller audio.");
+    }
+    if (speaker.similarity != null) fact(list, "Voice similarity", String(speaker.similarity), "Higher scores indicate a closer match to the learned voice.");
+    if (speaker.overlap_pct != null) fact(list, "Overlapping voices", speaker.overlap_pct + "%", "How much of the checked audio seemed to contain simultaneous voices.");
+    if (speaker.confident_overlap_pct != null) fact(list, "High-confidence overlap", speaker.confident_overlap_pct + "%");
+    if (speaker.voice_activity_pct != null) fact(list, "Speech detected", speaker.voice_activity_pct + "% of checked audio");
+    const activity = speaker.caller_activity;
+    if (activity) fact(list, "Speaker activity", "Caller " + activity.caller_ms + " ms · Other voice " +
+      activity.other_ms + " ms · Overlap " + activity.overlap_ms + " ms", "Estimated speech times from the voice check.");
+  }
+
+  async function readChecks(s) {
+    s.checkTimer = null;
+    if (!s.checkRows.size) return;
+    try {
+      const result = await request(s, "speech-check", undefined, false);
+      for (const check of result.checks) {
+        const row = s.checkRows.get(check.turn);
+        if (!row) continue;
+        row.caption.textContent = checkLabels[check.status] || "Voice check complete";
+        if (check.status === "reference_ready") s.callerReady = true;
+        if (displayedSession === s) updateVoiceStatus(s);
+        if (check.score != null) fact(row.facts, "Voice similarity", check.score.toFixed(2), "Higher scores indicate a closer match to the learned voice.");
+        if (check.overlap != null) fact(row.facts, "Overlapping voices", Math.round(check.overlap * 100) + "%");
+        if (check.elapsed_ms != null) fact(row.facts, "Voice check time", check.elapsed_ms + " ms");
+        s.checkRows.delete(check.turn);
+      }
+    } catch {
+      // Diagnostics should never interfere with live ASR.
+    }
+    for (const [turn, row] of s.checkRows) {
+      if (performance.now() - row.started > 15000) {
+        row.caption.textContent = "Voice check timed out";
+        s.checkRows.delete(turn);
+      }
+    }
+    if (s.checkRows.size && !s.checkTimer) s.checkTimer = setTimeout(() => readChecks(s), 350);
+    if (!s.checkRows.size && s.finished) release(s);
+  }
+
+  function addTurn(s, turn, captureSeconds, held = false) {
     if (corrections) return;
-    window.dispatchEvent(new CustomEvent("mic-turn-final", {detail:turn}));
-    const row = node("div", undefined, "mic-row");
-    row.append(node("strong", "Turn " + turn.id + " · " + (names[turn.language] || "Language undetermined")),
-      node("p", turn.transcript), node("small", describe(turn)));
-    if (turn.roman_bangla) row.append(node("p", "Roman Bangla · " + turn.roman_bangla));
+    if (!held && s.conversation) window.dispatchEvent(new CustomEvent("mic-turn-final", {detail:turn}));
+    if (turn.speaker?.reference_ready) s.callerReady = true;
+    const row = node("article", undefined, "live-turn");
+    row.dataset.kept = String(!held);
+    const top = node("div", undefined, "live-turn-top");
+    const header = node("h3", "Turn " + turn.id);
+    if (names[turn.language] && turn.language_detection_enabled !== false) {
+      header.append(node("span", names[turn.language], "turn-language"));
+    }
+    top.append(header, node("span", held ? "Held" : "Kept", "turn-state"));
+    row.append(top);
+    if (!held) {
+      const words = node("p", turn.transcript, "words");
+      if (turn.language) words.lang = turn.language;
+      row.append(words);
+    }
+    let observationCaption;
+    if (turn.speaker || s.observe) {
+      observationCaption = node("p", turn.speaker ? speakerResult(turn.speaker) : "Checking the voice…", "turn-reason");
+      row.append(observationCaption);
+    }
+    const details = node("details", undefined, "turn-details");
+    details.append(node("summary", "Turn details"));
+    const facts = node("dl", undefined, "turn-facts");
+    details.append(facts);
+    if (!held) {
+      fact(facts, "Language breakdown", describe(turn), "A word can be counted under a different language from the one shown for the whole turn.");
+      if (turn.roman_bangla) fact(facts, "Bengali in Latin letters", turn.roman_bangla, "How the Bengali sounds, written using English letters.");
+      if (turn.raw_ctc?.text) fact(facts, "First model reading (raw CTC)", turn.raw_ctc.text, "The speech model’s initial reading before the player selected the final text.");
+    }
     if (turn.last_speech_s != null && Number.isFinite(captureSeconds)) {
       const delay = Math.max(0, captureSeconds - turn.last_speech_s);
-      row.append(node("p", "Final received " + delay.toFixed(2) + " s after detected speech."));
+      fact(facts, "Time to " + (held ? "decision" : "text"), delay.toFixed(2) + " s", "From the detected end of speech until the player showed this result.");
+    }
+    speakerFacts(facts, turn.speaker);
+    if (facts.children.length) row.append(details);
+    if (s.observe && !held) {
+      s.checkRows.set(turn.id, {caption: observationCaption, facts, started: performance.now()});
+      if (!s.checkTimer) s.checkTimer = setTimeout(() => readChecks(s), 150);
     }
     el("micTurns").prepend(row);
+  }
+
+  function speakerResult(speaker) {
+    const labels = {
+      verification_pending: "The voice check was not ready when this reply ended.",
+      verification_unavailable: "The voice check could not finish. Try Direct microphone mode.",
+      insufficient_voice_evidence: "Not enough voice evidence to verify this reply. Try Direct microphone mode.",
+      reference_pending: "Learning your voice. Say another reply after a pause.",
+      reference_required: "Say another reply on your own to confirm your voice.",
+      unverified_speaker: "I couldn't confirm the voice. Please repeat your reply.",
+      reference_ready: "Voice learned", caller_match: "Voice matched",
+      overlap: "Voices seemed to overlap.", other_speaker: "The voice sounded different from yours.",
+      non_speech: "This sounded like background noise.",
+      no_transcript: "The model could not make out the words.",
+      busy: "Voice check was busy", pending: "Voice check still in progress", unavailable: "Voice check unavailable",
+      short: "Kept because the reply was brief", speaker_uncertain: "Kept with an uncertain voice match",
+    };
+    return labels[speaker.status] || "Voice decision recorded";
   }
 
   async function pump(s) {
@@ -161,12 +445,14 @@
     try {
       while (current === s && (s.queued >= (s.nextBatch || batch) || s.flushed)) {
         const final = s.flushed && !s.queued;
+        s.packetDuringPlayback = false;
         let pcm;
         if (!final) {
           const blocks = [];
           let length = 0;
-          while (s.queue.length && length + s.queue[0].length <= maxPacket) {
-            const part = s.queue.shift();
+          while (s.queue.length && length + s.queue[0].pcm.length <= maxPacket) {
+            const {pcm:part, duringPlayback} = s.queue.shift();
+            s.packetDuringPlayback ||= duringPlayback;
             blocks.push(part); length += part.length;
           }
           pcm = new Int16Array(length);
@@ -178,37 +464,94 @@
         if (s !== current) return;
         s.seq++;
         s.nextBatch = Math.min(batch, result.samples_to_endpoint || batch);
+        s.acknowledged += pcm?.length || 0;
         s.processed = result.processed;
         s.committed.push(...result.committed);
         s.partial = result.partial;
+        s.preview = result.live_preview;
+        s.isolation = result.caller_isolation;
         s.route = result.live_route;
+        if (!corrections && result.silence) paintSilence(result.silence);
         const captureSeconds = (performance.now() - s.captureStartMs) / 1000;
-        for (const turn of result.turns || []) { s.turns.push(turn); addTurn(turn, captureSeconds); }
+        const kept = result.turns || [];
+        const held = result.rejected_turns || [];
+        s.turns.push(...kept);
+        s.heldCount += held.length;
+        if (!corrections) {
+          const decisions = [...kept.map(turn => ({turn, held:false})), ...held.map(turn => ({turn, held:true}))];
+          decisions.sort((a, b) => a.turn.id - b.turn.id);
+          for (const item of decisions) addTurn(s, item.turn, captureSeconds, item.held);
+        }
         paint(s,final);
         lag(s);
         if (final) {
+          s.finished = true;
+          if (!s.checkRows.size) release(s);
           current = null;
           button("Start microphone");
-          message(corrections ? "Microphone stopped." : "Microphone stopped. The transcript is final.");
+          message(corrections ? "Microphone stopped." : "Recording finished. You can review the replies below.");
           return;
         }
       }
     } catch (error) { abandon(s,error.message || "Connection to the local model was lost.",true); }
     finally { s.busy = false; }
   }
+  function paintSilence(silence) {
+    const list = el("micSilenceRows");
+    const seconds = ms => (ms / 1000).toFixed(4) + " s";
+    for (const interval of silence.intervals) {
+      list.prepend(node("li", seconds(interval.start_ms) + "–" + seconds(interval.end_ms) +
+        " · " + interval.duration_ms.toFixed(2) + " ms"));
+    }
+    while (list.children.length > 100) list.lastElementChild.remove();
+    const count = silence.total === 1 ? "1 interval" : silence.total + " intervals";
+    const ongoing = silence.ongoing;
+    el("micSilenceStatus").textContent = count + (silence.total > list.children.length ? " · Latest 100 shown" : "") +
+      (ongoing ? " · Ongoing since " + seconds(ongoing.start_ms) + " (" + ongoing.duration_ms.toFixed(2) + " ms)" : "");
+  }
   function lag(s) {
-    el("micLag").textContent = s.processed.toFixed(1) + " s transcribed · " +
-      Math.max(0,s.samples / rate - s.processed).toFixed(1) + " s behind mic";
+    const waiting = (s.samples - s.acknowledged) / rate;
+    const indicator = el("micLag");
+    indicator.hidden = waiting < 0.75;
+    indicator.textContent = waiting.toFixed(1) + " s of audio still being processed.";
+    if (!corrections && el("micAsrEvents").open) paintProcessing(s);
+  }
+  function paintProcessing(s) {
+    const backlogged = (s.samples - s.acknowledged) / rate;
+    el("micProcessing").textContent = s.samples
+      ? s.processed.toFixed(1) + " s of audio processed · " + backlogged.toFixed(1) + " s waiting to be processed"
+      : "Processing time appears after you start recording.";
+  }
+  function paintProgress(s, final = false) {
+    if (corrections) return;
+    const indicator = el("micProgress");
+    const speaking = el("micSpeaking");
+    speaking.textContent = !s.listening || final || s.stopping ? "Not recording" :
+      s.samples - s.lastSound < rate * .25 ? "Talking / sound detected" : "Quiet / waiting";
+    speaking.dataset.active = String(s.listening && !final && !s.stopping && s.samples - s.lastSound < rate * .25);
+    indicator.hidden = !s.listening || final;
+    if (indicator.hidden) return;
+    const recentSound = s.samples - s.lastSound < rate * .25;
+    let status = "Listening for your reply";
+    if (s.stopping) status = "Finishing the recording…";
+    else if (s.samples - s.acknowledged >= rate * .75) status = "Catching up with your audio…";
+    else if (recentSound) status = "Writing as you speak…";
+    else if (s.preview || s.partial.length || s.samples - s.lastSound < rate * 1.5) status = "Finishing this reply…";
+    if (indicator.textContent !== status) indicator.textContent = status;
+    indicator.dataset.active = String(!s.stopping && recentSound);
   }
   function take(s,event) {
     if (current !== s) return;
     if (event.data.end) { finishCapture(s);return; }
     const part = new Int16Array(event.data.pcm);
     if (s.captureStartMs === undefined) s.captureStartMs = performance.now() - part.length / rate * 1000;
-    s.queue.push(part);s.queued += part.length;s.samples += part.length;
+    s.queue.push({pcm:part, duringPlayback:!!(s.conversation && window.speechSynthesis?.speaking)});
+    s.queued += part.length;s.samples += part.length;
+    if (event.data.peak >= .018) s.lastSound = s.samples;
     el("micLevel").value = Math.min(1,event.data.peak * 3);
     el("micClock").textContent = (s.samples / rate).toFixed(1);
     lag(s);
+    paintProgress(s);
     if (s.queued > 45 * rate && !s.stopping) {
       stop(s,"The processor is behind. Capture stopped; finishing the queued audio.");
     }
@@ -225,20 +568,35 @@
     if (s.stopping) return;
     s.stopping = true;
     message(text);button("Finishing…",false,true);
+    if (!corrections) stage("Finishing", "waiting");
+    paintProgress(s);
     s.node.port.postMessage("stop");
     s.media.getTracks().forEach(track => track.stop());
     setTimeout(()=>finishCapture(s),1000);
   }
   async function begin() {
     if (!hosted) { location.assign("http://127.0.0.1:17863/#microphone");return; }
-    const s = {id:crypto.randomUUID(),seq:0,queue:[],queued:0,
-      samples:0,processed:0,committed:[],partial:[],turns:[],route:null};
+    const mode = corrections ? "off" : el("micSpeechCheck").value;
+    const detectLanguage = corrections || el("micLanguageDetection").checked;
+    const isolatedTrial = detectLanguage && mode === "isolate";
+    const s = {id:crypto.randomUUID(),seq:0,queue:[],queued:0,checkRows:new Map(),
+      detectLanguage, isolatedTrial, speechMode:detectLanguage ? (mode === "original" || isolatedTrial ? "guard" : mode) : "off",
+      observe:detectLanguage && mode === "observe",
+      conversation:detectLanguage && mode === "original",
+      samples:0,acknowledged:0,lastSound:-Infinity,processed:0,committed:[],partial:[],turns:[],
+      heldCount:0,callerReady:false,route:null,preview:undefined};
     el("micTurns").replaceChildren();
+    if (!corrections) {
+      displayedSession = s;
+      el("micSilenceRows").replaceChildren();
+      el("micSilenceStatus").textContent = "Waiting for audio…";
+      stage("Starting", "waiting");
+    }
     current = s;
     button("Cancel");
-    el("micClock").textContent = "0.0";el("micLag").textContent = "";
+    el("micClock").textContent = "0.0";el("micLag").hidden = true;
     el("micLevel").value = 0;
-    paint(s);el("micCaption").textContent = "Preparing the microphone…";
+    paint(s);
     message("Loading SraVaani on this laptop…");
     try {
       if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) {
@@ -247,8 +605,9 @@
       s.ctx = new AudioContext();
       await s.ctx.resume();
       if (s !== current) return;
-      await request(s,"start");
+      const ready = await request(s,"start");
       if (s !== current) { release(s); return; }
+      showAsrEvents(s, ready.events_url);
       await s.ctx.audioWorklet.addModule("/mic-worklet.js");
       if (s !== current) return;
       message("Allow microphone access when the browser asks.");
@@ -258,8 +617,9 @@
       if (s !== current) { media.getTracks().forEach(track=>track.stop());return; }
       s.media = media;
       if (performance.now() - askedAt > 60000) {
-        await request(s,"start");
+        const refreshed = await request(s,"start");
         if (s !== current) { release(s);return; }
+        showAsrEvents(s, refreshed.events_url);
       }
       s.source = s.ctx.createMediaStreamSource(media);
       s.node = new AudioWorkletNode(s.ctx,"local-microphone",{numberOfOutputs:1,outputChannelCount:[1]});
@@ -270,8 +630,12 @@
       media.getAudioTracks()[0].addEventListener("ended",()=>{if (s === current) stop(s);});
       s.listening = true;
       button("Stop microphone",true);
-      el("micCaption").textContent = "Listening for speech…";
-      message("Listening for Hindi, Bengali and English.");
+      if (!corrections) {
+        stage("Listening", "listening");
+        el("micEmpty").hidden = true;
+        paintProgress(s);
+      }
+      message("Speak naturally, then pause to finish your reply.");
     } catch (error) {
       let reason = error.message;
       if (error.name === "NotAllowedError") reason = "Microphone access was denied. Allow it in your browser’s site settings and try again.";
@@ -282,12 +646,33 @@
   }
   if (!corrections) {
     el("micMode").onclick = ()=>mode(true);
+    el("micLanguageDetection").onchange = updateModeControls;
+    el("micSpeechCheck").onchange = updateModeControls;
     el("replayMode").onclick = ()=>mode(false);
+    el("micTimeline").addEventListener("toggle", () => {
+      if (el("micTimeline").open && displayedSession) paintTimeline(displayedSession);
+    });
+    el("micAsrEvents").addEventListener("toggle", () => {
+      if (el("micAsrEvents").open && displayedSession) {
+        paintLanguageScore(displayedSession);
+        paintProcessing(displayedSession);
+      }
+    });
+    el("micDownloadTurn").onclick = () => {
+      if (!downloadTurn) return;
+      const blob = new Blob([JSON.stringify(downloadTurn, null, 2) + "\n"], {type:"application/json"});
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "asr-turn-" + downloadTurn.transcription.turn_id + ".json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
   }
   el("micToggle").onclick = ()=>current ? stop(current) : begin();
   if (!hosted) {
     el("micFileHelp").hidden = false;el("micStatus").hidden = true;button("Open live player");
   }
-  window.addEventListener("pagehide",()=>{if (current) { freeDevice(current); release(current); }});
+  window.addEventListener("pagehide",()=>{eventSource?.close();if (current) { freeDevice(current); release(current); }});
   if (location.hash === "#microphone") mode(true);
 })();

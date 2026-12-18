@@ -1,5 +1,6 @@
 """Serve the player and its SraVaani microphone endpoint on this laptop."""
 import argparse
+from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -7,6 +8,7 @@ import re
 import sys
 import threading
 import time
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 import webbrowser
 
@@ -30,6 +32,9 @@ class Engine:
         self.dialogues = {}
         self.dialogue_lock = threading.Lock()
         self.model = None
+        self.speech_checks = self.voice_check = None
+        self.asr_events = None
+        self.finished_events = deque(maxlen=4)
         self.last_use = 0
         self.clear()
 
@@ -89,13 +94,29 @@ class Engine:
             return result
 
     def clear(self):
+        if self.asr_events:
+            if self.asr_events.finishing:
+                # The microphone can be released before the last async update.
+                self.finished_events.append(self.asr_events)
+            else:
+                self.asr_events.close()
+            self.asr_events = None
+        if self.voice_check:
+            self.voice_check.close()
+            self.voice_check = None
         self.owner = None
         self.stream = None
         self.sequence = 0
         self.last = None
         self.touched = 0
+        self.playback_seen = False
 
-    def request(self, action, owner, seq, data, lang):
+    def request(self, action, owner, seq, data, lang, observe=False, detect_language=True,
+                speaker_test=None, guard=False, browser_preview=False, during_playback=False,
+                isolate_caller=False):
+        if action == "speech-check":
+            check = self.voice_check
+            return {"checks": check.snapshot() if check and check.owner == owner else []}
         from playback.turn_routing import TurnModel, TurnStream
         from playback.microphone_stream import MicrophoneStream
 
@@ -110,16 +131,39 @@ class Engine:
             if action == "start":
                 if lang not in (None, "auto", "hi", "bn", "en"):
                     raise ClientError(400, "Unsupported microphone language.")
+                if speaker_test not in (None, "on", "off"):
+                    raise ClientError(400, "Select a supported loudspeaker test input.")
                 if self.stream and owner != self.owner:
                     raise ClientError(409, "A microphone session is open in another player window.")
                 if self.owner != owner:
                     if self.model is None:
                         self.model = TurnModel()
                     self.clear()
-                    self.stream = TurnStream(self.model) if lang in (None, "auto") else MicrophoneStream(self.model, lang)
+                    speaker_guard = None
+                    if (observe or guard) and lang in (None, "auto"):
+                        from playback.speech_check import CallerIdentity, SpeakerGuard, SpeechChecks, VoiceSession
+                        if self.speech_checks is None:
+                            self.speech_checks = SpeechChecks(HERE.parent / "models" / "speech-selection")
+                        if guard:
+                            speaker_guard = SpeakerGuard(self.speech_checks, CallerIdentity(isolate_caller=isolate_caller))
+                        else:
+                            self.voice_check = VoiceSession(owner, self.speech_checks)
+                    if lang in (None, "auto"):
+                        from playback.asr_events import AsrEvents
+                        self.asr_events = AsrEvents(owner, senior_voice=detect_language,
+                                                    diagnostics=detect_language, speaker_observer=self.voice_check)
+                        if speaker_test is not None:
+                            self.asr_events.set_speaker_route(speaker_test == "on", "manual_test", live=True)
+                        else:
+                            self.asr_events.monitor_android_route()
+                        self.stream = TurnStream(self.model, self.voice_check, detect_language=detect_language,
+                                                 senior_events=self.asr_events if detect_language else None,
+                                                 speaker_guard=speaker_guard, browser_preview=browser_preview)
+                    else:
+                        self.stream = MicrophoneStream(self.model, lang)
                     self.owner = owner
                 self.touched = time.monotonic()
-                return {"ready": True}
+                return {"ready": True, "events_url": f"/api/events?id={owner}" if self.asr_events else None}
             if not self.owner or self.owner != owner:
                 raise ClientError(409, "This session has ended. Start the microphone again.")
             self.touched = time.monotonic()
@@ -131,7 +175,16 @@ class Engine:
             if not self.stream or seq != self.sequence:
                 raise ClientError(409, "The audio sequence was interrupted. Start a new session.")
             try:
+                speaker_guard = getattr(self.stream, "speaker_guard", None)
+                if speaker_guard:
+                    self.playback_seen = self.playback_seen or during_playback
+                    speaker_guard.during_playback = self.playback_seen
+                started = time.perf_counter()
                 result = self.stream.feed(data, final=action == "finish")
+                if not getattr(self.stream, "open_turn", False) or result.get("turns") or result.get("rejected_turns"):
+                    self.playback_seen = during_playback
+                if self.asr_events:
+                    self.asr_events.publish(result, round((time.perf_counter()-started)*1000), len(data)/32)
             except Exception:
                 self.clear()
                 raise
@@ -139,8 +192,17 @@ class Engine:
             self.last = (seq, action, result)
             if action == "finish":
                 self.stream = None
+                if self.asr_events:
+                    self.asr_events.finish()
             self.touched = time.monotonic()
             return result
+
+    def get_events(self, owner):
+        events = self.asr_events
+        if events and events.stream_id == owner:
+            return events
+        return next((item for item in reversed(self.finished_events.copy())
+                     if item.stream_id == owner and time.monotonic() - item.touched <= 90), None)
 
 
 class Server(ThreadingHTTPServer):
@@ -186,6 +248,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(403, {"error": "Use the local player address."})
         if self.path == "/health":
             return self.send_json(200, {"app": APP})
+        if urlsplit(self.path).path == "/api/events":
+            if self.headers.get("Origin") not in (None, "http://" + self.server.authority):
+                return self.send_json(403, {"error": "Open the microphone in the local player."})
+            from playback.asr_events import serve_events
+            return serve_events(self, self.server.engine.get_events, self.send_json)
         if self.path == "/":
             return self.send_data(200, PLAYER.read_bytes(), "text/html; charset=utf-8")
         if self.path == "/mic-worklet.js":
@@ -195,7 +262,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.valid_host() or self.headers.get("Origin") != "http://" + self.server.authority:
             return self.send_json(403, {"error": "Open the microphone in the local player."})
-        if self.path not in {"/api/prepare", "/api/start", "/api/audio", "/api/finish", "/api/release", "/api/dialogue"}:
+        if self.path not in {"/api/prepare", "/api/start", "/api/audio", "/api/finish", "/api/release",
+                             "/api/dialogue", "/api/speech-check"}:
             return self.send_json(404, {})
         action = self.path.rsplit("/", 1)[-1]
         try:
@@ -216,7 +284,14 @@ class Handler(BaseHTTPRequestHandler):
             data = self.rfile.read(size)
             if len(data) != size:
                 raise ClientError(400, "Audio chunk was incomplete.")
-            result = self.server.engine.request(action, owner, seq, data, self.headers.get("X-Language"))
+            result = self.server.engine.request(action, owner, seq, data, self.headers.get("X-Language"),
+                                                observe=self.headers.get("X-Speech-Check") == "observe",
+                                                guard=self.headers.get("X-Speech-Check") == "guard",
+                                                browser_preview=self.headers.get("X-Live-Preview") == "on",
+                                                during_playback=self.headers.get("X-During-Playback") == "on",
+                                                isolate_caller=self.headers.get("X-Caller-Isolation") == "on",
+                                                detect_language=self.headers.get("X-Language-Detection") != "off",
+                                                speaker_test=self.headers.get("X-Speaker-Test") if action == "start" else None)
         except ClientError as error:
             return self.send_json(error.status, {"error": str(error)})
         except (ValueError, TimeoutError):

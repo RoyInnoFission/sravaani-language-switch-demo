@@ -7,11 +7,11 @@ import numpy as np
 from wordfreq import zipf_frequency
 
 
-def compact_frames(scores, allowed, blank):
-    """Keep four nonblank alternatives plus blank without retaining dense logits."""
+def compact_frames(scores, allowed, blank, *, alternatives=4):
+    """Keep the top nonblank alternatives plus blank without retaining dense logits."""
     symbols = allowed[allowed != blank]
     values = scores[:, symbols]
-    k = min(4, len(symbols))
+    k = min(alternatives, len(symbols))
     indices = np.argpartition(values, -k, axis=1)[:, -k:]
     logits = np.column_stack((scores[:, blank], np.take_along_axis(values, indices, axis=1)))
     return symbols[indices], np.exp(logits - logits.max(axis=1, keepdims=True))
@@ -24,9 +24,13 @@ def english_word_weight(word):
     return exp(-0.6 * max(0., 3.5 - zipf_frequency(word.lower(), "en")))
 
 
-def prefix_decode(ids, weights, width=4, render=None, *, pieces=None):
+def prefix_decode(ids, weights, width=4, render=None, *, pieces=None, word_weight=english_word_weight,
+                  score_last=True, context_weight=None):
+    def penalty(state):
+        return context_weight(*state) if context_weight else word_weight(state[1])
+
     beam = {(): (1., 0.)}
-    tails = {(): ""}
+    tails = {(): ("", "")}
     for frame, probs in zip(ids.tolist(), weights.tolist()):
         following = {}
         next_tails = {}
@@ -47,11 +51,12 @@ def prefix_decode(ids, weights, width=4, render=None, *, pieces=None):
                     extension = prefix + (symbol,)
                     if pieces is not None:
                         piece = pieces[symbol]
+                        previous, current = tails[prefix]
                         if piece.startswith("▁"):
-                            mass *= english_word_weight(tails[prefix])
-                            next_tails[extension] = piece[1:]
+                            mass *= penalty(tails[prefix])
+                            next_tails[extension] = current, piece[1:]
                         else:
-                            next_tails[extension] = tails[prefix] + piece
+                            next_tails[extension] = previous, current + piece
                     following.setdefault(extension, [0., 0.])[1] += mass * prob
         ranked = sorted(following, key=lambda p: sum(following[p]), reverse=True)[:width]
         scale = sum(following[ranked[0]])
@@ -63,7 +68,7 @@ def prefix_decode(ids, weights, width=4, render=None, *, pieces=None):
     support = {}
     for prefix, mass in beam.items():
         text = render(list(prefix))
-        factor = english_word_weight(tails[prefix]) if pieces is not None else 1.
+        factor = penalty(tails[prefix]) if pieces is not None and score_last else 1.
         support[text] = support.get(text, 0.) + sum(mass) * factor
     return max(support, key=support.get)
 

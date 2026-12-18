@@ -1,0 +1,76 @@
+{
+  "published_at_utc": "2026-12-18T07:04:57.328513+00:00",
+  "tested_runtime_commit": "3af0379781e145727d76574851602cb1b61c4c4a",
+  "code_test_command": "python -X utf8 -m unittest discover -v",
+  "code_tests_passed": 178,
+  "acoustic_benchmarks_rerun": false,
+  "artifacts": [
+    {
+      "file": "bengali-precision-scores.json",
+      "sha256": "667a32c289996307534965f30021d4912d0839ffb0c3b3ef1b2c7df0cd2b2377",
+      "historical_local_source": "outputs/bengali-v2-1218/scores.json"
+    },
+    {
+      "file": "bengali-experiment-scores.json",
+      "sha256": "b0e0b06b0e9c8aed221367e726398addb8de375271619dd295faed4fa66b20e8",
+      "historical_local_source": "outputs/bengali-acoustic-1218/scores.json"
+    },
+    {
+      "file": "bengali-streaming-scores.json",
+      "sha256": "18d0f239c50d01d108d2632ab11852d46e437f4358f5e6493755ccc6c3015324",
+      "historical_local_source": "outputs/bengali-v2-1218/streaming.json"
+    },
+    {
+      "file": "hindi-scores.json",
+      "sha256": "7188c0d9874ba29ab1157cfc3a7825b5b7cc810dd9e2e6af8ab3b5a878f04234",
+      "historical_local_source": "outputs/multilingual-1218/enhanced-hitest.json"
+    },
+    {
+      "file": "english-scores.json",
+      "sha256": "8456101fc6cbb76e77a3bc66c670190b636e4ec59684ea0da9275d1de7064268",
+      "historical_local_source": "outputs/multilingual-1218/enhanced-entest.json"
+    },
+    {
+      "file": "lab-scores.json",
+      "sha256": "661924fedd1633da641f55d49c01d2dd8cf58cca34427455ba23c81e1ff68266",
+      "historical_local_source": "outputs/multilingual-1218/lab-score.json"
+    },
+    {
+      "file": "conversation-endpoints.json",
+      "sha256": "53656fefd60e04b90aeb175a92cc7522b1ee2ace60aa729505f215db8d803656",
+      "historical_local_source": "outputs/multilingual-1218/labfinal-floor.json"
+    },
+    {
+      "file": "endpoint-rule-cases.json",
+      "sha256": "d39d5c6d2f77080ac8390950a0bff020367ae287810fdf180617a12588479d68",
+      "historical_local_source": "outputs/multilingual-1218/endpoint-cases.json"
+    },
+    {
+      "file": "enrollment-results.json",
+      "sha256": "3fc92900268798149da4eef745d711cc71012a8db2f90bc015cf58f7f5162f7d",
+      "historical_local_source": "outputs/enroll-1218/results.json"
+    },
+    {
+      "file": "age-results.json",
+      "sha256": "739646bbbf6f0795c57aec76d65ac40f80d06e91bae24f665fdffbca33b06fab",
+      "historical_local_source": "previously published aggregate age comparison"
+    },
+    {
+      "file": "enrollment-stress.json",
+      "sha256": "db896c7745dcacb850d44c07b49d78d1d31b7f919b6411fd7e296d9369221294"
+    },
+    {
+      "file": "../asr-workflow/Workflow.png",
+      "sha256": "627a1922349d80fb1164a86ef4cea620d4e946456b1926ce42f8196f361dd06d"
+    },
+    {
+      "file": "../asr-workflow/NeMo.png",
+      "sha256": "08f55ef27651a6eccd2feb5f967e08b907cd4afb02656e88b8b023622d96c96b"
+    },
+    {
+      "file": "../asr-workflow/verification.txt",
+      "sha256": "f3b45a1c83ad585a48e4b66d6e6f27773782d160e3d3592d7a9fb6f4f26db6b1"
+    }
+  ],
+  "hash_convention": "SHA-256 of PNG bytes or UTF-8 text with CRLF normalized to LF."
+}

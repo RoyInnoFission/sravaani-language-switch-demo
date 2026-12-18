@@ -1,0 +1,146 @@
+[
+ {
+  "group": "clear",
+  "text": "thank you very much",
+  "before": 1000,
+  "after": 800
+ },
+ {
+  "group": "clear",
+  "text": "okay that is all",
+  "before": 1000,
+  "after": 800
+ },
+ {
+  "group": "clear",
+  "text": "thanks goodbye",
+  "before": 1000,
+  "after": 800
+ },
+ {
+  "group": "clear",
+  "text": "जी धन्यवाद",
+  "before": 1000,
+  "after": 800
+ },
+ {
+  "group": "clear",
+  "text": "बहुत धन्यवाद",
+  "before": 1000,
+  "after": 800
+ },
+ {
+  "group": "clear",
+  "text": "ठीक है बस इतना ही",
+  "before": 1000,
+  "after": 800
+ },
+ {
+  "group": "continue",
+  "text": "I would like",
+  "before": 1000,
+  "after": 1500
+ },
+ {
+  "group": "continue",
+  "text": "could you",
+  "before": 1000,
+  "after": 1500
+ },
+ {
+  "group": "continue",
+  "text": "please book a",
+  "before": 1000,
+  "after": 1500
+ },
+ {
+  "group": "continue",
+  "text": "the number is either",
+  "before": 1000,
+  "after": 1500
+ },
+ {
+  "group": "continue",
+  "text": "मैं चाहती",
+  "before": 1000,
+  "after": 1500
+ },
+ {
+  "group": "continue",
+  "text": "हाँ एक बार",
+  "before": 1000,
+  "after": 1500
+ },
+ {
+  "group": "continue",
+  "text": "जी मुझे",
+  "before": 1000,
+  "after": 1500
+ },
+ {
+  "group": "continue",
+  "text": "सोच रही",
+  "before": 1000,
+  "after": 1500
+ },
+ {
+  "group": "continue",
+  "text": "hello hello I can hear",
+  "before": 1000,
+  "after": 1350
+ },
+ {
+  "group": "continue",
+  "text": "जी हाँ लेकिन",
+  "before": 1500,
+  "after": 1500
+ },
+ {
+  "group": "continue",
+  "text": "मैं बोल रही हूँ और",
+  "before": 1500,
+  "after": 1500
+ },
+ {
+  "group": "continue",
+  "text": "one moment",
+  "before": 2000,
+  "after": 2000
+ },
+ {
+  "group": "other",
+  "text": "I am fine",
+  "before": 1000,
+  "after": 1000
+ },
+ {
+  "group": "other",
+  "text": "Thursday is fine",
+  "before": 1000,
+  "after": 1000
+ },
+ {
+  "group": "other",
+  "text": "I am calling from Delhi",
+  "before": 1000,
+  "after": 1000
+ },
+ {
+  "group": "other",
+  "text": "मेरा नाम मोहन है",
+  "before": 1000,
+  "after": 1000
+ },
+ {
+  "group": "other",
+  "text": "you have my number",
+  "before": 1000,
+  "after": 1000
+ },
+ {
+  "group": "other",
+  "text": "yes",
+  "before": 1000,
+  "after": 1000
+ }
+]

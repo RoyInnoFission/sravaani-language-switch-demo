@@ -1,0 +1,72 @@
+"""Launch the local microphone test without requiring private replay recordings."""
+import argparse
+import os
+from pathlib import Path
+import threading
+import webbrowser
+
+ROOT = Path(__file__).resolve().parent
+
+
+def build_page(destination, port):
+    here = ROOT / "playback"
+    # The replay view is disabled in this microphone-only build.
+    helpers = """
+const el=id=>document.getElementById(id);
+const audio=el("audio");
+const names={bn:"Bengali",hi:"Hindi",en:"English"};
+const fmt=seconds=>seconds.toFixed(3);
+function node(tag,content,className){const e=document.createElement(tag);
+if(content!==undefined)e.textContent=content;if(className)e.className=className;return e}
+function drawWave(){}
+el("replayMode").disabled=true;
+el("replayMode").title="Saved recordings are not included in this microphone test.";
+"""
+    text = (here / "template.html").read_text("utf8")
+    for token, value in {
+        "__PLAYER_STYLES__": (here / "player.css").read_text("utf8"),
+        "__PLAYER_SCRIPT__": helpers,
+        "__DIALOGUE_SCRIPT__": (here / "dialogue.js").read_text("utf8"),
+        "__MIC_SCRIPT__": (here / "mic.js").read_text("utf8"),
+        "__RECORDINGS__": "[]",
+    }.items():
+        assert text.count(token) == 1
+        text = text.replace(token, value)
+    text = text.replace("127.0.0.1:17863", f"127.0.0.1:{port}")
+    text = text.replace('<option value="observe">', '<option value="observe" selected>')
+    text = text.replace("Say two short replies in your own voice, with a pause between them. SraVaani uses these to recognize you.",
+                        "Speak directly to the microphone. Voice checks do not block the transcript.")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(text, encoding="utf8")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=18249)
+    parser.add_argument("--open", action="store_true")
+    args = parser.parse_args()
+    os.environ.update(SRAVAANI_HI_FINAL="precision", SRAVAANI_EN_FINAL="whisper",
+                      SRAVAANI_REQUIRE_CALLER_MATCH="on", SRAVAANI_CALLER_FUSION="trained",
+                      SRAVAANI_MATCH_TRANSCRIPT_LANGUAGE="on", SRAVAANI_CALLER_ISOLATION="off")
+    from playback import live_server as ls
+    from playback.turn_routing import TurnModel
+    from playback.speech_check import SpeechChecks
+    from voicebot_worker import warm_final_models
+    ls.PLAYER = ROOT / ".local-demo/live-test/player.html"
+    build_page(ls.PLAYER, args.port)
+    with ls.Server(("127.0.0.1", args.port), ls.Handler) as server:
+        server.authority = f"127.0.0.1:{args.port}"
+        server.engine = ls.Engine()
+        server.engine.model = TurnModel()
+        server.engine.speech_checks = SpeechChecks(ROOT / "models/speech-selection")
+        server.engine.speech_checks.load_models()
+        warm_final_models()
+        url = f"http://{server.authority}/#microphone"
+        print("Ready " + url, flush=True)
+        if args.open:
+            threading.Timer(.3, lambda: webbrowser.open(url)).start()
+        server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

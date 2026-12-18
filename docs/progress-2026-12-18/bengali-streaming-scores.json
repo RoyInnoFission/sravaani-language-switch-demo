@@ -1,0 +1,22 @@
+{
+ "before": {
+  "words": 214,
+  "wordErrors": 68,
+  "WER": 31.78,
+  "chars": 952,
+  "charErrors": 134,
+  "CER": 14.08,
+  "exact": 9
+ },
+ "after": {
+  "words": 214,
+  "wordErrors": 67,
+  "WER": 31.31,
+  "chars": 952,
+  "charErrors": 138,
+  "CER": 14.5,
+  "exact": 10
+ },
+ "endsSame": 32,
+ "draftSame": 32
+}

@@ -1,5 +1,6 @@
 """Incremental CPU decoding for the microphone player. Times use the capture sample clock."""
 from pathlib import Path
+import os
 import sys
 
 import numpy as np
@@ -8,6 +9,7 @@ from threadpoolctl import threadpool_limits
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from acoustic_classifier import (LAB, RATE, ROOT, STEP, WIDTH, SraVaani, boundaries,
                                  decode_path, score_features, transition_cost)
+from nemo_ctc_ws import WordSpotter
 
 QUIET = (0.0001 * 32768) ** 2
 HOP = 2 * STEP
@@ -17,6 +19,10 @@ MAX_CELLS = 30
 class LiveModel:
     def __init__(self, probe_path=None, *, threads=4, streaming=False):
         self.asr = SraVaani(ROOT / "models/sravaani_onnx", threads=threads, streaming=streaming)
+        if streaming:
+            self.asr.allowed["mixed"] = np.unique(np.concatenate(list(self.asr.allowed.values())))
+        term_path = os.environ.get("SRAVAANI_CONTEXT_TERMS", ROOT / "assets/context-terms.txt")
+        self.asr.word_spotter = WordSpotter.load(term_path, self.asr.sp)
         from faster_whisper.vad import VadOptions, get_speech_timestamps
         self.vad = get_speech_timestamps
         self.vad_options = VadOptions(min_speech_duration_ms=64, min_silence_duration_ms=128, speech_pad_ms=160)
@@ -31,7 +37,7 @@ class LiveModel:
         # Keep the switch cost per second consistent with the probe's training grid.
         self.penalty = transition_cost(self.probe) * STEP / HOP
         # Pay frontend initialization costs before the microphone starts.
-        self.analyze(np.zeros((1, WIDTH), dtype=np.int16))
+        self.analyze(np.zeros((1, WIDTH), dtype=np.int16), detect_language=not streaming)
 
     def speech_regions(self, pcm, *, start=0):
         audio = pcm.astype("float32") / 32768
@@ -41,12 +47,10 @@ class LiveModel:
         audio = np.clip(audio[start:] * min(20.0, .03/max(rms,1e-8)), -1, 1)
         return self.vad(audio, self.vad_options)
 
-    def analyze(self, crops):
+    def analyze(self, crops, *, detect_language=True):
         """One encoder pass supplies language evidence and caption tokens for each crop."""
-        import librosa
-
-        mel = librosa.feature.melspectrogram(y=crops.astype("float32")/32768, sr=RATE, n_fft=512,
-                win_length=400, hop_length=160, n_mels=128, center=False, window="hann", power=2.0)
+        from sravaani import speech_mel
+        mel = speech_mel(crops.astype("float32")/32768)
         logmel = np.log(mel + 2**-24).astype("float32")
         features = (logmel-logmel.mean(axis=-1,keepdims=True))/(logmel.std(axis=-1,keepdims=True)+1e-5)
         lengths = np.full(len(crops),features.shape[-1],dtype=np.int64)
@@ -54,11 +58,18 @@ class LiveModel:
         emissions = self.asr.ctc.run(None, {self.asr.ctc.get_inputs()[0].name:hidden})[0]
         result = []
         for h, n, post in zip(hidden, sizes, emissions, strict=True):
+            frames = post[:int(n)]
+            raw = frames.argmax(axis=1)
+            if not detect_language:
+                allowed = self.asr.allowed["mixed"]
+                result.append((0.0, {"mixed": allowed[frames[:, allowed].argmax(axis=1)], "raw_ctc": raw}))
+                continue
             h = h[:, :int(n)]
             center = h[:, h.shape[1]//3:(2*h.shape[1]+2)//3]
             vector = np.concatenate((center.mean(axis=1),h.mean(axis=1)))
             odds = score_features(vector,self.probe)
-            tokens = {lang: ids[np.argmax(post[:n][:,ids],axis=1)] for lang,ids in self.asr.allowed.items()}
+            tokens = {lang: ids[frames[:, ids].argmax(axis=1)] for lang, ids in self.asr.allowed.items()}
+            tokens["raw_ctc"] = raw
             result.append((odds,tokens))
         return result
 
@@ -74,6 +85,8 @@ class Stream:
         self.lead = b""
         self.cells = []
         self.covered = 0
+        self.detect_language = True
+        self.crop_cache = None
 
     def cut(self):
         count = len(self.pcm) // HOP
@@ -110,17 +123,45 @@ class Stream:
                 slices.append(padded[center:center+WIDTH])
                 jobs.append((i,left,right,center))
         for at in range(0,len(jobs),4):
-            predictions = self.model.analyze(np.stack(slices[at:at+4]))
+            predictions = self.crop_predictions(slices[at:at+4])
             for (i,left,right,center),(odds,tokens) in zip(jobs[at:at+4],predictions,strict=True):
-                n = len(tokens["hi"])
+                n = len(next(iter(tokens.values())))
                 t = center - pad + (np.arange(n)+0.5)*WIDTH/n
                 ids = {lang:v[(left<=t)&(t<right)] for lang,v in tokens.items()}
                 evidence = np.clip(odds,-5,5) if self.model.probe["coef"].ndim == 1 else np.asarray(odds)
                 self.cells[i] = (self.cells[i][0],evidence * (right-left)/HOP,ids)
 
+    def crop_predictions(self, crops):
+        def analyze(batch):
+            waveform = np.stack(batch)
+            return (self.model.analyze(waveform) if self.detect_language
+                    else self.model.analyze(waveform, detect_language=False))
+
+        cache = self.crop_cache
+        if cache is None:
+            yield from analyze(crops)
+            return
+        # VAD can revisit a provisional pause many times. Reuse the encoder
+        # output only when the entire crop, including its context, is identical.
+        keys = [crop.tobytes() for crop in crops]
+        cached = [cache.get(key) for key in keys]
+        missing = [crop for crop, value in zip(crops, cached, strict=True) if value is None]
+        predictions = iter(analyze(missing)) if missing else iter(())
+        for key, value in zip(keys, cached, strict=True):
+            if value is None:
+                value = cache[key] = next(predictions)
+            yield value
+        for _ in range(len(cache) - 64):
+            cache.pop(next(iter(cache)))
+
+    def partial_frames(self, left, right, lang):
+        cells = self.cells[left//HOP:(right+HOP-1)//HOP]
+        return (np.concatenate([cell[2].get(lang, [self.model.asr.blank]) for cell in cells])
+                if cells else np.empty(0, dtype=int))
+
     def partial_words(self, left, right, lang):
         blank = self.model.asr.blank
-        frames = np.concatenate([cell[2].get(lang,[blank]) for cell in self.cells[left//HOP:(right+HOP-1)//HOP]])
+        frames = self.partial_frames(left, right, lang)
         if not len(frames):
             return ""
         keep = (frames!=blank) & np.r_[True,frames[1:]!=frames[:-1]]
@@ -150,7 +191,7 @@ class Stream:
         for right, _, next_lang in [*ends, (self.covered, None, None)]:
             part = pcm[left:right]
             if len(part) and np.mean(part.astype("float32") ** 2) >= QUIET:
-                if refine:
+                if refine or (final and self.model.asr.word_spotter is not None):
                     prior = (self.lead + pcm[:left].tobytes())[-3*RATE:]
                     text = self.model.asr.transcribe(part.tobytes(), lang, lead_in=prior)
                 else:

@@ -1,5 +1,6 @@
 """CPU inference with the official SraVaani 1.0 ONNX encoder and CTC head."""
 from pathlib import Path
+from functools import lru_cache
 import json
 import unicodedata
 
@@ -8,6 +9,22 @@ import onnxruntime as ort
 import sentencepiece as spm
 
 from detector import Observation, RATE, LANGUAGES
+
+
+@lru_cache(maxsize=1)
+def _mel_basis():
+    import librosa
+    matrix = librosa.filters.mel(sr=RATE, n_fft=512, n_mels=128)
+    matrix.flags.writeable = False
+    return matrix
+
+
+def speech_mel(audio):
+    """Reuse only fixed filter coefficients across crops and caller sessions."""
+    import librosa
+    spectrum = librosa.stft(audio, n_fft=512, win_length=400, hop_length=160,
+                            center=False, window="hann")
+    return np.einsum("...ft,mf->...mt", np.abs(spectrum) ** 2, _mel_basis(), optimize=True)
 
 
 def streaming_encoder(source):
@@ -39,6 +56,8 @@ def token_in_language(piece, language):
 
 
 class SraVaani:
+    word_spotter = None
+
     def __init__(self, model_dir, threads=4, *, streaming=False):
         root = Path(model_dir)
         options = ort.SessionOptions()
@@ -74,16 +93,12 @@ class SraVaani:
                                         providers=["CPUExecutionProvider"])
 
     def emissions(self, pcm):
-        import librosa
-
         audio = np.frombuffer(pcm, dtype="<i2").astype("float32") / 32768
         if not audio.size:
             return np.empty((0, self.blank + 1), dtype=np.float32)
         if audio.size < 512:
             audio = np.pad(audio, (0, 512 - audio.size))
-        mel = librosa.feature.melspectrogram(y=audio, sr=RATE, n_fft=512, win_length=400,
-                                             hop_length=160, n_mels=128, center=False,
-                                             window="hann", power=2.0)
+        mel = speech_mel(audio)
         logmel = np.log(mel + 2**-24).astype("float32")
         features = (logmel - logmel.mean(axis=1, keepdims=True)) / (logmel.std(axis=1, keepdims=True) + 1e-5)
         encoded, length = self.encoder.run(None, {"audio_signal": features[None],
@@ -93,9 +108,10 @@ class SraVaani:
             raise ValueError("Tokenizer size does not match the CTC vocabulary")
         return scores
 
-    def timed_pieces(self, pcm, language, *, tail_context=b""):
+    def timed_pieces(self, pcm, language, *, tail_context=b"", scores=None):
         """Collapse repeats and estimate the center sample of each token's first CTC frame."""
-        scores = self.emissions(pcm)
+        if scores is None:
+            scores = self.emissions(pcm)
         if not len(scores):
             return []
         allowed = self.allowed[language]
@@ -118,7 +134,13 @@ class SraVaani:
         return [((2*int(i)+1)*samples//(2*len(scores)), int(prediction[i])) for i in frames]
 
     def transcribe(self, pcm, language, *, lead_in=b"", tail_context=b""):
-        pieces = self.timed_pieces(pcm, language, tail_context=tail_context)
+        scores = None
+        if self.word_spotter is not None:
+            scores = self.emissions(pcm)
+            matched = self.word_spotter.decode_match(scores, self.allowed[language])
+            if matched is not None:
+                return matched
+        pieces = self.timed_pieces(pcm, language, tail_context=tail_context, scores=scores)
         ids = [token for _, token in pieces]
         if lead_in and pieces and pieces[0][0] >= RATE // 2:
             # An isolated decode may drop speech at its left edge. Use context

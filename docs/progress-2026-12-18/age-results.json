@@ -1,0 +1,14 @@
+{
+ "recordings": 60,
+ "speakers": 20,
+ "age_min": 21,
+ "age_max": 38,
+ "mean_absolute_error": {
+  "before": 15.205868813901732,
+  "after": 12.986833526270875,
+  "ann": 7.35553619418094
+ },
+ "dataset": "https://huggingface.co/datasets/saeedzou/vctk-16khz",
+ "source_revision": "8cc4fc69b49870092c7043a211bf2d6a2ad5913d",
+ "individual_callers_or_audio_included": false
+}
