@@ -1,0 +1,13 @@
+{
+  "source": "test-10052240106321793346",
+  "sample_rate": 16000,
+  "spans": [
+    {
+      "start": 0.0,
+      "end": 8.76,
+      "language": "en",
+      "text": "all nouns alongside the world safe for you always begin with a capital letter even the middle of a sentence"
+    }
+  ],
+  "processed_s": 8.76
+}

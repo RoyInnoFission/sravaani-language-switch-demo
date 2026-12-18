@@ -1,0 +1,375 @@
+"""Local PCM worker compatible with voice_agent.phone_recognition's HTTP contract.
+
+Run on the same host as the gateway; set its asr_url to http://127.0.0.1:8104.
+The automatic mode returns the mixed transcript and reply language for each turn.
+"""
+import argparse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import threading
+import time
+from urllib.parse import parse_qs, urlsplit
+
+import numpy as np
+
+from detector import LANGUAGES, RATE
+from playback.asr_events import AsrEvents, EXPECTED_FIELDS, MAX_REFERENCE_SAMPLES, serve_events
+from playback.caller_isolation import isolation_available
+from playback.live_decoder import Stream
+from playback.speech_check import CallerIdentity, SpeakerGuard, SpeechChecks
+from playback.turn_routing import TurnModel, TurnStream, span_decision
+from uuid import UUID
+
+
+ENABLE_CALLER_ISOLATION = os.environ.get("SRAVAANI_CALLER_ISOLATION") == "on"
+CHANNEL_LAYOUTS = ("mono", "caller_left", "caller_right")
+
+
+def caller_track(pcm, layout):
+    """Select the near end of a declared dual-track call before VAD and ASR."""
+    if layout not in CHANNEL_LAYOUTS or len(pcm) % (2 if layout == "mono" else 4):
+        raise ValueError("Invalid PCM channel layout or incomplete sample frame")
+    if layout == "mono":
+        return pcm
+    index = 0 if layout == "caller_left" else 1
+    return np.frombuffer(pcm, dtype="<i2")[index::2].tobytes()
+
+
+def final_result(spans, turns, audio_bytes, started, *, detect_language=True):
+    if len(turns) == 1:
+        route = turns[0]
+    else:
+        route = span_decision(spans) if detect_language else {"language": None}
+    return {"text": " ".join(s["text"] for s in spans), "language": route["language"],
+            "turn_route": route, "turns": turns, "spans": spans,
+            **({"speaker": route["speaker"]} if "speaker" in route else {}),
+            "language_mode": "automatic_turn" if detect_language else "asr_only",
+            "elapsed_ms": round((time.monotonic()-started)*1000), "audio_ms": audio_bytes/32}
+
+
+def transcribe(model, pcm, language, field=None):
+    if language not in (*model.languages, "auto") or field not in (None, "phone"):
+        raise ValueError("Select language=hi, bn or en and optional field=phone")
+    if not 3200 <= len(pcm) <= 960000 or len(pcm) % 2:
+        raise ValueError("Expected 0.1–30 seconds of mono PCM16 little endian at 16000 Hz")
+    started = time.monotonic()
+    if language == "auto" and field is None:
+        stream = TurnStream(model)
+        result = stream.feed(pcm, final=True)
+        return {**final_result(result["committed"], result["turns"], len(pcm), started),
+                "speech_detected": stream.heard_speech, "silence": result["silence"]}
+    if field == "phone":
+        # Preserve the gateway's alternate number-word recognition contract.
+        # Unmasked CTC is evidence only; gateway still checks conflicting digits.
+        samples = np.frombuffer(pcm, dtype="<i2").astype("float32") / 32768
+        if not model.speech_regions(np.frombuffer(pcm,dtype="<i2")):
+            text = ""
+        else:
+            ids = model.asr.emissions(pcm).argmax(axis=1)
+            keep = (ids != model.asr.blank) & np.r_[True, ids[1:] != ids[:-1]]
+            text = model.asr.sp.decode(ids[keep].astype(int).tolist())
+        spans = []
+    else:
+        spans = Stream(model, language).feed(pcm, final=True)["committed"]
+        text = " ".join(span["text"] for span in spans if span["text"])
+    return {"text": text, "language": language, "spans": spans,
+            "language_mode": "native_phone_candidate" if field == "phone" else "acoustic_code_switch",
+            "elapsed_ms": round((time.monotonic()-started)*1000), "audio_ms": len(pcm)/32}
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    disable_nagle_algorithm = True
+    timeout = 30
+
+    def log_message(self, *args):
+        pass
+
+    def reply(self, status, result):
+        body = json.dumps(result, ensure_ascii=False).encode("utf8")
+        self.send_response(status)
+        if status >= 400:
+            # A rejected packet may still have unread body bytes.
+            self.send_header("Connection", "close")
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def authorized(self):
+        # Server-to-server only; never allow a browser origin or DNS rebinding.
+        return self.headers.get("Host") == self.server.authority and not self.headers.get("Origin")
+
+    def do_GET(self):
+        if not self.authorized():
+            return self.reply(403, {"detail": "Local gateway access only"})
+        if self.headers.get("Transfer-Encoding") or self.headers.get_all("Content-Length", []) not in ([], ["0"]):
+            return self.reply(400, {"detail": "Unexpected request body"})
+        if urlsplit(self.path).path == "/events":
+            return serve_events(self, self.server.streams.get_events, self.reply)
+        if self.path != "/health":
+            return self.reply(404, {})
+        self.reply(200, {"ready": True, "model": "SraVaani-1.0-ONNX-CTC",
+                         "ctc_ws_active": self.server.model.asr.word_spotter is not None,
+                         "mode": "utterance", "languages": list(self.server.model.languages),
+                         "language_mode": "acoustic_code_switch", "automatic_turns": True,
+                         "require_caller_match": os.getenv("SRAVAANI_REQUIRE_CALLER_MATCH") == "on",
+                         "channel_layouts": CHANNEL_LAYOUTS,
+                         "caller_fusion": (os.getenv("SRAVAANI_CALLER_FUSION", "off")
+                                           if os.getenv("SRAVAANI_REQUIRE_CALLER_MATCH") == "on" else "off"),
+                         "caller_isolation_available": isolation_available(),
+                         "caller_isolation_enabled": ENABLE_CALLER_ISOLATION and isolation_available(),
+                         "primary_speaker_guard": all((Path(__file__).parent / "models" / "speech-selection" / path).is_file()
+                                                      for path in ("ecapa_tdnn.onnx", "sherpa-onnx-pyannote-segmentation-3-0/model.onnx"))})
+
+    def do_POST(self):
+        if not self.authorized():
+            return self.reply(403, {"detail": "Local gateway access only"})
+        if self.headers.get("Transfer-Encoding") or len(self.headers.get_all("Content-Length", [])) != 1:
+            return self.reply(400, {"detail": "Expected a single content length"})
+        url = urlsplit(self.path)
+        if url.path == "/stream":
+            return self.stream_packet(url)
+        if url.path == "/playback-reference":
+            return self.playback_reference(url)
+        if url.path != "/transcribe":
+            return self.reply(404, {})
+        try:
+            query = parse_qs(url.query, keep_blank_values=True)
+            language = query.get("language", [None])[0]
+            field = query.get("field", [None])[0]
+            size = int(self.headers.get("Content-Length", "0"))
+            if size > 960000:
+                return self.reply(413, {"detail": "Audio exceeds 30 seconds"})
+            if size < 3200 or size % 2 or language not in (*LANGUAGES, "auto") or field not in (None, "phone"):
+                raise ValueError("Invalid language, field or PCM body size")
+            self.connection.settimeout(15)
+            pcm = self.rfile.read(size)
+            if len(pcm) != size:
+                raise ValueError("Incomplete PCM body")
+        except (ValueError, TimeoutError):
+            return self.reply(400, {"detail": "Expected language=hi|bn|en and mono PCM16 at 16000 Hz"})
+        if not self.server.lock.acquire(timeout=2):
+            return self.reply(503, {"detail": "ASR busy"})
+        try:
+            result = transcribe(self.server.model, pcm, language, field)
+        except Exception:
+            return self.reply(500, {"detail": "ASR inference failed"})
+        finally:
+            self.server.lock.release()
+        self.reply(200, result)
+
+    def stream_packet(self, url):
+        try:
+            args = parse_qs(url.query)
+            layout, = parse_qs(url.query, keep_blank_values=True).get("channel_layout", ["mono"])
+            key = str(UUID(args["id"][0]))
+            seq = int(args["seq"][0])
+            final = args.get("final", ["0"])[0] == "1"
+            field = args.get("field", [None])[0]
+            detection = args.get("detect_language", ["1"])[0]
+            speaker = args.get("caller_on_speaker", [None])[0]
+            call = str(UUID(args["call"][0])) if "call" in args else None
+            during_playback = args.get("during_playback", ["0"])[0]
+            short = args.get("expecting_short", ["0"])[0]
+            endpoint_field = args.get("endpoint_field", [None])[0]
+            size = int(self.headers["Content-Length"])
+            if (field not in EXPECTED_FIELDS or detection not in ("0", "1")
+                    or layout not in CHANNEL_LAYOUTS
+                    or (layout != "mono" and (not call or size % 4))
+                    or speaker not in (None, "0", "1", "unknown")
+                    or during_playback not in ("0", "1") or short not in ("0", "1")
+                    or endpoint_field not in (None, "phone", "whatsapp_number", "address", "patient_name")
+                    or seq < 0 or not 0 <= size <= 128000 or size % 2 or (size == 0) != final):
+                raise ValueError
+            self.connection.settimeout(10)
+            pcm = self.rfile.read(size)
+            if len(pcm) != size:
+                raise ValueError
+        except (ValueError, TypeError, KeyError, TimeoutError):
+            return self.reply(400, {"detail": "Invalid stream packet"})
+        if not self.server.lock.acquire(timeout=5):
+            return self.reply(503, {"detail": "ASR busy"})
+        try:
+            result = self.server.streams.feed(self.server.model, key, seq, pcm, final, field=field,
+                                              detect_language=detection == "1", speaker=speaker, call=call,
+                                              during_playback=during_playback == "1", expecting_short=short == "1",
+                                              endpoint_field=endpoint_field, channel_layout=layout)
+        except ValueError as exc:
+            return self.reply(409, {"detail": str(exc)})
+        except Exception:
+            self.server.streams.discard(key)
+            return self.reply(500, {"detail": "Stream inference failed"})
+        finally:
+            self.server.lock.release()
+        self.reply(200, result)
+
+    def playback_reference(self, url):
+        try:
+            args = parse_qs(url.query)
+            key = str(UUID(args["id"][0]))
+            first = int(args["first_sample"][0])
+            size = int(self.headers["Content-Length"])
+            if first < 0 or size % 2 or not 0 < size <= MAX_REFERENCE_SAMPLES * 2 or first + size // 2 > 30 * RATE:
+                raise ValueError
+            self.connection.settimeout(10)
+            pcm = self.rfile.read(size)
+            if len(pcm) != size:
+                raise ValueError
+        except (ValueError, TypeError, TimeoutError, KeyError, IndexError):
+            return self.reply(400, {"detail": "Expected a stream ID, sample offset and mono PCM16 at 16000 Hz"})
+        events = self.server.streams.get_events(key)
+        if events is None:
+            return self.reply(404, {"detail": "Start the audio stream before sending a playback reference"})
+        if not events.set_playback_reference(first, pcm):
+            return self.reply(409, {"detail": "The playback reference is older than the current reference or the stream has ended"})
+        return self.reply(200, {"accepted": True})
+
+
+class WorkerStreams:
+    def __init__(self):
+        self.sessions = {}
+        self.callers = {}
+        self.speech_checks = None
+
+    def caller_guard(self, call, during_playback, now):
+        if self.speech_checks is None:
+            self.speech_checks = SpeechChecks(Path(__file__).resolve().parent / "models" / "speech-selection")
+        for key in [key for key, (_, touched) in self.callers.items() if now - touched > 600]:
+            del self.callers[key]
+        if call not in self.callers and len(self.callers) >= 128:
+            expired = min(self.callers, key=lambda key: self.callers[key][1])
+            del self.callers[expired]
+        identity, _ = self.callers.get(call, (None, None))
+        identity = identity or CallerIdentity(isolate_caller=ENABLE_CALLER_ISOLATION)
+        self.callers[call] = identity, now
+        return SpeakerGuard(self.speech_checks, identity, during_playback=during_playback)
+
+    def get_events(self, key):
+        session = self.sessions.get(key)
+        return session["events"] if session and time.monotonic() - session["touched"] <= 90 else None
+
+    def discard(self, key):
+        session = self.sessions.pop(key, None)
+        if session:
+            session["events"].close()
+
+    def feed(self, model, key, seq, pcm, final, *, field=None, detect_language=True, speaker=None,
+             call=None, during_playback=False, expecting_short=False, endpoint_field=None,
+             channel_layout="mono"):
+        if channel_layout != "mono" and not call:
+            raise ValueError("Dual-channel capture requires a call ID")
+        pcm = caller_track(pcm, channel_layout)
+        now = time.monotonic()
+        for expired in [k for k, v in self.sessions.items() if now-v["touched"] > 90]:
+            self.discard(expired)
+        if key not in self.sessions:
+            if len(self.sessions) >= 64:
+                finished = [k for k, v in self.sessions.items() if v["stream"] is None]
+                if finished:
+                    self.discard(min(finished, key=lambda k: self.sessions[k]["touched"]))
+            if seq or len(self.sessions) >= 64:
+                raise ValueError("Stream expired or capacity reached")
+            events = AsrEvents(key, field, senior_voice=detect_language, diagnostics=detect_language)
+            stream = TurnStream(model, detect_language=detect_language, field=endpoint_field or field,
+                                expecting_short=expecting_short, senior_events=events if detect_language else None,
+                                speaker_guard=self.caller_guard(call, during_playback, now) if call else None)
+            self.sessions[key] = dict(stream=stream, events=events, layout=channel_layout, call=call,
+                                      next=0, size=0, turns=[], spans=[], ms=0, rejected=[])
+        s = self.sessions[key]
+        if channel_layout != s["layout"] or s["call"] != call:
+            raise ValueError("Call ID or channel layout changed during capture")
+        s["touched"] = now
+        if seq == s["next"]-1 and final == s["final"]:
+            return s["last"]
+        if seq != s["next"] or s["stream"] is None or s["size"]+len(pcm) > 960000:
+            raise ValueError("Invalid stream sequence or size")
+        if speaker is not None:
+            s["events"].set_speaker_route({"1": True, "0": False, "unknown": None}[speaker], "device_route")
+        r = s["stream"].feed(pcm, final)
+        s["events"].publish(r, round((time.monotonic()-now)*1000), len(pcm)/32)
+        s["size"] += len(pcm)
+        s["spans"].extend(r["committed"])
+        s["turns"].extend(r["turns"])
+        s["rejected"].extend(r.get("rejected_turns", []))
+        s["ms"] += (time.monotonic()-now)*1000
+        if final:
+            result = final_result(s["spans"], s["turns"], s["size"], now,
+                                  detect_language=r["language_detection_enabled"])
+            result["speech_detected"] = s["stream"].heard_speech
+            if s["rejected"] and not s["turns"]:
+                result["speaker"] = s["rejected"][0]["speaker"]
+            result["elapsed_ms"] = round(s["ms"])
+            s["stream"] = None
+            s["events"].finish()
+        else:
+            result = {"text": " ".join(span["text"] for span in s["spans"]+r["partial"]),
+                      "live_route": r["live_route"] or (s["turns"][-1] if s["turns"] else None),
+                      "endpointing": "speech_pause", "samples_to_endpoint": r.get("samples_to_endpoint")}
+            if s["turns"] and r["live_route"] is None:
+                # Everything through this packet has been checked by the ASR.
+                # The gateway can close on this boundary even under steady noise.
+                result["last_speech_s"] = s["turns"][-1]["last_speech_s"]
+                result["endpoint_s"] = s["turns"][-1]["endpoint_s"]
+                result["endpoint_result"] = final_result(s["spans"], s["turns"], s["size"], now,
+                                                         detect_language=r["language_detection_enabled"])
+                result["endpoint_result"]["elapsed_ms"] = round(s["ms"])
+            elif s["rejected"] and not s["turns"] and r["live_route"] is None:
+                rejected = s["rejected"][0]
+                result.update(last_speech_s=rejected["last_speech_s"], endpoint_s=rejected["endpoint_s"],
+                              endpoint_result={"text": "", "elapsed_ms": round(s["ms"]), "speech_detected": False,
+                                               "speaker": rejected["speaker"]})
+        result["silence"] = r["silence"]
+        result["language_detection_enabled"] = r["language_detection_enabled"]
+        if "caller_isolation" in r:
+            result["caller_isolation"] = r["caller_isolation"]
+        if channel_layout != "mono":
+            result["channel_layout"] = channel_layout
+        s.update(next=seq+1, last=result, final=final)
+        return result
+
+
+def warm_final_models():
+    """Load enabled local decoders before the first caller can enter the queue."""
+    if os.getenv("SRAVAANI_PREWARM", "1") == "0":
+        return
+    if (os.getenv("SRAVAANI_BENGALI_PRECISION", "1") != "0"
+            or "precision" in (os.getenv("SRAVAANI_HI_FINAL"), os.getenv("SRAVAANI_EN_FINAL"))):
+        from playback.bengali_final import prepare
+        prepare()
+    if os.getenv("SRAVAANI_EN_FINAL") == "whisper":
+        from playback.final_reading import english_model
+        try:
+            english_model()
+        except Exception:
+            import logging
+            logging.exception("English final model unavailable")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=8104)
+    args = parser.parse_args()
+    model = TurnModel()
+    warm_final_models()
+    with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
+        server.model = model
+        server.lock = threading.Lock()
+        server.streams = WorkerStreams()
+        if os.getenv("SRAVAANI_REQUIRE_CALLER_MATCH") == "on" and os.getenv("SRAVAANI_CALLER_FUSION", "off") != "off":
+            if os.environ["SRAVAANI_CALLER_FUSION"] not in ("telephone", "trained"):
+                raise ValueError("Unknown SRAVAANI_CALLER_FUSION setting")
+            server.streams.speech_checks = SpeechChecks(Path(__file__).resolve().parent / "models" / "speech-selection")
+            server.streams.speech_checks.load_models()
+        server.authority = f"127.0.0.1:{args.port}"
+        print("Ready at http://" + server.authority, flush=True)
+        server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

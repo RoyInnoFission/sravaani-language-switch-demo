@@ -1,0 +1,22 @@
+{
+ "LICENSE": {
+  "bytes": 11356,
+  "sha256": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1"
+ },
+ "README.md": {
+  "bytes": 1252,
+  "sha256": "10edd5f6d48ddf375fa9ef72695ae550c149323abb04492adc7362114d537707"
+ },
+ "telephone_mean.npy": {
+  "bytes": 1920,
+  "sha256": "64acedf940d0a39982f1413951397b1bb1aea8ad79265afab2eb2aaac1c47461"
+ },
+ "telephone_verifier.npz": {
+  "bytes": 3216764,
+  "sha256": "a0cc23f1c74fa725b248de2e5f1e0980484230955808a81a43e9d1fb40df0f13"
+ },
+ "vanpy_age_ann.npz": {
+  "bytes": 414953,
+  "sha256": "f87eafae18f336c52723dec04755de520438ea2c1f22a70e878b48b503ad916b"
+ }
+}

@@ -1,0 +1,1 @@
+# UTF-8. Add one preferred word or phrase per line, then restart the ASR worker.

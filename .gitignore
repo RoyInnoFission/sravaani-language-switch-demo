@@ -6,3 +6,12 @@ models/
 *.pcm
 *.jsonl
 /Language switch player.html
+/batch-output/
+.env
+.env.*
+!*.example
+*.log
+*.pem
+*.key
+*.p12
+*.pfx

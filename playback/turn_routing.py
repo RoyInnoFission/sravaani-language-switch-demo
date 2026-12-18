@@ -1,0 +1,840 @@
+"""Two CTC decoding paths over a shared encoder, with one decision per speech turn."""
+from itertools import groupby
+from math import sqrt
+import os
+import unicodedata
+
+import numpy as np
+from threadpoolctl import ThreadpoolController
+
+from acoustic_classifier import decode_path
+from playback.english_spellings import ENGLISH_SPELLINGS, mixed_orthography
+from playback.final_reading import rescore
+from playback.ctc_search import compact_frames, english_word_weight, mixed_transcript
+from playback.roman_bangla import join_roman_bangla, roman_bangla
+from playback.raw_ctc import combine_raw_ctc, decode_raw_ctc
+from playback.silence import SilenceTracker
+from playback.live_decoder import HOP, RATE, WIDTH, LiveModel, Stream
+from playback.live_caption import LiveCaption
+from playback import bengali, bengali_final
+from playback.turn_endpoint import COMPLETE_WAIT_MS, endpoint_pause_ms, shared_pause_ms
+from playback.caller_isolation import CallerIsolation
+
+LANGUAGES = ("bn", "hi", "en")
+CORE = 8 * HOP
+CONTEXT = WIDTH // 2
+BLOCK_SAMPLES = ((30 * RATE + HOP - 1) // HOP) * HOP
+VAD_FRAME = 512
+
+
+def turn_speech_regions(probabilities, audio_samples):
+    """Find firm or corroboratable quiet speech in the same Silero output."""
+    starts = np.flatnonzero(probabilities >= .38)
+    low = probabilities < .16
+    edges = np.flatnonzero(np.diff(np.r_[False, low, False]))
+    stops = np.array([left for left, right in zip(edges[::2], edges[1::2], strict=True)
+                      if right - left >= 5], dtype=int)
+    regions = []
+    cursor = stop_index = 0
+    for onset in starts:
+        if onset < cursor:
+            continue
+        while stop_index < len(stops) and stops[stop_index] <= onset:
+            stop_index += 1
+        stop = stops[stop_index] if stop_index < len(stops) else len(probabilities)
+        start, end = int(onset) * VAD_FRAME, min(audio_samples, int(stop) * VAD_FRAME)
+        if end - start > 2 * VAD_FRAME:
+            regions.append({"start": start, "end": end})
+        elif regions and stop == len(probabilities) and end - start >= VAD_FRAME and probabilities[onset] >= .65:
+            # Keep an already audible resumption at the right edge of the
+            # packet. The next VAD pass can confirm the full minimum duration.
+            regions.append({"start": start, "end": end})
+        cursor = int(stop) + 5
+    if regions:
+        return regions
+
+    # Keep this lane narrow: a moderate peak and nearby supporting frames
+    # must occur in a connected band of low-level speech activity.
+    weak = np.flatnonzero(probabilities >= .065)
+    splits = np.flatnonzero(np.diff(weak) > 4) + 1
+    for group in np.split(weak, splits):
+        if len(group) < 5:
+            continue
+        start, stop = int(group[0]), int(group[-1]) + 1
+        band = probabilities[start:stop]
+        if band.max() < .19 or np.count_nonzero(band >= .125) < 3:
+            continue
+        left, right = start * VAD_FRAME, min(audio_samples, stop * VAD_FRAME)
+        if right - left >= 7 * VAD_FRAME:
+            regions.append({"start": left, "end": right, "tentative": True})
+    return regions
+
+
+class TurnModel(LiveModel):
+    bengali_precision = staticmethod(bengali_final.recognize)
+
+    def __init__(self, *, threads=None, **kwargs):
+        super().__init__(streaming=True, threads=threads or min(4, os.cpu_count() or 1), **kwargs)
+        self.vad_options.speech_pad_ms = 0
+        # Retain quiet syllables and soft word endings on telephone audio.
+        self.vad_options.threshold = 0.38
+        self.vad_options.neg_threshold = 0.16
+        from faster_whisper.vad import get_vad_model
+        self.turn_vad = get_vad_model()
+        english_word_weight("speech")  # Load the lexicon before the first microphone packet.
+        bengali.word_weight("কথা")
+
+    def speech_regions(self, pcm, *, start=0):
+        audio = pcm.astype("float32") / 32768
+        rms = float(np.sqrt(np.mean(audio**2)))
+        audio = np.clip(audio[start:] * min(20.0, .03 / max(rms, 1e-8)), -1, 1)
+        if not len(audio):
+            return []
+        padded = np.pad(audio, (0, VAD_FRAME - len(audio) % VAD_FRAME))
+        return turn_speech_regions(self.turn_vad(padded), len(audio))
+
+    def same_pause(self, pcm, speech_end):
+        # Verify a cached pause on Silero's original sample grid. Match the
+        # full-buffer gain and the exact last speech boundary. If the shorter
+        # context disagrees, run the full detector before making a decision.
+        start = max(0, speech_end // 512 - 32) * 512
+        if not start:
+            return False
+        regions = self.speech_regions(pcm, start=start)
+        return bool(regions and start + regions[-1]["end"] == speech_end)
+
+
+def word_languages(text):
+    """Classify written words by script. Numbers, mixed-script words and symbols abstain."""
+    separated = "".join(" " if unicodedata.category(c)[0] in ("P", "S") and c not in ("'", "’") else c
+                        for c in text)
+    for token in separated.split():
+        if (os.getenv("SRAVAANI_MATCH_TRANSCRIPT_LANGUAGE") != "on" and
+                unicodedata.normalize("NFC", token) in ENGLISH_SPELLINGS):
+            yield "en"
+            continue
+        letters = [c for c in token if c.isalpha()]
+        if not letters:
+            if any(c.isdecimal() for c in token):
+                yield "unknown"
+            continue
+        scripts = set()
+        for char in letters:
+            name = unicodedata.name(char, "")
+            scripts.add(next((lang for script, lang in (("BENGALI", "bn"), ("DEVANAGARI", "hi"), ("LATIN", "en"))
+                              if script in name), "unknown"))
+        yield scripts.pop() if len(scripts) == 1 else "unknown"
+
+
+def decide(rows, incumbent=None):
+    counts = dict.fromkeys((*LANGUAGES, "unknown"), 0)
+    for row in rows:
+        for language in word_languages(row["text"]):
+            counts[language] += 1
+    total = sum(counts.values())
+    known = total - counts["unknown"]
+    first_seen = list(dict.fromkeys(lang for row in rows for lang in word_languages(row["text"]) if lang in LANGUAGES))
+    ranked = sorted(first_seen, key=lambda lang: (-counts[lang], lang != incumbent))
+    leader = ranked[0] if ranked else None
+    best = counts[leader] if leader else 0
+    second = counts[ranked[1]] if len(ranked) > 1 else 0
+    # Require a lead of at least sqrt(leading words) over the runner-up.
+    # Express that count margin as a share of all recognized words.
+    needed = (best + second + sqrt(best)) / 2
+    clear = bool(best >= 2 and best >= needed)
+    language = leader if clear or incumbent not in ranked else incumbent
+    return {"language": language, "leader": leader, "counts": counts, "words": total,
+            "percent": {key: round(100 * value / total, 2) if total else 0 for key, value in counts.items()},
+            "score_pct": round(100 * best / total, 2) if total else 0,
+            "threshold_pct": round(100 * needed / total, 2) if total else None,
+            "decisive": clear}
+
+
+def span_decision(rows, incumbent=None):
+    decision = decide(rows, incumbent)
+    if not decision["decisive"] and decision["words"] > 1:
+        durations = dict.fromkeys(LANGUAGES, 0.0)
+        for row in rows:
+            if row["text"].strip() and decision["counts"][row["language"]]:
+                durations[row["language"]] += row["end"] - row["start"]
+        if max(durations.values()) > 0:
+            decision["acoustic_language"] = max(durations, key=durations.get)
+    return decision
+
+
+class TurnStream(Stream):
+    def __init__(self, model, speech_check=None, *, detect_language=True, senior_events=None,
+                 field=None, expecting_short=False, speaker_guard=None, browser_preview=False):
+        self.speech_check = speech_check
+        self.speaker_guard = speaker_guard
+        caller_audio = getattr(speaker_guard, "caller_audio", None)
+        self.caller_audio = caller_audio if isinstance(caller_audio, CallerIsolation) else None
+        # Keep the input clock aligned with the extractor's delayed output.
+        # Speaker comparisons must use the same microphone domain as enrollment.
+        self.source_pcm = np.empty(0, dtype="<i2")
+        self.input_samples = 0
+        self.open_turn = False
+        self.caption = LiveCaption(model.asr) if browser_preview else None
+        self.field = field
+        self.expecting_short = expecting_short
+        self.senior_events = senior_events
+        self.senior_probe = "insufficient_speech"
+        self.senior_probe_start = None
+        # Stream.extend uses the common frame cache. Initial language is inferred
+        # by a neutral Viterbi prior each turn, including the first.
+        super().__init__(model, model.languages[0])
+        self.detect_language = detect_language
+        self.crop_cache = {}
+        self.silence = SilenceTracker(RATE)
+        self.silence_window_start = 0
+        self.fixed = []
+        self.route = None
+        self.previous_turn_language = None
+        self.turn_id = 1
+        self.last_voice = None
+        self.continued_until = 0
+        self.heard_speech = False
+        self.block_prior = None
+        self.blas = ThreadpoolController()
+        self.refined = {}
+        self.pause_key = None
+        self.pause_rows = []
+        self.pause_result = None
+        self.pause_terms_prepared = False
+        self.seek_terms = True
+        self.pause_samples = RATE
+        self.held_pause_samples = RATE
+        self.measured_speech = self.damaged_speech = 0
+        self.roman_readings = {}
+
+    def measure_speech(self, pcm, regions, end):
+        """Count clipped or digitally dropped blocks only inside accepted VAD regions."""
+        for region in regions:
+            audio = pcm[region["start"]:min(end, region["end"])]
+            frames = audio[:len(audio) // 320 * 320].reshape(-1, 320)
+            clipped = np.count_nonzero((frames >= 32112) | (frames <= -32112), axis=1) >= 4
+            dropout = np.count_nonzero(frames == 0, axis=1) >= 288
+            self.measured_speech += len(frames)
+            self.damaged_speech += int(np.count_nonzero(clipped | dropout))
+
+    def frame_ids(self, pcm, start, end, language, scores=None):
+        key = (start, end, language)
+        if key not in self.refined:
+            if scores is None:
+                scores = self.frame_scores(pcm, start, end)
+            allowed = self.model.asr.allowed["mixed"]
+            mixed = allowed[scores[:, allowed].argmax(axis=1)]
+            conditioned = mixed
+            if language is not None:
+                conditioned_ids = self.model.asr.allowed[language]
+                conditioned = conditioned_ids[scores[:, conditioned_ids].argmax(axis=1)]
+            self.refined[key] = (mixed, conditioned, compact_frames(scores, allowed, self.model.asr.blank),
+                                 scores.argmax(axis=1))
+        return self.refined[key]
+
+    def frame_scores(self, pcm, start, end):
+        key = (start, end, "emissions")
+        if key not in self.refined:
+            self.refined[key] = self.model.asr.emissions(pcm[start:end].tobytes())
+        return self.refined[key]
+
+    def refine_span(self, pcm, start, end, language, complete):
+        # Cache bounded, overlapping CTC windows while the caller speaks.
+        # Context frames never contribute words twice. Collapse the joined
+        # frame paths once so a piece crossing a window edge can stay one piece.
+        left = start
+        parts = [[], []]
+        raw_parts = []
+        # Short spans benefit from one full-context decode, especially with
+        # competing scripts in noise. Long spans have bounded tail work.
+        whole = complete and end-start <= 2*CORE
+        # A short completed span uses one full-context decode. Computing its
+        # first subwindow during speech would discard that encoder pass.
+        if not complete and end-start <= 2*CORE:
+            return
+        while left < end:
+            settled = not whole and left + CORE + CONTEXT <= end
+            if not complete and not settled:
+                return
+            right = left + CORE if settled else end
+            a, b = max(start, left - CONTEXT), min(end, right + CONTEXT)
+            paths = self.frame_ids(pcm, a, b, language)
+            if whole:
+                key = (a, b, language, "text")
+                if key in self.refined:
+                    return self.refined[key]
+                edits = []
+                mixed = mixed_transcript(*paths[2], self.model.asr.sp,
+                                         render=lambda ids: mixed_orthography(self.model.asr.sp.decode(ids)), edits=edits)
+                if edits:
+                    self.refined[(a, b, language, "edits")] = edits
+                conditioned = paths[1]
+                if len(conditioned):
+                    conditioned = conditioned[(conditioned != self.model.asr.blank) &
+                                              np.r_[True, conditioned[1:] != conditioned[:-1]]]
+                self.refined[key] = [mixed, self.model.asr.sp.decode(conditioned.tolist())]
+                self.refined[(start, end, language, "raw_ctc")] = decode_raw_ctc(paths[3], self.model.asr)
+                return self.refined[key]
+            if complete:
+                count = len(paths[0])
+                if count:
+                    centers = (np.arange(count) + .5) * (b-a) / count + a
+                    central = (left <= centers) & (centers < right)
+                    for pieces, ids in zip(parts, paths):
+                        pieces.append(ids[central])
+                    raw_parts.append(paths[3][central])
+            left = right
+        if complete:
+            self.refined[(start, end, language, "raw_ctc")] = (
+                decode_raw_ctc(np.concatenate(raw_parts), self.model.asr) if raw_parts else None)
+            words = []
+            for pieces in parts:
+                ids = np.concatenate(pieces) if pieces else np.empty(0, dtype=int)
+                if len(ids):
+                    keep = (ids != self.model.asr.blank) & np.r_[True, ids[1:] != ids[:-1]]
+                    ids = ids[keep]
+                words.append(self.model.asr.sp.decode(ids.tolist()))
+            return words
+
+    def candidates(self, pcm, regions, final):
+        if not len(pcm) or not regions:
+            return []
+        self.extend(pcm, False)
+        # The full-span multilingual CTC pass below hears the entire tail.
+        # Only a short utterance or a new onset beyond the last centered cell
+        # requires additional right-padded crops for acoustic routing.
+        if final and (not self.cells or regions[-1]["start"] >= len(self.cells)*HOP):
+            self.extend(pcm, True)
+        if not self.cells:
+            return []
+        covered = min(len(pcm), len(self.cells) * HOP)
+        active = [any(r["start"] < min((i+1)*HOP, covered) and r["end"] > i*HOP for r in regions)
+                  for i in range(len(self.cells))]
+        if not any(active):
+            return []
+        languages = self.model.languages
+        path = (decode_path([cell[1] for cell in self.cells], active, self.block_prior,
+                            self.model.penalty, languages)
+                if self.detect_language else [None] * len(active))
+        rows = []
+        for state, group in groupby(range(len(path)), key=path.__getitem__):
+            indices = list(group)
+            if not any(active[i] for i in indices):
+                continue
+            left, right = indices[0]*HOP, min((indices[-1]+1)*HOP, covered)
+            if final and indices[-1] == len(path)-1:
+                right = len(pcm)
+            language = languages[state] if state is not None else None
+            stable = final or right + HOP <= covered
+            available = len(pcm) if indices[-1] == len(path)-1 else right
+            overlaps = [r for r in regions if r["start"] < available and r["end"] > left]
+            start = max(left, overlaps[0]["start"] - RATE//8)
+            end = min(available, overlaps[-1]["end"] + RATE//8)
+            # Search the completed speech span, including terms crossing the
+            # smaller preview windows. Cache the outcome for repeated packets.
+            match = None
+            if stable and self.seek_terms and self.model.asr.word_spotter is not None:
+                key = (start, end, language, "ctc-ws")
+                if key not in self.refined:
+                    scores = self.frame_scores(pcm, start, end)
+                    terms = []
+                    self.refined[key] = self.model.asr.word_spotter.decode_match(
+                        scores, self.model.asr.allowed[language if language and
+                            os.getenv("SRAVAANI_MATCH_TRANSCRIPT_LANGUAGE") == "on" else "mixed"],
+                        (lambda text: text) if os.getenv("SRAVAANI_MATCH_TRANSCRIPT_LANGUAGE") == "on"
+                        else mixed_orthography, matches=terms)
+                    self.refined[(key, "terms")] = terms
+                    if self.refined[key] is not None:
+                        self.refined[(key, "raw_ctc")] = decode_raw_ctc(scores.argmax(axis=1), self.model.asr)
+                    if self.refined[key] is None and end-start <= 2*CORE:
+                        self.frame_ids(pcm, start, end, language, scores)
+                match = self.refined[key]
+            if match is not None:
+                rows.append({"language": language, "start": (self.base+left)/RATE,
+                             "end": (self.base+right)/RATE, "text": match,
+                             "alternate": match, "decoder": "ctc-ws",
+                             "raw_ctc": self.refined[(key, "raw_ctc")],
+                             "context_terms": self.refined[(key, "terms")]})
+                continue
+            wording = self.refine_span(pcm, start, end, language, stable)
+            if wording is None:
+                mixed = self.partial_words(left, right, "mixed")
+                alternate = self.partial_words(left, right, language) if language is not None else mixed
+                raw_ctc = decode_raw_ctc(self.partial_frames(left, right, "raw_ctc"), self.model.asr)
+            else:
+                mixed, alternate = wording
+                raw_ctc = self.refined.get((start, end, language, "raw_ctc"))
+            rows.append({"language": language, "start": (self.base+left)/RATE,
+                         "end": (self.base+right)/RATE, "text": mixed_orthography(mixed),
+                         "alternate": alternate if os.getenv("SRAVAANI_MATCH_TRANSCRIPT_LANGUAGE") == "on"
+                         else mixed_orthography(alternate), "raw_ctc": raw_ctc})
+            edits = self.refined.get((start, end, language, "edits"))
+            if edits:
+                rows[-1]["edits"] = edits
+        return rows
+
+    def paused_candidates(self, pcm, regions, *, closing=False):
+        # Use the same real 125 ms of trailing context during preparation and
+        # commitment. Recompute if VAD revises any boundary or speech resumes.
+        key = tuple((r["start"], r["end"], r.get("tentative", False)) for r in regions)
+        spotter = getattr(getattr(self.model, "asr", None), "word_spotter", None)
+        prepare_terms = spotter is not None and (closing or len(pcm) - regions[-1]["end"] >= RATE * 9 // 20)
+        if key != self.pause_key or (prepare_terms and not self.pause_terms_prepared):
+            end = regions[-1]["end"] + RATE//8
+            saved = self.cells
+            complete = max(0, (end - WIDTH//2 + HOP//2)//HOP)
+            self.cells = saved[:complete]
+            self.seek_terms = prepare_terms
+            try:
+                self.pause_rows = self.candidates(pcm[:end], regions, True)
+            finally:
+                # Keep centered cells whose full acoustic window was present.
+                # Padded cells used by the candidate are still provisional.
+                saved.extend(self.cells[len(saved):complete])
+                self.cells = saved
+                self.seek_terms = True
+            self.pause_result = self.select(self.fixed + self.pause_rows)
+            gaps = [(current["start"] - prior["end"]) * 1000 / RATE
+                    for prior, current in zip(regions, regions[1:])]
+            wait = endpoint_pause_ms(self.pause_result[0], field=self.field, expecting_short=self.expecting_short,
+                                     internal_pauses_ms=gaps)
+            evidence = self.endpoint_evidence(end, regions[-1]["end"])
+            if evidence is not None and self.field is None and not self.expecting_short:
+                trailing_blanks, token_margin = evidence
+                speech_samples = sum(r["end"] - r["start"] for r in regions)
+                word_count = sum(len(row["text"].split()) for row in self.pause_result[0])
+                last_burst_ms = (regions[-1]["end"] - regions[-1]["start"]) // 16 if gaps else None
+                wait = shared_pause_ms(wait, words=word_count, speech_ms=speech_samples // 16,
+                                       trailing_blanks=trailing_blanks, token_margin=token_margin,
+                                       last_burst_ms=last_burst_ms)
+            self.pause_samples = wait * RATE // 1000
+            self.pause_key = key
+            self.pause_terms_prepared = prepare_terms
+        return self.pause_rows
+
+    def endpoint_evidence(self, end, speech_end):
+        # Read the tail of the actual CTC forward pass already cached for this
+        # draft. Never ask the encoder or the decoder for an additional pass.
+        spans = [(key[1], key[0], value) for key, value in self.refined.items()
+                 if len(key) == 3 and key[2] == "emissions" and key[0] < speech_end <= key[1] <= end
+                 and len(value)]
+        if not spans:
+            return None
+        _, _, tail = max(spans, key=lambda span: span[:2])
+        tail = tail[-16:]
+        blank = self.model.asr.blank
+        winners = tail.argmax(axis=1)
+        lexical = np.flatnonzero(winners != blank)
+        if not len(lexical):
+            return len(winners), 0.0
+        last = int(lexical[-1])
+        return len(winners) - last - 1, float(tail[last, winners[last]] - tail[last, blank])
+
+    def pause_boundary(self, pcm, regions):
+        previous = self.last_voice
+        protected_tail = (self.base + self.pause_key[-1][1]
+                          if self.pause_key and self.pause_samples > RATE else None)
+        protected_until = protected_tail + self.pause_samples if protected_tail is not None else 0
+        for index in range(len(regions) + 1):
+            stop = regions[index]["start"] if index < len(regions) else len(pcm)
+            stop_sample = self.base + stop
+            if previous is not None and stop_sample > self.continued_until:
+                gap = stop_sample - previous
+                # Most gaps are ordinary word boundaries. Only decode a draft
+                # inside a packet if that gap could actually close a turn.
+                if index and (gap >= RATE * COMPLETE_WAIT_MS // 1000 or (self.expecting_short and gap >= RATE * 55 // 100)
+                              or index == len(regions) and gap >= RATE//8):
+                    route = self.route
+                    self.paused_candidates(pcm[:stop], regions[:index])
+                    wait = self.pause_samples
+                    if index < len(regions) and gap < wait:
+                        self.route = route  # Speech continued inside this packet.
+                else:
+                    wait = self.held_pause_samples if not index else RATE
+                # A VAD revision can remove a short burst after the caller
+                # has already resumed. Keep the continuation that arrived
+                # during the open pause instead of cutting retrospectively.
+                resumed = index < len(regions) and (
+                    RATE <= gap < wait or (
+                        protected_tail is not None and 0 < protected_tail - previous <= RATE//2
+                        and protected_tail < stop_sample <= protected_until))
+                if resumed:
+                    self.continued_until = stop_sample + 2 * VAD_FRAME
+                if gap >= wait and not resumed:
+                    # If a bulk packet already contains a resumption right at
+                    # the cutoff, keep the captured speech together.
+                    if index == len(regions) or not index or wait <= RATE or gap - wait > RATE * 2 // 25:
+                        return previous, previous + wait
+            if index < len(regions):
+                previous = self.base + regions[index]["end"]
+        return previous, None
+
+    def select(self, rows):
+        if self.detect_language and os.getenv("SRAVAANI_MATCH_TRANSCRIPT_LANGUAGE") == "on":
+            selected = []
+            for row in rows:
+                language = row.get("language")
+                result = {k: v for k, v in row.items() if k != "alternate"}
+                candidate = row.get("alternate", row["text"])
+                labels = list(word_languages(candidate))
+                if language in LANGUAGES and candidate.strip() and all(
+                        label in (language, "unknown") for label in labels):
+                    result["text"] = candidate
+                    result["decoder"] = "language_conditioned"
+                    if candidate != row["text"]:
+                        result.pop("edits", None)
+                if result["text"].strip():
+                    result["roman_bangla"] = roman_bangla(result["text"], readings=self.roman_readings)
+                    selected.append(result)
+            decision = span_decision(selected, self.route)
+            decision.update(language_detection_enabled=True,
+                            conditioned_spans=sum(r.get("decoder") == "language_conditioned" for r in selected))
+            self.route = decision["language"]
+            return selected, decision
+        # The multilingual path supplies the independent word votes. Allow a
+        # conditioned alternative only for matching word labels, preserving
+        # minority-language words and the exact word count shown to the caller.
+        decision = span_decision(rows, self.route) if self.detect_language else {"language": None}
+        decision["language_detection_enabled"] = self.detect_language
+        if self.detect_language and decision["words"] == 1 and self.previous_turn_language:
+            decision["language"] = self.previous_turn_language
+        self.route = decision["language"]
+        selected = []
+        for row in rows:
+            result = {k: v for k, v in row.items() if k != "alternate"}
+            result.setdefault("decoder", "multilingual")
+            labels = list(word_languages(row["text"])) if self.detect_language else []
+            if (labels and result["decoder"] == "multilingual" and decision["decisive"] and row["language"] == self.route
+                    and all(lang == self.route for lang in labels)
+                    and labels == list(word_languages(row["alternate"]))):
+                result["text"] = row["alternate"]
+                result["decoder"] = "language_conditioned"
+                if result["text"] != row["text"]:
+                    result.pop("edits", None)
+            if result["text"].strip():
+                result["roman_bangla"] = roman_bangla(result["text"], readings=self.roman_readings)
+                selected.append(result)
+        decision["conditioned_spans"] = sum(row["decoder"] == "language_conditioned" for row in selected)
+        return selected, decision
+
+    def final_bengali_reading(self, pcm, regions, selected, decision):
+        """Only the accepted final turn can request a full-precision pass."""
+        if (not regions or self.fixed or not getattr(type(self.model), "bengali_precision", None)
+                or os.environ.get("SRAVAANI_BENGALI_PRECISION", "1") == "0"
+                or not bengali_final.eligible(selected) or all(r.get("tentative") for r in regions)):
+            return None
+        start = max(0, regions[0]["start"] - 2 * RATE)
+        end = min(len(pcm), regions[-1]["end"] + RATE * 4 // 5)
+        if not RATE // 3 <= end - start <= 12 * RATE:
+            return None
+        original = " ".join(r["text"] for r in selected)
+        text = self.model.bengali_precision(pcm[start:end], original)
+        if not text:
+            return None
+        if text == original:
+            return selected, decision
+        row = {"text": text, "start": selected[0]["start"], "end": selected[-1]["end"],
+               "language": "bn" if self.detect_language else None, "decoder": "bengali_precision",
+               "roman_bangla": roman_bangla(text, readings=self.roman_readings),
+               "raw_ctc": combine_raw_ctc(selected)}
+        if self.detect_language:
+            decision = {**span_decision([row], self.route), "language_detection_enabled": True,
+                        "conditioned_spans": 0}
+            if decision["words"] == 1 and self.previous_turn_language:
+                decision["language"] = self.previous_turn_language
+        return [row], decision
+
+    def bengali_reading(self, pcm, regions, selected, decision):
+        """Rescore after endpoint evaluation, preserving independent raw CTC evidence."""
+        if not regions or not selected:
+            return selected, decision
+        revised = []
+        for row in selected:
+            revised.append(row)
+            text = row["text"]
+            if row.get("context_terms") or row.get("decoder") == "ctc-ws" or not bengali.eligible(text):
+                continue
+            left = round(row["start"] * RATE) - self.base
+            right = min(len(pcm), round(row["end"] * RATE) - self.base)
+            if left < 0 or right <= left:
+                continue
+            spans = [r for r in regions if r["start"] < right and r["end"] > left]
+            if not spans or all(r.get("tentative") for r in spans):
+                continue
+            start = max(left, spans[0]["start"] - RATE // 8)
+            end = min(right, spans[-1]["end"] + RATE // 8)
+            # Recover low-energy onsets only inside this span. Never look
+            # back into lead audio from a prior turn or language switch.
+            a = max(left, start - 4 * RATE // 5)
+            if end - a > 16 * RATE:
+                continue
+            key = (a, start, end, text, "bengali")
+            if key not in self.refined:
+                scores = self.refined.get((start, end, "emissions"))
+                if a < start:
+                    padded = np.pad(pcm[a:end], RATE * 16 // 100)
+                    scores = self.model.asr.emissions(padded.tobytes())
+                if scores is None:
+                    continue
+                self.refined[key] = bengali.rescore(self.model.asr, scores, text)
+            reading = self.refined[key]
+            if reading != text:
+                revised[-1] = dict(row, text=reading, decoder="bengali_ctc",
+                                   roman_bangla=roman_bangla(reading, readings=self.roman_readings))
+                revised[-1].pop("edits", None)
+        if all(new is old for new, old in zip(revised, selected)):
+            return selected, decision
+        if self.detect_language:
+            decision = {**span_decision(revised, self.route), "language_detection_enabled": True,
+                        "conditioned_spans": sum(r.get("decoder") == "language_conditioned" for r in revised)}
+        return revised, decision
+
+    def advance(self, n):
+        if self.caption:
+            self.caption.reset()
+        self.lead = (self.lead + self.pcm[:n].tobytes())[-3*RATE:]
+        self.pcm = self.pcm[n:]
+        if self.caller_audio:
+            self.source_pcm = self.source_pcm[n:]
+        self.base += n
+        self.cells.clear()
+        self.crop_cache.clear()
+        self.refined.clear()
+        self.roman_readings.clear()
+        self.pause_key = None
+        self.pause_rows = []
+        self.pause_result = None
+        self.pause_terms_prepared = False
+
+    def speech_regions(self, pcm):
+        if not len(pcm):
+            return []
+        if self.last_voice is None:
+            return self.model.speech_regions(pcm)
+        # An internal ASR buffer rollover can land in the middle of a word.
+        # Give VAD 32 of its 512-sample frames as context for the tail.
+        prior = np.frombuffer(self.lead, dtype="<i2")[-32*512:]
+        regions = self.model.speech_regions(np.concatenate((prior, pcm)))
+        return [{**r, "start": max(0, r["start"]-len(prior)), "end": r["end"]-len(prior)}
+                for r in regions if r["end"] > len(prior)]
+
+    def feed(self, data, final=False):
+        self.input_samples += len(data) // 2
+        silence = self.silence.feed(np.frombuffer(data, dtype="<i2"), final)
+        if self.caller_audio:
+            self.source_pcm = np.concatenate((self.source_pcm, np.frombuffer(data, dtype="<i2")))
+            data = self.caller_audio.feed(data, final=final, between_turns=not self.open_turn)
+        samples = np.frombuffer(data, dtype="<i2")
+        self.pcm = np.concatenate((self.pcm, samples))
+        committed, turns, partial, rejected = [], [], [], []
+        preview = None
+        live = None
+        samples_to_endpoint = None
+        with self.blas.limit(limits=1, user_api="blas"):
+            while len(self.pcm) or (final and self.fixed):
+                # An internal capacity flush preserves the same turn. Look for
+                # internal pauses too when a backlogged packet spans two turns.
+                pcm = self.pcm[:BLOCK_SAMPLES]
+                source = self.source_pcm[:len(pcm)] if self.caller_audio else pcm
+                if self.pause_key and (not np.any(source[self.pause_key[-1][1]:]) or (
+                        not self.pause_key[-1][2] and self.model.same_pause(source, self.pause_key[-1][1]))):
+                    regions = [{"start": start, "end": end, "tentative": weak} for start, end, weak in self.pause_key]
+                else:
+                    regions = self.speech_regions(source)
+                # Submit the speaker job before preparing CTC words for a
+                # possible pause. A later, backlogged turn must not enter it.
+                change = None
+                probe_limit = len(regions)
+                if (self.speaker_guard and getattr(type(self.speaker_guard), "transition", None)
+                        and self.speaker_guard.detect_changes and not self.field and not self.expecting_short):
+                    change = self.speaker_guard.transition(source, regions, self.base)
+                    # Do not enroll the following voice while waiting for
+                    # enough audio to classify a possible floor change.
+                    for i in range(1, len(regions)):
+                        if (change and self.base + regions[i]["start"] > change[1]) or (
+                                not final and self.speaker_guard.pending_transition(source, regions, i)):
+                            probe_limit = i
+                            break
+                if self.speaker_guard and regions:
+                    probe_regions = [regions[0]]
+                    probe_gap = RATE * 55 // 100 if self.expecting_short else RATE
+                    for region in regions[1:probe_limit]:
+                        if region["start"] - probe_regions[-1]["end"] >= probe_gap:
+                            break
+                        probe_regions.append(region)
+                    self.speaker_guard.observe(self.turn_id, source, probe_regions, self.base)
+                previous, boundary = self.pause_boundary(pcm, regions)
+                reason = "pause" if boundary is not None else "stop"
+                if change and (boundary is None or change[1] < boundary):
+                    previous, boundary = change
+                    reason = "speaker_change"
+                capacity = len(pcm) == BLOCK_SAMPLES
+                closing = boundary is not None or (final and len(pcm) == len(self.pcm))
+                n = min(len(pcm), max(0, boundary-self.base)) if boundary is not None else len(pcm)
+                observed = [r for r in regions if r["start"] < n]
+                if observed:
+                    self.open_turn = True
+                if self.speaker_guard and observed and min(len(observed), probe_limit) > len(probe_regions):
+                    self.speaker_guard.observe(self.turn_id, source[:n], observed[:probe_limit], self.base)
+                if previous is None and not closing and not observed:
+                    # Keep enough pre-roll for VAD to recover quiet onsets.
+                    drop = len(pcm) - 2*HOP
+                    if drop > 0:
+                        self.advance(drop)
+                        if capacity:
+                            continue
+                    elif self.caption:
+                        preview = self.caption.missing_onset(len(pcm))
+                    break
+                if self.senior_events and observed and isinstance(self.senior_probe, str):
+                    start = observed[0]["start"]
+                    end = min(n, observed[-1]["end"])
+                    # Capture once before a long turn's audio buffer rolls
+                    # over. Inference starts after publishing the transcript.
+                    if closing or capacity:
+                        from playback.senior_voice import capture_estimate_clip
+                        if self.senior_events.diagnostics is True:
+                            self.senior_probe = capture_estimate_clip(pcm[start:end], shorter=True)
+                        else:
+                            self.senior_probe = capture_estimate_clip(pcm[start:end])
+                        self.senior_probe_start = self.base + start
+                if observed and n - observed[-1]["end"] >= RATE//8:
+                    current = self.paused_candidates(pcm[:n], observed, closing=closing)
+                    selected, decision = self.pause_result
+                    samples_to_endpoint = max(0, observed[-1]["end"] + self.pause_samples - n)
+                else:
+                    self.pause_key = None
+                    current = self.candidates(pcm[:n], observed, closing or capacity)
+                    selected, decision = self.select(self.fixed + current)
+                    samples_to_endpoint = None
+                    if previous is not None and not observed:
+                        samples_to_endpoint = max(0, previous + self.held_pause_samples - self.base - n)
+                if closing:
+                    self.open_turn = False
+                    self.continued_until = 0
+                    weak_only = (self.last_voice is None and observed and
+                                 all(region.get("tentative") for region in observed))
+                    if weak_only:
+                        raw_tokens = sum(len((row.get("raw_ctc") or {}).get("token_ids", ())) for row in current)
+                        evidence = self.endpoint_evidence(min(n, observed[-1]["end"] + RATE//8), observed[-1]["end"])
+                        if raw_tokens < 2 and (evidence is None or evidence[1] < 1.5):
+                            if self.speaker_guard:
+                                self.speaker_guard.reset_turn()
+                            self.advance(n)
+                            self.route = self.previous_turn_language
+                            partial, live, samples_to_endpoint = [], None, None
+                            continue
+                    speaker = (self.speaker_guard.decision(self.turn_id, has_transcript=bool(selected))
+                               if self.speaker_guard and (observed or self.last_voice is not None) else None)
+                    if (self.caller_audio and self.caller_audio.status == "active" and speaker
+                            and speaker["accepted"] and speaker.get("status") == "caller_match"
+                            and (speaker.get("similarity") or 0) >= .46 and speaker.get("overlap_pct") == 0
+                            and not self.fixed and observed and not self.speaker_guard.during_playback):
+                        activity = speaker.get("caller_activity") or {}
+                        if (activity.get("caller_ms", 0) >= 600 and not activity.get("other_ms")
+                                and not activity.get("overlap_ms")):
+                            # Restore clean matches only. Never reintroduce a
+                            # rejected, overlapping or playback turn.
+                            self.cells.clear()
+                            self.refined.clear()
+                            pcm = source
+                            selected, decision = self.select(self.candidates(pcm[:n], observed, True))
+                            speaker["recognition_audio"] = "matched_original"
+                    if speaker and not speaker["accepted"]:
+                        rejected.append({"id": self.turn_id, "last_speech_s": previous/RATE if previous is not None else None,
+                                         "endpoint_s": (self.base+n)/RATE, "speaker": speaker,
+                                         "reason": reason})
+                        selected = []
+                    elif observed or self.last_voice is not None:
+                        self.heard_speech = True
+                        if not selected and speaker:
+                            rejected.append({"id": self.turn_id, "last_speech_s": previous/RATE,
+                                             "endpoint_s": (self.base+n)/RATE,
+                                             "speaker": {**speaker, "accepted": False, "status": "no_transcript"},
+                                             "reason": reason})
+                    if selected:
+                        reading = self.final_bengali_reading(pcm[:n], observed, selected, decision)
+                        selected, decision = reading or self.bengali_reading(pcm[:n], observed, selected, decision)
+                        selected, decision = rescore(self, pcm[:n], observed, selected, decision)
+                        self.measure_speech(pcm, observed, n)
+                        if self.speech_check:
+                            start = observed[0]["start"] if observed else n
+                            end = min(n, observed[-1]["end"]) if observed else n
+                            self.speech_check.submit(self.turn_id, pcm[start:min(end, start + 3*RATE)].tobytes())
+                        if self.senior_events:
+                            self.senior_events.stage_senior(self.turn_id, self.senior_probe, self.senior_probe_start)
+                        transcript = " ".join(r["text"] for r in selected)
+                        turns.append({**decision, "id": self.turn_id,
+                                      "decoders": list(dict.fromkeys(r.get("decoder", "unknown") for r in selected)),
+                                      "transcript": transcript, "roman_bangla": join_roman_bangla(selected),
+                                      "raw_ctc": combine_raw_ctc(selected),
+                                      "silence": self.silence.within(self.silence_window_start, self.base+n),
+                                      "name_corrections": [], "doctor_matches": [],
+                                      "context_terms": list(dict.fromkeys(
+                                          term for row in selected for term in row.get("context_terms", []))),
+                                      "speech_ms": self.measured_speech * 20,
+                                      "unreliable_speech_pct": round(100*self.damaged_speech/self.measured_speech, 1)
+                                      if self.measured_speech else None,
+                                      "last_speech_s": previous/RATE if previous is not None else None,
+                                      "endpoint_s": (self.base+n)/RATE,
+                                      "reason": reason})
+                        if speaker:
+                            turns[-1]["speaker"] = speaker
+                        committed.extend(selected)
+                        self.previous_turn_language = decision["language"]
+                    if selected or (speaker and (observed or self.last_voice is not None)):
+                        self.turn_id += 1
+                        self.silence_window_start = self.base+n
+                    self.senior_probe = "insufficient_speech"
+                    self.senior_probe_start = None
+                    self.advance(n)
+                    self.measured_speech = self.damaged_speech = 0
+                    self.fixed, self.route, self.block_prior, self.last_voice, self.lead = [], None, None, None, b""
+                    self.held_pause_samples = RATE
+                    partial, live = [], None
+                    samples_to_endpoint = None
+                    continue
+                if capacity:
+                    self.measure_speech(pcm, observed, n)
+                    self.fixed.extend(current)
+                    if current:
+                        self.block_prior = current[-1]["language"]
+                    self.last_voice = previous
+                    self.held_pause_samples = (self.pause_samples if self.pause_key else
+                                               endpoint_pause_ms(selected, field=self.field,
+                                                                 expecting_short=self.expecting_short) * RATE // 1000)
+                    self.advance(n)
+                    partial, live = selected, decision
+                    continue
+                partial, live = selected, decision
+                if self.caption:
+                    if (self.speaker_guard and getattr(type(self.speaker_guard), "suppress_preview", None)
+                            and self.speaker_guard.suppress_preview()):
+                        self.caption.reset()
+                        preview = None
+                        break
+                    if self.pause_key:
+                        partial, live = self.bengali_reading(pcm[:n], observed, selected, decision)
+                    prepared = " ".join(row["text"] for row in partial) if self.pause_key else None
+                    fixed = (" ".join(row["text"] for row in selected if row["end"] <= self.base / RATE)
+                             if self.fixed else "")
+                    preview = self.caption.update(pcm[:n], observed, prepared=prepared,
+                                                  fixed=fixed, language=live["language"])
+                break
+        if self.speaker_guard:
+            # Local captions begin before the speaker decision. They stay out
+            # of SSE and the accepted transcript until the turn is finalized.
+            partial = []
+        for turn in turns + rejected:
+            turn["processed_through_s"] = self.input_samples / RATE
+        result = {"committed": committed, "partial": partial, "turns": turns, "live_route": live,
+                "rejected_turns": rejected,
+                "silence": silence, "language_detection_enabled": self.detect_language,
+                "samples_to_endpoint": samples_to_endpoint,
+                "processed": (self.base + min(len(self.pcm), len(self.cells)*HOP))/RATE}
+        if self.caption:
+            result["live_preview"] = preview
+        isolation_status = getattr(self.speaker_guard, "isolation_status", None)
+        if isinstance(isolation_status, str):
+            result["caller_isolation"] = isolation_status
+        return result

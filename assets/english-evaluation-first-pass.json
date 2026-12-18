@@ -1,0 +1,790 @@
+{
+  "summary": {
+    "hi": {
+      "controls": 2,
+      "false_switches": 0,
+      "word_errors": 1,
+      "words": 24
+    },
+    "bn": {
+      "controls": 10,
+      "false_switches": 0,
+      "word_errors": 7,
+      "words": 118
+    },
+    "en": {
+      "controls": 12,
+      "false_switches": 0,
+      "word_errors": 200,
+      "words": 265
+    },
+    "synthetic_joins": {
+      "matched": 2,
+      "total": 6
+    },
+    "natural_hi_bn": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 8
+    }
+  },
+  "recordings": [
+    {
+      "id": "844424931187317-481-f",
+      "kind": "control",
+      "language": "hi",
+      "spans": [
+        {
+          "start": 0.0,
+          "end": 4.1099375,
+          "language": "hi",
+          "text": "गोल्फ में भी हाथ आजमा सकेंगे मुरथल विवी के छात्र"
+        }
+      ],
+      "changes": [],
+      "word_errors": 1,
+      "words": 10,
+      "duration_s": 4.1099375,
+      "sha256": "9049fe9f12e92329f3f44b4eb8d30cc77f861cd5a99039690bd5b2e961ff4cbb"
+    },
+    {
+      "id": "844424931208484-481-f",
+      "kind": "control",
+      "language": "hi",
+      "spans": [
+        {
+          "start": 0.0,
+          "end": 4.2956875,
+          "language": "hi",
+          "text": "इम्तियाज ने इस फिल्म के लिए रणबीर से पहले सैफ को अप्रोच किया था"
+        }
+      ],
+      "changes": [],
+      "word_errors": 0,
+      "words": 14,
+      "duration_s": 4.2956875,
+      "sha256": "bb24b122166e5a29a2f0b4bb584ba2ba1cf3f47a0274a32835edf168e5a5a1d2"
+    },
+    {
+      "id": "844424931083213-219-f",
+      "kind": "control",
+      "language": "bn",
+      "spans": [
+        {
+          "start": 0.0,
+          "end": 6.106875,
+          "language": "bn",
+          "text": "এমপির করোনাভাইরাসে আক্রান্তের বিষয়টি নিশ্চিত করে জেলা সিভিল সার্জন ডা"
+        }
+      ],
+      "changes": [],
+      "word_errors": 0,
+      "words": 10,
+      "duration_s": 6.106875,
+      "sha256": "c3e0976147578d59622e3720fda0fe273bc36b28ddc7e4133ba555667d1d55a9"
+    },
+    {
+      "id": "844424931167545-219-f",
+      "kind": "control",
+      "language": "bn",
+      "spans": [
+        {
+          "start": 0.0,
+          "end": 4.3885625,
+          "language": "bn",
+          "text": "তিন বল বাকি থাকতেই চার উইকেট হারিয়ে লক্ষ্যে পৌঁছে গেল"
+        }
+      ],
+      "changes": [],
+      "word_errors": 0,
+      "words": 10,
+      "duration_s": 4.3885625,
+      "sha256": "9aa196b37d4a7d237ed429c1396242fa338e8dd548edd8e74930d31c05d4e08d"
+    },
+    {
+      "id": "844424930746799-188-m",
+      "kind": "control",
+      "language": "bn",
+      "spans": [
+        {
+          "start": 0.0,
+          "end": 6.94275,
+          "language": "bn",
+          "text": "নন্দন কলাক্ষেত্রের নাচের মধ্যে দিয়ে গতকাল বিকেলে সোহরাওয়ার্দী উদ্যানের মুক্তমঞ্চে"
+        }
+      ],
+      "changes": [],
+      "word_errors": 1,
+      "words": 10,
+      "duration_s": 6.94275,
+      "sha256": "44d1114ab774ec86fd3266f93a5e784786cee2d409d2ec44f4f1f5e9382ca2a5"
+    },
+    {
+      "id": "844424930792608-188-m",
+      "kind": "control",
+      "language": "bn",
+      "spans": [
+        {
+          "start": 0.0,
+          "end": 6.0604375,
+          "language": "bn",
+          "text": "প্রধান উপদেষ্টা হিসেবে রয়েছে হাবের ইসির সদস্য বীর মুক্তিযোদ্ধা মো"
+        }
+      ],
+      "changes": [],
+      "word_errors": 0,
+      "words": 10,
+      "duration_s": 6.0604375,
+      "sha256": "7267beffd081908ff2eea64412e5fb48b6399d91df6282bb2f90099b601310e0"
+    },
+    {
+      "id": "844424930625693-1174-m",
+      "kind": "control",
+      "language": "bn",
+      "spans": [
+        {
+          "start": 0.0,
+          "end": 7.73225,
+          "language": "bn",
+          "text": "ওই প্রকল্পটি বাস্তবায়িত হলে পুরো মহিষখালীর চিত্র পাল্টে যাবে বলেও স্থানীয় জনসাধারণ অভিমত ব্যক্ত করেন"
+        }
+      ],
+      "changes": [],
+      "word_errors": 1,
+      "words": 15,
+      "duration_s": 7.73225,
+      "sha256": "5a86f4c264b3d91fea793903df161a37fa8379bad3a41dda7a09bb3d86566b80"
+    },
+    {
+      "id": "844424932435605-1174-m",
+      "kind": "control",
+      "language": "bn",
+      "spans": [
+        {
+          "start": 0.0,
+          "end": 4.0403125,
+          "language": "bn",
+          "text": "ইন্দিরা গান্ধী হত্যাকাণ্ড নিয়ে ছবি নিষিদ্ধ করতে পারে স্বরাষ্ট্রমন্ত্রক"
+        }
+      ],
+      "changes": [],
+      "word_errors": 2,
+      "words": 10,
+      "duration_s": 4.0403125,
+      "sha256": "4064440c58b7b42d09338762378ea518699e701839592392620df041da734442"
+    },
+    {
+      "id": "844424931422257-278-m",
+      "kind": "control",
+      "language": "bn",
+      "spans": [
+        {
+          "start": 0.0,
+          "end": 6.5480625,
+          "language": "bn",
+          "text": "ঘটনায় জড়িতদের পুলিশ এখনও চিহ্নিত করতে পারেনি বলে জানিয়েছেন সদর মডেল থানার ওসি মো"
+        }
+      ],
+      "changes": [],
+      "word_errors": 1,
+      "words": 14,
+      "duration_s": 6.5480625,
+      "sha256": "985053b8db368d89f915ed72f48a3096baf336fef4bc22b05ef8bdd6c438016e"
+    },
+    {
+      "id": "844424930648624-278-m",
+      "kind": "control",
+      "language": "bn",
+      "spans": [
+        {
+          "start": 0.0,
+          "end": 4.3189375,
+          "language": "bn",
+          "text": "একটি বাসের জন্য অপেক্ষা করা মাত্র দুটি দাদু এখানে দেখার মতো কিছু নেই"
+        }
+      ],
+      "changes": [],
+      "word_errors": 0,
+      "words": 13,
+      "duration_s": 4.3189375,
+      "sha256": "cd904ed2e6ba2bbb900b56d8689c3f0bbd41ae2df77f691a48c955f69f90a5f9"
+    },
+    {
+      "id": "844424930935308-502-m",
+      "kind": "control",
+      "language": "bn",
+      "spans": [
+        {
+          "start": 0.0,
+          "end": 6.4319375,
+          "language": "bn",
+          "text": "কেরিয়ারের প্রথমদিকে অঞ্জন দত্তের পরিচালনায় বেশ কিছু ছবিতে অভিনয় করেছিলেন পরমব্রত"
+        }
+      ],
+      "changes": [],
+      "word_errors": 2,
+      "words": 12,
+      "duration_s": 6.4319375,
+      "sha256": "b2bdd68da5d09be87ff66c4422744682b2fdc17915659a60d3bb0b432f299be5"
+    },
+    {
+      "id": "844424930554246-502-m",
+      "kind": "control",
+      "language": "bn",
+      "spans": [
+        {
+          "start": 0.0,
+          "end": 7.639375,
+          "language": "bn",
+          "text": "শফিকুর রহমান পাটোয়ারীর সভাপতিত্বে বিশেষ অতিথি হিসেবে বক্তব্য দেন আর্থিক প্রতিষ্ঠান বিভাগের সচিব মো"
+        }
+      ],
+      "changes": [],
+      "word_errors": 0,
+      "words": 14,
+      "duration_s": 7.639375,
+      "sha256": "5295db16eb31bd6f447d06dd14735c6a92a90a2eb4b56f66c2c026c3a4b4bc65"
+    },
+    {
+      "id": "test-1003119935936341070",
+      "kind": "control",
+      "language": "en",
+      "spans": [
+        {
+          "start": 0.96,
+          "end": 4.32,
+          "language": "en",
+          "text": "however dide to the slow communication channels"
+        },
+        {
+          "start": 4.32,
+          "end": 7.68,
+          "language": "en",
+          "text": "styles in the west could lag behind by twenty five"
+        },
+        {
+          "start": 7.68,
+          "end": 9.6,
+          "language": "en",
+          "text": "to thirty years"
+        }
+      ],
+      "changes": [],
+      "word_errors": 5,
+      "words": 19,
+      "duration_s": 10.56,
+      "sha256": "b438b60eb4e9fddbcaa303e27070c2458c3daac42f0b08d5d8622c47335d24f7"
+    },
+    {
+      "id": "test-10052240106321793346",
+      "kind": "control",
+      "language": "en",
+      "spans": [
+        {
+          "start": 0.0,
+          "end": 8.76,
+          "language": "en",
+          "text": "all nouns alongside the world safe for you always begin with a capital letter even the middle of a sentence"
+        }
+      ],
+      "changes": [],
+      "word_errors": 3,
+      "words": 21,
+      "duration_s": 8.76,
+      "sha256": "fd99727983733f9771077fe1a030fcc44ea7e16be1e9396cff525db2886a8f0f"
+    },
+    {
+      "id": "test-10167324587744183095",
+      "kind": "control",
+      "language": "en",
+      "spans": [],
+      "changes": [],
+      "word_errors": 33,
+      "words": 33,
+      "duration_s": 11.46,
+      "sha256": "b4aea90be63667ffe68bd0c67fcc11b6a5bc334a4566df8153c074b37e2760d6"
+    },
+    {
+      "id": "test-10197164397713068203",
+      "kind": "control",
+      "language": "en",
+      "spans": [],
+      "changes": [],
+      "word_errors": 15,
+      "words": 15,
+      "duration_s": 5.76,
+      "sha256": "1a2230cb99ec7ed59df1ad0cf43020b093c6536f9b4ca02636b8daa9c4577229"
+    },
+    {
+      "id": "test-10233995782544396174",
+      "kind": "control",
+      "language": "en",
+      "spans": [],
+      "changes": [],
+      "word_errors": 16,
+      "words": 16,
+      "duration_s": 4.32,
+      "sha256": "5fda1c914915f9fcd856b11739eb88570deb747c0a492c841255f13383d00e82"
+    },
+    {
+      "id": "test-10235738076911595987",
+      "kind": "control",
+      "language": "en",
+      "spans": [
+        {
+          "start": 0.0,
+          "end": 11.42,
+          "language": "en",
+          "text": "the hosstible has followed protocol for infection control in cooling separing the patient from others to prevent possible infection of others"
+        }
+      ],
+      "changes": [],
+      "word_errors": 4,
+      "words": 20,
+      "duration_s": 11.42,
+      "sha256": "c15df2cdf2811dde17f6086317a9aeb0f2cb4a9967204c6beac2cd87fadfb93b"
+    },
+    {
+      "id": "test-10323357556845456822",
+      "kind": "control",
+      "language": "en",
+      "spans": [],
+      "changes": [],
+      "word_errors": 16,
+      "words": 16,
+      "duration_s": 10.8,
+      "sha256": "b804e68fee5b002c5a6942a4dbefe4dba14b3f816e07404c80ee508527ecf956"
+    },
+    {
+      "id": "test-10335587906469246566",
+      "kind": "control",
+      "language": "en",
+      "spans": [],
+      "changes": [],
+      "word_errors": 16,
+      "words": 16,
+      "duration_s": 6.96,
+      "sha256": "eecacd023023857f4a8fb8b86a5815a06c972ac49584d34fec14d71640a9c684"
+    },
+    {
+      "id": "test-10344335557154974057",
+      "kind": "control",
+      "language": "en",
+      "spans": [
+        {
+          "start": 0.0,
+          "end": 11.04,
+          "language": "en",
+          "text": "the aspate ratio of this format divying by twelve to obtain a simplest whole number ratio is therefore said to be free to tw"
+        }
+      ],
+      "changes": [],
+      "word_errors": 6,
+      "words": 23,
+      "duration_s": 11.04,
+      "sha256": "409f227a6a0d463314a5b138931d658c69377b1684a134f2459aa698eb0fc8cd"
+    },
+    {
+      "id": "test-1036771894648013441",
+      "kind": "control",
+      "language": "en",
+      "spans": [],
+      "changes": [],
+      "word_errors": 33,
+      "words": 33,
+      "duration_s": 9.9,
+      "sha256": "3f988cc9edf80f64bcb387e5d6353604fd7ef7b3d5016b495fc6f09a18847b2f"
+    },
+    {
+      "id": "test-1038214857203833067",
+      "kind": "control",
+      "language": "en",
+      "spans": [],
+      "changes": [],
+      "word_errors": 15,
+      "words": 15,
+      "duration_s": 4.8,
+      "sha256": "50c508f2a1b759c6e2bccb0ab2634d706d572df7239f793d926787a394f3ad3a"
+    },
+    {
+      "id": "test-10383288285905292158",
+      "kind": "control",
+      "language": "en",
+      "spans": [],
+      "changes": [],
+      "word_errors": 38,
+      "words": 38,
+      "duration_s": 11.28,
+      "sha256": "3ff72c7924a53b0becdba410fba00ba04310426609f9e7c4b94967d56dcf4af8"
+    },
+    {
+      "id": "hi-bn",
+      "kind": "synthetic_join",
+      "source_ids": [
+        "844424931187317-481-f",
+        "844424931167545-219-f"
+      ],
+      "reference_s": 4.1099375,
+      "spans": [
+        {
+          "start": 0.0,
+          "end": 5.28,
+          "language": "hi",
+          "text": "गोल्फ में भी हाथ आजमा सकेंगे मुरथल विवी के छात्र तीन"
+        },
+        {
+          "start": 5.28,
+          "end": 8.4985,
+          "language": "bn",
+          "text": "বল বাকি থাকতেই চার উইকেট হারিয়ে লক্ষ্যে পৌঁছে গেল"
+        }
+      ],
+      "changes": [
+        [
+          5.28,
+          "hi",
+          "bn"
+        ]
+      ],
+      "within_half_second": false,
+      "word_errors": 2,
+      "words": 20,
+      "duration_s": 8.4985
+    },
+    {
+      "id": "hi-en",
+      "kind": "synthetic_join",
+      "source_ids": [
+        "844424931187317-481-f",
+        "test-10052240106321793346"
+      ],
+      "reference_s": 4.1099375,
+      "spans": [
+        {
+          "start": 0.0,
+          "end": 4.8,
+          "language": "hi",
+          "text": "गोल्फ में भी हाथ आजमा सकेंगे मुरथल विवी के छात्र"
+        },
+        {
+          "start": 4.8,
+          "end": 12.8699375,
+          "language": "en",
+          "text": "nouns alongside the world safe for you always begin with a capital letter even the middle of a sentence"
+        }
+      ],
+      "changes": [
+        [
+          4.8,
+          "hi",
+          "en"
+        ]
+      ],
+      "within_half_second": false,
+      "word_errors": 5,
+      "words": 31,
+      "duration_s": 12.8699375
+    },
+    {
+      "id": "bn-hi",
+      "kind": "synthetic_join",
+      "source_ids": [
+        "844424931083213-219-f",
+        "844424931208484-481-f"
+      ],
+      "reference_s": 6.106875,
+      "spans": [
+        {
+          "start": 0.0,
+          "end": 4.8,
+          "language": "bn",
+          "text": "এমপির করোনাভাইরাসে আক্রান্তের বিষয়টি নিশ্চিত করে জেলা সি"
+        },
+        {
+          "start": 4.8,
+          "end": 10.4025625,
+          "language": "hi",
+          "text": "ंडा इम्तियाज ने इस फिल्म के लिए रणबीर से पहले सैफ को अप्रोच किया था"
+        }
+      ],
+      "changes": [
+        [
+          4.8,
+          "bn",
+          "hi"
+        ]
+      ],
+      "within_half_second": false,
+      "word_errors": 3,
+      "words": 24,
+      "duration_s": 10.4025625
+    },
+    {
+      "id": "bn-en",
+      "kind": "synthetic_join",
+      "source_ids": [
+        "844424931083213-219-f",
+        "test-10052240106321793346"
+      ],
+      "reference_s": 6.106875,
+      "spans": [
+        {
+          "start": 0.0,
+          "end": 5.28,
+          "language": "bn",
+          "text": "এমপি করোনা ভা ভাইরাসেসে আক্রতের বিষয়টি নিশ্চিত করে জেলা চি "
+        },
+        {
+          "start": 5.28,
+          "end": 14.4,
+          "language": "en",
+          "text": "hance among sside the world saay for you always we begend with a c capital water even the middledle of a s"
+        },
+        {
+          "start": 14.4,
+          "end": 14.866875,
+          "language": "en",
+          "text": ""
+        }
+      ],
+      "changes": [
+        [
+          5.28,
+          "bn",
+          "en"
+        ]
+      ],
+      "within_half_second": false,
+      "word_errors": 20,
+      "words": 31,
+      "duration_s": 14.866875
+    },
+    {
+      "id": "en-hi",
+      "kind": "synthetic_join",
+      "source_ids": [
+        "test-1003119935936341070",
+        "844424931208484-481-f"
+      ],
+      "reference_s": 10.56,
+      "spans": [
+        {
+          "start": 0.96,
+          "end": 4.32,
+          "language": "en",
+          "text": "however dide to the slow communication channels"
+        },
+        {
+          "start": 4.32,
+          "end": 7.68,
+          "language": "en",
+          "text": "styles in the west could lag behind by twenty five"
+        },
+        {
+          "start": 7.68,
+          "end": 9.6,
+          "language": "en",
+          "text": "to thirty years"
+        },
+        {
+          "start": 10.56,
+          "end": 14.8556875,
+          "language": "hi",
+          "text": "इम्तियाज ने इस फिल्म के लिए रणबीर से पहले सैफ को अप्रोच किया था"
+        }
+      ],
+      "changes": [
+        [
+          10.56,
+          "en",
+          "hi"
+        ]
+      ],
+      "within_half_second": true,
+      "word_errors": 5,
+      "words": 33,
+      "duration_s": 14.8556875
+    },
+    {
+      "id": "en-bn",
+      "kind": "synthetic_join",
+      "source_ids": [
+        "test-1003119935936341070",
+        "844424931167545-219-f"
+      ],
+      "reference_s": 10.56,
+      "spans": [
+        {
+          "start": 0.96,
+          "end": 4.32,
+          "language": "en",
+          "text": "however dide to the slow communication channels"
+        },
+        {
+          "start": 4.32,
+          "end": 7.68,
+          "language": "en",
+          "text": "styles in the west could lag behind by twenty five"
+        },
+        {
+          "start": 7.68,
+          "end": 9.6,
+          "language": "en",
+          "text": "to thirty years"
+        },
+        {
+          "start": 10.56,
+          "end": 11.04,
+          "language": "en",
+          "text": ""
+        },
+        {
+          "start": 11.04,
+          "end": 14.9485625,
+          "language": "bn",
+          "text": "তিন বল বাকি থাকতেই চার উইকেট হারিয়ে লক্ষ্যে পৌঁছে গেল"
+        }
+      ],
+      "changes": [
+        [
+          11.04,
+          "en",
+          "bn"
+        ]
+      ],
+      "within_half_second": true,
+      "word_errors": 5,
+      "words": 29,
+      "duration_s": 14.9485625
+    },
+    {
+      "id": "844424930785976-219-f",
+      "kind": "natural_hi_bn",
+      "spans": [
+        {
+          "start": 0.0,
+          "end": 7.3375,
+          "language": "bn",
+          "text": "সলমাননেরের পহেলা পেহেলা পেয়ার হ্য গানে দুর্দান্ত নেজে তুমুল গতিতে ভিডিও ছড়িয়েছে সোশ্যাল মিডিয়ায়"
+        }
+      ],
+      "changes": [],
+      "tp": 0,
+      "fp": 0,
+      "fn": 2,
+      "duration_s": 7.3375
+    },
+    {
+      "id": "844424930792645-188-m",
+      "kind": "natural_hi_bn",
+      "spans": [
+        {
+          "start": 0.0,
+          "end": 4.8994375,
+          "language": "bn",
+          "text": "আর শাহরুখ খানের দিলওয়ালে দুলহনিয়া লে যায়গে সিনেমা দেখেছিলেন"
+        }
+      ],
+      "changes": [],
+      "tp": 0,
+      "fp": 0,
+      "fn": 2,
+      "duration_s": 4.8994375
+    },
+    {
+      "id": "844424932339724-1174-m",
+      "kind": "natural_hi_bn",
+      "spans": [
+        {
+          "start": 0.0,
+          "end": 4.32,
+          "language": "bn",
+          "text": "লোকসভা ভোটের প্রচার পর্বে রাহুল গান্ধীর স্লোগান তুলেছিলেন"
+        },
+        {
+          "start": 4.32,
+          "end": 5.6656875,
+          "language": "hi",
+          "text": "चौकीदार चोर है"
+        }
+      ],
+      "changes": [
+        [
+          4.32,
+          "bn",
+          "hi"
+        ]
+      ],
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "duration_s": 5.6656875
+    },
+    {
+      "id": "844424931233748-278-m",
+      "kind": "natural_hi_bn",
+      "spans": [
+        {
+          "start": 0.0,
+          "end": 5.28,
+          "language": "bn",
+          "text": "কংগ্রেসের মুখপাত্র রণদীপ সিং সুরজেওয়ালা এরপরই টুইট করে লেখেন"
+        },
+        {
+          "start": 5.28,
+          "end": 7.175,
+          "language": "hi",
+          "text": "मोदी है तो सब है"
+        }
+      ],
+      "changes": [
+        [
+          5.28,
+          "bn",
+          "hi"
+        ]
+      ],
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "duration_s": 7.175
+    },
+    {
+      "id": "844424931064260-481-f",
+      "kind": "natural_hi_bn",
+      "spans": [
+        {
+          "start": 0.0,
+          "end": 3.9938125,
+          "language": "hi",
+          "text": "ऐसे में कांग्रेस एकला चलो का नारा दे सकती है"
+        }
+      ],
+      "changes": [],
+      "tp": 0,
+      "fp": 0,
+      "fn": 2,
+      "duration_s": 3.9938125
+    },
+    {
+      "id": "844424930554286-502-m",
+      "kind": "natural_hi_bn",
+      "spans": [
+        {
+          "start": 0.0,
+          "end": 5.3638125,
+          "language": "bn",
+          "text": "দুহাজার আঠারো সালেও বম্বে টকিজ দুই এবং সনে চিড়াইয়া ছবিতে দেখা যাবে ভূমিকে"
+        }
+      ],
+      "changes": [],
+      "tp": 0,
+      "fp": 0,
+      "fn": 2,
+      "duration_s": 5.3638125
+    }
+  ],
+  "elapsed_s": 90.53,
+  "probe_sha256": "e4b34f8fec877a28012077fdbe59af85d94320f8342675b81b2149f555699641",
+  "note": "Pilot only. English joins are concatenated different-speaker recordings; no natural Indian-English or telephone claim. Word errors include route and decode errors."
+}

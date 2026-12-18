@@ -5,7 +5,7 @@ class LocalMicrophone extends AudioWorkletProcessor {
     this.ratio = sampleRate / 16000;
     this.remaining = this.ratio;
     this.sum = 0;
-    this.block = new Int16Array(1920);
+    this.block = new Int16Array(320); // 20 ms capture clock at 16 kHz
     this.count = 0;
     this.peak = 0;
     this.running = true;

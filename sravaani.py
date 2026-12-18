@@ -1,15 +1,53 @@
 """CPU inference with the official SraVaani 1.0 ONNX encoder and CTC head."""
 from pathlib import Path
+from functools import lru_cache
+import json
 import unicodedata
 
 import numpy as np
 import onnxruntime as ort
 import sentencepiece as spm
 
-from detector import Observation, RATE
+from detector import Observation, RATE, LANGUAGES
+
+
+@lru_cache(maxsize=1)
+def _mel_basis():
+    import librosa
+    matrix = librosa.filters.mel(sr=RATE, n_fft=512, n_mels=128)
+    matrix.flags.writeable = False
+    return matrix
+
+
+def speech_mel(audio):
+    """Reuse only fixed filter coefficients across crops and caller sessions."""
+    import librosa
+    spectrum = librosa.stft(audio, n_fft=512, win_length=400, hop_length=160,
+                            center=False, window="hann")
+    return np.einsum("...ft,mf->...mt", np.abs(spectrum) ** 2, _mel_basis(), optimize=True)
+
+
+def streaming_encoder(source):
+    """Use the prepared graph only for the base encoder it was built from."""
+    dest = source.parent / "stream-int8"
+    try:
+        if json.loads((dest / "source.json").read_text()) == encoder_identity(source):
+            if (dest / "encoder.onnx").is_file() and (dest / "encoder.onnx.data").is_file():
+                return dest / "encoder.onnx"
+    except (OSError, ValueError):
+        pass
+    return source
+
+
+def encoder_identity(source):
+    stat = source.stat()
+    return {"size": stat.st_size, "mtime_ns": stat.st_mtime_ns}
 
 
 def token_in_language(piece, language):
+    if language == "en":
+        return all(unicodedata.category(c)[0] not in ("L", "M")
+                   or "LATIN" in unicodedata.name(c, "") for c in unicodedata.normalize("NFC", piece))
     low, high = {"hi": (0x0900, 0x097F), "bn": (0x0980, 0x09FF)}[language]
     for char in piece:
         if unicodedata.category(char)[0] in ("L", "M") and not low <= ord(char) <= high:
@@ -18,12 +56,20 @@ def token_in_language(piece, language):
 
 
 class SraVaani:
-    def __init__(self, model_dir, threads=4):
+    word_spotter = None
+
+    def __init__(self, model_dir, threads=4, *, streaming=False):
         root = Path(model_dir)
         options = ort.SessionOptions()
         options.intra_op_num_threads = threads
-        # Avoid large graph-rewrite copies of the 1.7 GB encoder on a laptop.
+        encoder = root / "encoder-sravaani.onnx"
         options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_DISABLE_ALL
+        if streaming:
+            options.add_session_config_entry("session.intra_op.allow_spinning", "0")
+            original = encoder
+            encoder = streaming_encoder(original)
+            options.graph_optimization_level = (ort.GraphOptimizationLevel.ORT_ENABLE_BASIC if encoder == original
+                                                else ort.GraphOptimizationLevel.ORT_ENABLE_EXTENDED)
         options.enable_cpu_mem_arena = False
         self.sp = spm.SentencePieceProcessor(model_file=str(root / "tokenizer.model"))
         self.blank = self.sp.get_piece_size()
@@ -34,29 +80,25 @@ class SraVaani:
             if not letters or self.sp.is_control(idx) or self.sp.is_unknown(idx) or self.sp.is_byte(idx):
                 self.scripts.append(None)
             else:
-                self.scripts.append(next((lang for lang in ("hi", "bn") if token_in_language(piece, lang)), "other"))
+                self.scripts.append(next((lang for lang in LANGUAGES if token_in_language(piece, lang)), "other"))
         self.allowed = {}
-        for lang in ("hi", "bn"):
+        for lang in LANGUAGES:
             ids = [idx for idx in range(self.blank)
                    if not (self.sp.is_control(idx) or self.sp.is_unknown(idx) or self.sp.is_byte(idx))
                    and token_in_language(self.sp.id_to_piece(idx), lang)]
             self.allowed[lang] = np.array([*ids, self.blank])
-        self.encoder = ort.InferenceSession(str(root / "encoder-sravaani.onnx"), options,
+        self.encoder = ort.InferenceSession(str(encoder), options,
                                             providers=["CPUExecutionProvider"])
         self.ctc = ort.InferenceSession(str(root / "ctc-sravaani.onnx"), options,
                                         providers=["CPUExecutionProvider"])
 
     def emissions(self, pcm):
-        import librosa
-
         audio = np.frombuffer(pcm, dtype="<i2").astype("float32") / 32768
         if not audio.size:
             return np.empty((0, self.blank + 1), dtype=np.float32)
         if audio.size < 512:
             audio = np.pad(audio, (0, 512 - audio.size))
-        mel = librosa.feature.melspectrogram(y=audio, sr=RATE, n_fft=512, win_length=400,
-                                             hop_length=160, n_mels=128, center=False,
-                                             window="hann", power=2.0)
+        mel = speech_mel(audio)
         logmel = np.log(mel + 2**-24).astype("float32")
         features = (logmel - logmel.mean(axis=1, keepdims=True)) / (logmel.std(axis=1, keepdims=True) + 1e-5)
         encoded, length = self.encoder.run(None, {"audio_signal": features[None],
@@ -66,9 +108,10 @@ class SraVaani:
             raise ValueError("Tokenizer size does not match the CTC vocabulary")
         return scores
 
-    def timed_pieces(self, pcm, language, *, tail_context=b""):
+    def timed_pieces(self, pcm, language, *, tail_context=b"", scores=None):
         """Collapse repeats and estimate the center sample of each token's first CTC frame."""
-        scores = self.emissions(pcm)
+        if scores is None:
+            scores = self.emissions(pcm)
         if not len(scores):
             return []
         allowed = self.allowed[language]
@@ -91,7 +134,13 @@ class SraVaani:
         return [((2*int(i)+1)*samples//(2*len(scores)), int(prediction[i])) for i in frames]
 
     def transcribe(self, pcm, language, *, lead_in=b"", tail_context=b""):
-        pieces = self.timed_pieces(pcm, language, tail_context=tail_context)
+        scores = None
+        if self.word_spotter is not None:
+            scores = self.emissions(pcm)
+            matched = self.word_spotter.decode_match(scores, self.allowed[language])
+            if matched is not None:
+                return matched
+        pieces = self.timed_pieces(pcm, language, tail_context=tail_context, scores=scores)
         ids = [token for _, token in pieces]
         if lead_in and pieces and pieces[0][0] >= RATE // 2:
             # An isolated decode may drop speech at its left edge. Use context
@@ -144,7 +193,7 @@ class SraVaaniLanguageID:
             return Observation(False)
         if recent < RATE // 4:
             return Observation(True)
-        votes = {"hi": 0, "bn": 0, "other": 0}
+        votes = dict.fromkeys((*LANGUAGES, "other"), 0)
         ids = self.model.emissions(pcm).argmax(axis=1)
         for i, idx in enumerate(ids):
             if idx == self.model.blank or (i and ids[i-1] == idx):
@@ -155,5 +204,5 @@ class SraVaaniLanguageID:
         total = sum(votes.values())
         if total < 3:
             return Observation(True)
-        first, second, _ = sorted(votes, key=votes.get, reverse=True)
+        first, second = sorted(votes, key=votes.get, reverse=True)[:2]
         return Observation(True, first, votes[first] / total, (votes[first] - votes[second]) / total)

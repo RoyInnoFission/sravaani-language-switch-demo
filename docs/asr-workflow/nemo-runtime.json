@@ -1,0 +1,45 @@
+{
+ "time": "2026-12-18T11:59:03+0530",
+ "default_terms_file": "assets/context-terms.txt",
+ "default_term_count": 0,
+ "default_spotter_active": false,
+ "full_nemo_importable": false,
+ "encoder_file": "models/sravaani_onnx/stream-int8/encoder.onnx",
+ "ctc_file": "models/sravaani_onnx/ctc-sravaani.onnx",
+ "providers": [
+  "CPUExecutionProvider"
+ ],
+ "checks": [
+  {
+   "frames": 47,
+   "matched": true,
+   "terms": [
+    "आपके"
+   ]
+  },
+  {
+   "frames": 31,
+   "matched": false,
+   "terms": []
+  }
+ ],
+ "isolated_test": {
+  "recording": "hi-0003",
+  "term": "आपके",
+  "spotter_calls": 2,
+  "hit_calls": 1,
+  "decoders": [
+   "ctc-ws",
+   "language_conditioned"
+  ],
+  "tagged_terms": [
+   "आपके"
+  ]
+ },
+ "tokenizer_control_passed": true,
+ "empty_control_passed": true,
+ "seconds": 5.58,
+ "default_file_unchanged": [
+  "# UTF-8. Add one preferred word or phrase per line, then restart the ASR worker."
+ ]
+}

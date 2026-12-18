@@ -2,8 +2,8 @@
 const clips = JSON.parse(document.getElementById("recordings").textContent);
 const el = id => document.getElementById(id);
 const audio = el("audio");
-const names = {bn: "Bengali", hi: "Hindi"};
-const nativeNames = {bn: "বাংলা", hi: "हिन्दी"};
+const names = {bn: "Bengali", hi: "Hindi", en: "English"};
+const nativeNames = {bn: "বাংলা", hi: "हिन्दी", en: "English"};
 const fmt = seconds => seconds.toFixed(3);
 let clip, route, activeIndex = -2, frame = 0, pendingSeek = null;
 
@@ -90,7 +90,7 @@ function drawWave() {
     const peak = Math.max(...clip.peaks.slice(index, stop)) / 255;
     const t = (i + 0.5) * clip.duration / count;
     const span = route.spans.find(s => s.start_s <= t && t < s.end_s);
-    ctx.fillStyle = span ? ({bn:"#99dec3", hi:"#ffca88"}[span.language] || "#a2b5ad") : "#7c968a";
+    ctx.fillStyle = span ? ({bn:"#99dec3", hi:"#ffca88", en:"#a7caff"}[span.language] || "#a2b5ad") : "#7c968a";
     const height = Math.max(2, Math.sqrt(peak) * h * 0.88);
     ctx.fillRect(i * w / count, (h - height) / 2, Math.max(1, w / count - 1), height);
   }
@@ -147,7 +147,7 @@ function drawSwitches() {
   rows.sort((a,b) => (a.expected ?? a.actual) - (b.expected ?? b.actual));
   const table = node("table", undefined, "switch-list");
   const head = table.createTHead().insertRow();
-  for (const name of ["Switch", "Ref. (s)", "Det. (s)", "Timing"]) head.append(node("th", name));
+  for (const name of ["Language change", "Marked time", "Detected time", "Timing"]) head.append(node("th", name));
   const body = table.createTBody();
   for (const r of rows) {
     const tr = body.insertRow();

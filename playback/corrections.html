@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Microphone · Word corrections</title>
+<style>
+*{box-sizing:border-box}body{font:17px/1.55 "Segoe UI",sans-serif;color:#17392f;background:#f4f7f3;margin:0}
+main{max-width:690px;margin:9vh auto;padding:28px}h1{font-size:clamp(32px,6vw,52px);line-height:1.08;letter-spacing:-.045em;margin:0}
+section{background:white;padding:24px;border:1px solid #cbd8cf;border-radius:12px;margin-top:24px}button{background:#195947;color:white;border:0;border-radius:8px;font:inherit;font-weight:600;padding:12px 22px;cursor:pointer}button.recording{background:#883b30}
+meter{margin:0 8px;vertical-align:middle}small{display:block;color:#526d60;font-size:14px}ul{padding:0;list-style:none}li{font-size:25px;padding:10px 0;border-bottom:1px solid #dce5de}h2{margin:0;font-size:22px}#micStatus[data-error=true]{color:#922e28}
+</style>
+<body data-corrections><main><h1>Word corrections</h1>
+<p>Speak in Bengali, Hindi or English. Pause for one second to finish a turn. Each pair shows the original word and the decoder’s replacement.</p>
+<button id="micToggle"><span id="micButtonText">Start microphone</span></button>
+<meter id="micLevel" min="0" max="1" value="0" aria-label="Microphone level"></meter>
+<p id="micStatus" role="status">Microphone off</p>
+<section><h2>Changed words</h2><p id="empty">Start the microphone to test your voice.</p><ul id="changes" aria-live="polite"></ul><small id="micStage"></small></section>
+<div hidden><span id="micClock"></span><span id="micLag"></span><span id="micTurns"></span><span id="micCaption"></span></div>
+</main><script>const el = id => document.getElementById(id);</script><script src="/mic.js"></script></body></html>
