@@ -1,6 +1,12 @@
 # SraVaani ASR workflow
 
+![Current workflow in simple English](Workflow.png)
+
+Read the [simple explanation of every box](Simple%20guide.md) and the [accuracy and test report](../ACCURACY-2026-12-18.md). The diagram shows the available paths. Optional paths are not all enabled together. NeMo's extra word check is off with the default empty word list.
+
 [Open the interactive diagram](Workflow.html) · [Overview SVG](workflow.svg) · [NeMo SVG](nemo.svg) · [Source inventory](file-inventory.json)
+
+GitHub previews the PNG above. Download the diagram folder to use the interactive HTML locally. The source inventory below is a dated review snapshot, not a current count or fingerprint of every file after later publication changes.
 
 This snapshot describes the local code on 18 December 2026. The inventory reads and indexes 281 first-party files, including 269 Python files and 40,206 source lines. It includes the ASR repository, its tests and tools, gateway source and tests, workspace preparation scripts and the current website launcher. Runtime-critical functions were inspected separately. Third-party environments, generated histories, recordings, training corpora and binary model content are outside the source review. File hashes, definitions, imports and line numbers are recorded in the inventory.
 

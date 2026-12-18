@@ -1,6 +1,12 @@
 # Hindi, Bengali and English call-language switching
 
-The latest local progress is documented in [the December 18 progress report](docs/PROGRESS-2026-12-18.md). It includes the [plain English workflow diagrams](docs/asr-workflow/Workflow.html), optional caller verification, live metadata and a microphone-only launcher.
+The latest local progress is documented in [the December 18 progress report](docs/PROGRESS-2026-12-18.md). Read the [workflow and simple explanations](docs/asr-workflow/Workflow.md) and [accuracy report with before-and-after results](docs/ACCURACY-2026-12-18.md).
+
+![ASR workflow explained in simple English](docs/asr-workflow/Workflow.png)
+
+The project is ready for supervised testing. Reliable caller filtering and the requested accuracy targets remain unmet or unverified. The latest code check passed 178 tests. Those tests check program behavior, not the percentage of real calls handled correctly. See the accuracy report for the measured results, test conditions and remaining failures. The diagram's NeMo word-list check is off with the default empty list.
+
+The [interactive diagram](docs/asr-workflow/Workflow.html) can be downloaded with its folder and opened locally. GitHub displays the HTML source rather than running this page.
 
 After provisioning the required pretrained model files, run `python prepare_runtime_profiles.py` and `python run_live_test.py --open`. Direct microphone mode displays speech without requiring voice enrollment. See the progress report for measured limitations.
 

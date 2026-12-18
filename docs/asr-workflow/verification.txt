@@ -178,6 +178,6 @@ test_worker_confirms_a_rejected_endpoint_without_any_words_for_the_gateway (test
 test_worker_reports_no_speech_for_entire_quiet_stream (test_turn_routing.RoutingTests.test_worker_reports_no_speech_for_entire_quiet_stream) ... ok
 
 ----------------------------------------------------------------------
-Ran 178 tests in 2.446s
+Ran 178 tests in 1.428s
 
 OK

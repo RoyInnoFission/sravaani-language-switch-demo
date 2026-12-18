@@ -1,0 +1,6 @@
+{
+  "source": "outputs/enroll-1218/stress.log",
+  "description": "Wrong enrollment stress controls using excerpts from the same 150-call comparison. Not independent live-call error rates.",
+  "chronological_wrong_openings": {"before": 634, "after": 654, "trials": 22350},
+  "caller_opening_then_agent": {"before": 2, "after": 12, "trials": 298}
+}

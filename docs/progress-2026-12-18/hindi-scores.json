@@ -1,0 +1,26 @@
+{
+ "n": 36,
+ "groups": 8,
+ "before": {
+  "words": 473,
+  "wordErrors": 76,
+  "WER": 16.07,
+  "chars": 1581,
+  "charErrors": 129,
+  "CER": 8.16,
+  "exact": 7
+ },
+ "after": {
+  "words": 473,
+  "wordErrors": 73,
+  "WER": 15.43,
+  "chars": 1581,
+  "charErrors": 130,
+  "CER": 8.22,
+  "exact": 7
+ },
+ "better": 4,
+ "worse": 1,
+ "changed": 11,
+ "route": 0
+}

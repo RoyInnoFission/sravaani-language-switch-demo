@@ -1,0 +1,70 @@
+{
+ "lab0": {
+  "guard": {
+   "primary": 5,
+   "exact": 1,
+   "hits": 61,
+   "words": 70,
+   "mixed": 30,
+   "possible": 40,
+   "background": 0,
+   "drafts": 61,
+   "other": 1,
+   "duet": 0,
+   "pause": [
+    1,
+    2
+   ]
+  },
+  "trial": {
+   "primary": 3,
+   "exact": 0,
+   "hits": 38,
+   "words": 70,
+   "mixed": 1,
+   "possible": 40,
+   "background": 0,
+   "drafts": 59,
+   "other": 1,
+   "duet": 0,
+   "pause": [
+    0,
+    1
+   ]
+  }
+ },
+ "lab1": {
+  "guard": {
+   "primary": 5,
+   "exact": 1,
+   "hits": 61,
+   "words": 70,
+   "mixed": 30,
+   "possible": 40,
+   "background": 0,
+   "drafts": 9,
+   "other": 1,
+   "duet": 0,
+   "pause": [
+    1,
+    1
+   ]
+  },
+  "trial": {
+   "primary": 5,
+   "exact": 0,
+   "hits": 60,
+   "words": 70,
+   "mixed": 16,
+   "possible": 40,
+   "background": 0,
+   "drafts": 5,
+   "other": 1,
+   "duet": 0,
+   "pause": [
+    1,
+    1
+   ]
+  }
+ }
+}
