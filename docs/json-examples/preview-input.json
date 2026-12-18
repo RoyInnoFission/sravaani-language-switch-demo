@@ -1,0 +1,26 @@
+{
+  "text": "আপনি এই বার্তা পাবেন আমি উইন্ডোজ রস্ ব্যবহার করছি তাই এ বলবে যে windows vis the account is deactivated on your system",
+  "route": {
+    "id": 3,
+    "language": "bn",
+    "leader": "bn",
+    "counts": {
+      "bn": 13,
+      "hi": 0,
+      "en": 9,
+      "unknown": 0
+    },
+    "words": 22,
+    "percent": {
+      "bn": 59.09,
+      "hi": 0.0,
+      "en": 40.91,
+      "unknown": 0.0
+    },
+    "score_pct": 59.09,
+    "threshold_pct": 58.19,
+    "decisive": true,
+    "speech_wpm": 161,
+    "transcript": "আপনি এই বার্তা পাবেন আমি উইন্ডোজ রস্ ব্যবহার করছি তাই এ বলবে যে windows vis the account is deactivated on your system"
+  }
+}

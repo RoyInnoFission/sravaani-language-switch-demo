@@ -1,0 +1,632 @@
+{
+  "before": {
+    "total": 99,
+    "overall": {
+      "unfinished": 36,
+      "open_at_1500ms": 2,
+      "open_at_2000ms": 0,
+      "complete": 36,
+      "ended_by_1200ms": 36,
+      "ended_by_1850ms": 36,
+      "endpoint_ms": [
+        968,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1032
+      ],
+      "median_endpoint_ms": 1000,
+      "paced_final_ms": [
+        1893,
+        1608,
+        1897,
+        1624,
+        1563,
+        1795
+      ],
+      "median_paced_final_ms": 1710,
+      "pairs": 18,
+      "separated": 18
+    },
+    "languages": {
+      "ben": {
+        "unfinished": 12,
+        "open_at_1500ms": 0,
+        "open_at_2000ms": 0,
+        "complete": 12,
+        "ended_by_1200ms": 12,
+        "ended_by_1850ms": 12,
+        "endpoint_ms": [
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000
+        ],
+        "median_endpoint_ms": 1000,
+        "paced_final_ms": [
+          1624,
+          1795
+        ],
+        "median_paced_final_ms": 1710,
+        "pairs": 6,
+        "separated": 6
+      },
+      "hin": {
+        "unfinished": 12,
+        "open_at_1500ms": 0,
+        "open_at_2000ms": 0,
+        "complete": 12,
+        "ended_by_1200ms": 12,
+        "ended_by_1850ms": 12,
+        "endpoint_ms": [
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000
+        ],
+        "median_endpoint_ms": 1000,
+        "paced_final_ms": [
+          1608,
+          1563
+        ],
+        "median_paced_final_ms": 1585,
+        "pairs": 6,
+        "separated": 6
+      },
+      "eng": {
+        "unfinished": 12,
+        "open_at_1500ms": 2,
+        "open_at_2000ms": 0,
+        "complete": 12,
+        "ended_by_1200ms": 12,
+        "ended_by_1850ms": 12,
+        "endpoint_ms": [
+          968,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1032
+        ],
+        "median_endpoint_ms": 1000,
+        "paced_final_ms": [
+          1893,
+          1897
+        ],
+        "median_paced_final_ms": 1895,
+        "pairs": 6,
+        "separated": 6
+      }
+    },
+    "pauses": {
+      "MTG_32000-natural-pause-00": true,
+      "MTG_32000-inserted-pause-0.7": true,
+      "MTG_32000-inserted-pause-1.3": false,
+      "MTG_32006-inserted-pause-0.7": true,
+      "MTG_32006-inserted-pause-1.3": false,
+      "MTG_32183-inserted-pause-0.7": true,
+      "MTG_32183-inserted-pause-1.3": false,
+      "MTG_32022-inserted-pause-0.7": true,
+      "MTG_32022-inserted-pause-1.3": true
+    }
+  },
+  "trial": {
+    "total": 99,
+    "overall": {
+      "unfinished": 36,
+      "open_at_1500ms": 31,
+      "open_at_2000ms": 26,
+      "complete": 36,
+      "ended_by_1200ms": 32,
+      "ended_by_1850ms": 33,
+      "endpoint_ms": [
+        688,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        752,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1700,
+        1920,
+        2395,
+        2630
+      ],
+      "median_endpoint_ms": 720,
+      "paced_final_ms": [
+        1771,
+        1256,
+        1897,
+        8670,
+        10253,
+        10946
+      ],
+      "median_paced_final_ms": 5284,
+      "pairs": 18,
+      "separated": 16
+    },
+    "languages": {
+      "ben": {
+        "unfinished": 12,
+        "open_at_1500ms": 8,
+        "open_at_2000ms": 5,
+        "complete": 12,
+        "ended_by_1200ms": 8,
+        "ended_by_1850ms": 9,
+        "endpoint_ms": [
+          720,
+          720,
+          720,
+          720,
+          1000,
+          1000,
+          1000,
+          1000,
+          1700,
+          1920,
+          2395,
+          2630
+        ],
+        "median_endpoint_ms": 1000,
+        "paced_final_ms": [
+          8670,
+          10946
+        ],
+        "median_paced_final_ms": 9808,
+        "pairs": 6,
+        "separated": 4
+      },
+      "hin": {
+        "unfinished": 12,
+        "open_at_1500ms": 11,
+        "open_at_2000ms": 10,
+        "complete": 12,
+        "ended_by_1200ms": 12,
+        "ended_by_1850ms": 12,
+        "endpoint_ms": [
+          720,
+          720,
+          720,
+          720,
+          720,
+          720,
+          720,
+          720,
+          720,
+          720,
+          1000,
+          1000
+        ],
+        "median_endpoint_ms": 720,
+        "paced_final_ms": [
+          1256,
+          10253
+        ],
+        "median_paced_final_ms": 5754,
+        "pairs": 6,
+        "separated": 6
+      },
+      "eng": {
+        "unfinished": 12,
+        "open_at_1500ms": 12,
+        "open_at_2000ms": 11,
+        "complete": 12,
+        "ended_by_1200ms": 12,
+        "ended_by_1850ms": 12,
+        "endpoint_ms": [
+          688,
+          720,
+          720,
+          720,
+          720,
+          720,
+          720,
+          720,
+          720,
+          752,
+          1000,
+          1000
+        ],
+        "median_endpoint_ms": 720,
+        "paced_final_ms": [
+          1771,
+          1897
+        ],
+        "median_paced_final_ms": 1834,
+        "pairs": 6,
+        "separated": 6
+      }
+    },
+    "pauses": {
+      "MTG_32000-natural-pause-00": true,
+      "MTG_32000-inserted-pause-0.7": false,
+      "MTG_32000-inserted-pause-1.3": false,
+      "MTG_32006-inserted-pause-0.7": true,
+      "MTG_32006-inserted-pause-1.3": true,
+      "MTG_32183-inserted-pause-0.7": true,
+      "MTG_32183-inserted-pause-1.3": false,
+      "MTG_32022-inserted-pause-0.7": true,
+      "MTG_32022-inserted-pause-1.3": true
+    }
+  },
+  "after": {
+    "total": 99,
+    "overall": {
+      "unfinished": 36,
+      "open_at_1500ms": 33,
+      "open_at_2000ms": 25,
+      "complete": 36,
+      "ended_by_1200ms": 35,
+      "ended_by_1850ms": 35,
+      "endpoint_ms": [
+        688,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        752,
+        800,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1200,
+        1920
+      ],
+      "median_endpoint_ms": 720,
+      "paced_final_ms": [
+        9643,
+        6125,
+        8701,
+        12055,
+        9904,
+        10858
+      ],
+      "median_paced_final_ms": 9774,
+      "pairs": 18,
+      "separated": 18
+    },
+    "paired_baseline_ms": [
+      7038,
+      6011,
+      8208,
+      11206,
+      9576,
+      9445
+    ],
+    "paired_baseline_median_ms": 8826,
+    "languages": {
+      "ben": {
+        "unfinished": 12,
+        "open_at_1500ms": 9,
+        "open_at_2000ms": 5,
+        "complete": 12,
+        "ended_by_1200ms": 11,
+        "ended_by_1850ms": 11,
+        "endpoint_ms": [
+          720,
+          720,
+          720,
+          720,
+          800,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1200,
+          1920
+        ],
+        "median_endpoint_ms": 1000,
+        "paced_final_ms": [
+          12055,
+          10858
+        ],
+        "median_paced_final_ms": 11456,
+        "pairs": 6,
+        "separated": 6
+      },
+      "hin": {
+        "unfinished": 12,
+        "open_at_1500ms": 12,
+        "open_at_2000ms": 10,
+        "complete": 12,
+        "ended_by_1200ms": 12,
+        "ended_by_1850ms": 12,
+        "endpoint_ms": [
+          720,
+          720,
+          720,
+          720,
+          720,
+          720,
+          720,
+          720,
+          720,
+          720,
+          1000,
+          1000
+        ],
+        "median_endpoint_ms": 720,
+        "paced_final_ms": [
+          6125,
+          9904
+        ],
+        "median_paced_final_ms": 8014,
+        "pairs": 6,
+        "separated": 6
+      },
+      "eng": {
+        "unfinished": 12,
+        "open_at_1500ms": 12,
+        "open_at_2000ms": 10,
+        "complete": 12,
+        "ended_by_1200ms": 12,
+        "ended_by_1850ms": 12,
+        "endpoint_ms": [
+          688,
+          720,
+          720,
+          720,
+          720,
+          720,
+          720,
+          720,
+          720,
+          752,
+          1000,
+          1000
+        ],
+        "median_endpoint_ms": 720,
+        "paced_final_ms": [
+          9643,
+          8701
+        ],
+        "median_paced_final_ms": 9172,
+        "pairs": 6,
+        "separated": 6
+      }
+    },
+    "pauses": {
+      "MTG_32000-natural-pause-00": true,
+      "MTG_32000-inserted-pause-0.7": true,
+      "MTG_32000-inserted-pause-1.3": true,
+      "MTG_32006-inserted-pause-0.7": true,
+      "MTG_32006-inserted-pause-1.3": true,
+      "MTG_32183-inserted-pause-0.7": true,
+      "MTG_32183-inserted-pause-1.3": true,
+      "MTG_32022-inserted-pause-0.7": true,
+      "MTG_32022-inserted-pause-1.3": true
+    }
+  },
+  "paired_timing": {
+    "after": {
+      "rows": [
+        {
+          "id": "0016920a-93fd-4351-87db-a81abb527cfb",
+          "language": "eng",
+          "before_ms": 7038,
+          "after_ms": 9643,
+          "same_final_text": true
+        },
+        {
+          "id": "003d8a0b-086f-44b9-aff9-9f39fbbf6fbd",
+          "language": "hin",
+          "before_ms": 6011,
+          "after_ms": 6125,
+          "same_final_text": true
+        },
+        {
+          "id": "00641c7b-8154-4673-8b34-dd1bfd11d449",
+          "language": "eng",
+          "before_ms": 8208,
+          "after_ms": 8701,
+          "same_final_text": true
+        },
+        {
+          "id": "0098a0e9-ba87-4b5b-abfe-b4e6517d1d53",
+          "language": "ben",
+          "before_ms": 11206,
+          "after_ms": 12055,
+          "same_final_text": true
+        },
+        {
+          "id": "00eaa820-f99e-416c-9eb8-e57bb9b4d6ca",
+          "language": "hin",
+          "before_ms": 9576,
+          "after_ms": 9904,
+          "same_final_text": true
+        },
+        {
+          "id": "0188bf67-ceaf-4356-8a1d-8b6822e8670a",
+          "language": "ben",
+          "before_ms": 9445,
+          "after_ms": 10858,
+          "same_final_text": true
+        }
+      ],
+      "before_median_ms": 8826.5,
+      "after_median_ms": 9773.5
+    },
+    "catchup": {
+      "rows": [
+        {
+          "id": "0016920a-93fd-4351-87db-a81abb527cfb",
+          "language": "eng",
+          "before_ms": 7830,
+          "after_ms": 8683,
+          "same_final_text": true
+        },
+        {
+          "id": "003d8a0b-086f-44b9-aff9-9f39fbbf6fbd",
+          "language": "hin",
+          "before_ms": 5759,
+          "after_ms": 5002,
+          "same_final_text": true
+        },
+        {
+          "id": "00641c7b-8154-4673-8b34-dd1bfd11d449",
+          "language": "eng",
+          "before_ms": 8660,
+          "after_ms": 6534,
+          "same_final_text": true
+        },
+        {
+          "id": "0098a0e9-ba87-4b5b-abfe-b4e6517d1d53",
+          "language": "ben",
+          "before_ms": 11034,
+          "after_ms": 9178,
+          "same_final_text": true
+        },
+        {
+          "id": "00eaa820-f99e-416c-9eb8-e57bb9b4d6ca",
+          "language": "hin",
+          "before_ms": 8907,
+          "after_ms": 5226,
+          "same_final_text": true
+        },
+        {
+          "id": "0188bf67-ceaf-4356-8a1d-8b6822e8670a",
+          "language": "ben",
+          "before_ms": 9873,
+          "after_ms": 6660,
+          "same_final_text": true
+        }
+      ],
+      "before_median_ms": 8783.5,
+      "after_median_ms": 6597.0
+    }
+  },
+  "site_check": {
+    "clip": "MTG_32006-inserted-pause-1.3",
+    "packets": 60,
+    "turns": 1,
+    "final_events": 1,
+    "pause": {
+      "wait_ms": 2110,
+      "cue": "unfinished",
+      "speech_wpm": 262,
+      "pace_wpm": 262,
+      "completion_score": 0.4219
+    },
+    "details": {
+      "last_speech_s": 5.536,
+      "endpoint_s": 8.086,
+      "reason": "pause",
+      "audio_after_speech_ms": 2550,
+      "clock": "input_audio",
+      "received_through_s": 8.16,
+      "audio_beyond_endpoint_ms": 74,
+      "pause_policy": {
+        "wait_ms": 2550,
+        "cue": "unfinished",
+        "speech_wpm": 210,
+        "pace_wpm": 210,
+        "completion_score": 0.0099
+      },
+      "speech_wpm": 211
+    }
+  },
+  "unit_tests_passed": 190
+}

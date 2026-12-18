@@ -94,7 +94,7 @@ class LiveCaption:
         self.agreed = agreed
         self.text = text
 
-    def update(self, pcm, regions, *, prepared, fixed, language):
+    def update(self, pcm, regions, *, prepared, fixed, language, catching_up=False):
         if not regions:
             return None
         self.seen = len(pcm)
@@ -110,8 +110,11 @@ class LiveCaption:
                 self._show(prepared, prepared=True)
             self.last = end
         elif not regions[-1].get("tentative"):
+            # Keep the first draft and every prepared pause. Under sustained
+            # CPU pressure, do fewer optional redraws of the same speech.
+            interval = 3 * HOP if catching_up and self.text else HOP
             due = start + self.FIRST if self.last is None else max(
-                self.last, regions[-1]["start"]) + HOP
+                self.last, regions[-1]["start"]) + interval
             if end >= due:
                 self.last = end
                 try:

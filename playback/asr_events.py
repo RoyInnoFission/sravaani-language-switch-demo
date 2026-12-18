@@ -193,7 +193,9 @@ class AsrEvents:
             extra = round((received - endpoint) * 1000)
         return {"last_speech_s": last, "endpoint_s": endpoint, "reason": turn.get("reason"),
                 "audio_after_speech_ms": gap, "clock": "input_audio",
-                "received_through_s": received, "audio_beyond_endpoint_ms": extra}
+                "received_through_s": received, "audio_beyond_endpoint_ms": extra,
+                **({"pause_policy": turn["pause_policy"]} if turn.get("pause_policy") else {}),
+                **({"speech_wpm": turn["speech_wpm"]} if turn.get("speech_wpm") else {})}
 
     def publish(self, result, processing_ms, audio_ms):
         self.touched = time.monotonic()

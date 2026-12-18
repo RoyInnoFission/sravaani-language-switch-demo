@@ -1,0 +1,900 @@
+{
+  "comparison": {
+    "baseline": {
+      "done": {
+        "n": 36,
+        "pass": 10,
+        "miss_ids": [
+          4,
+          6,
+          8,
+          21,
+          23,
+          24,
+          28,
+          30,
+          37,
+          47,
+          63,
+          67,
+          77,
+          82,
+          87,
+          95,
+          96,
+          99,
+          108,
+          119,
+          137,
+          145,
+          147,
+          151,
+          179,
+          235
+        ],
+        "single_final": 36,
+        "word_errors": 84,
+        "ref_words": 306,
+        "wer_pct": 27.45,
+        "endpoint_ms": {
+          "median": 720.0,
+          "p95": 1000.0,
+          "max": 2000.0
+        },
+        "delivery_ms": {
+          "median": 1032.3,
+          "p95": 1339.6,
+          "max": 2360.5
+        }
+      },
+      "open": {
+        "n": 57,
+        "pass": 31,
+        "miss_ids": [
+          18,
+          33,
+          48,
+          60,
+          65,
+          70,
+          73,
+          79,
+          81,
+          102,
+          115,
+          121,
+          127,
+          135,
+          139,
+          152,
+          154,
+          163,
+          180,
+          189,
+          206,
+          213,
+          266,
+          558,
+          686,
+          753
+        ],
+        "above_1500ms": 35,
+        "word_errors": 97,
+        "ref_words": 421,
+        "wer_pct": 23.04,
+        "endpoint_ms": {
+          "median": 2060.0,
+          "p95": 2518.0,
+          "max": 2950.0
+        }
+      },
+      "natural": {
+        "n": 14,
+        "pass": 13,
+        "miss_ids": [
+          299
+        ]
+      },
+      "extended": {
+        "n": 14,
+        "pass": 3,
+        "miss_ids": [
+          105,
+          131,
+          234,
+          247,
+          299,
+          351,
+          423,
+          487,
+          532,
+          665,
+          798
+        ]
+      },
+      "separate": {
+        "n": 18,
+        "pass": 18,
+        "miss_ids": []
+      }
+    },
+    "first_revision": {
+      "done": {
+        "n": 36,
+        "pass": 28,
+        "miss_ids": [
+          4,
+          21,
+          30,
+          51,
+          82,
+          99,
+          108,
+          235
+        ],
+        "single_final": 36,
+        "word_errors": 83,
+        "ref_words": 306,
+        "wer_pct": 27.12,
+        "endpoint_ms": {
+          "median": 640.0,
+          "p95": 2242.8,
+          "max": 2500.0
+        },
+        "delivery_ms": {
+          "median": 767.6,
+          "p95": 2513.5,
+          "max": 2942.9
+        }
+      },
+      "open": {
+        "n": 57,
+        "pass": 50,
+        "miss_ids": [
+          18,
+          65,
+          102,
+          115,
+          127,
+          189,
+          213
+        ],
+        "above_1500ms": 51,
+        "word_errors": 97,
+        "ref_words": 421,
+        "wer_pct": 23.04,
+        "endpoint_ms": {
+          "median": 2160.0,
+          "p95": 2598.0,
+          "max": 2950.0
+        }
+      },
+      "natural": {
+        "n": 14,
+        "pass": 11,
+        "miss_ids": [
+          299,
+          351,
+          798
+        ]
+      },
+      "extended": {
+        "n": 14,
+        "pass": 5,
+        "miss_ids": [
+          105,
+          131,
+          234,
+          299,
+          351,
+          487,
+          532,
+          665,
+          798
+        ]
+      },
+      "separate": {
+        "n": 18,
+        "pass": 15,
+        "miss_ids": [
+          51,
+          82,
+          99
+        ]
+      }
+    },
+    "second_revision": {
+      "done": {
+        "n": 36,
+        "pass": 32,
+        "miss_ids": [
+          4,
+          30,
+          51,
+          235
+        ],
+        "single_final": 36,
+        "word_errors": 82,
+        "ref_words": 306,
+        "wer_pct": 26.8,
+        "endpoint_ms": {
+          "median": 640.0,
+          "p95": 720.0,
+          "max": 2395.0
+        },
+        "delivery_ms": {
+          "median": 690.2,
+          "p95": 1364.2,
+          "max": 2650.8
+        }
+      },
+      "open": {
+        "n": 57,
+        "pass": 57,
+        "miss_ids": [],
+        "above_1500ms": 57,
+        "word_errors": 98,
+        "ref_words": 421,
+        "wer_pct": 23.28,
+        "endpoint_ms": {
+          "median": 2170.0,
+          "p95": 2598.0,
+          "max": 2950.0
+        }
+      },
+      "natural": {
+        "n": 14,
+        "pass": 12,
+        "miss_ids": [
+          351,
+          798
+        ]
+      },
+      "extended": {
+        "n": 14,
+        "pass": 6,
+        "miss_ids": [
+          105,
+          131,
+          234,
+          351,
+          487,
+          532,
+          665,
+          798
+        ]
+      },
+      "separate": {
+        "n": 18,
+        "pass": 17,
+        "miss_ids": [
+          51
+        ]
+      }
+    },
+    "onset_recheck": {
+      "natural": {
+        "n": 14,
+        "pass": 14,
+        "miss_ids": []
+      },
+      "extended": {
+        "n": 14,
+        "pass": 6,
+        "miss_ids": [
+          105,
+          131,
+          234,
+          351,
+          487,
+          532,
+          665,
+          798
+        ]
+      },
+      "separate": {
+        "n": 18,
+        "pass": 17,
+        "miss_ids": [
+          51
+        ]
+      }
+    },
+    "current": {
+      "done": {
+        "n": 36,
+        "pass": 31,
+        "miss_ids": [
+          6,
+          23,
+          51,
+          147,
+          235
+        ],
+        "single_final": 36,
+        "word_errors": 82,
+        "ref_words": 306,
+        "wer_pct": 26.8,
+        "endpoint_ms": {
+          "median": 640.0,
+          "p95": 720.0,
+          "max": 2395.0
+        },
+        "delivery_ms": {
+          "median": 792.3,
+          "p95": 1490.7,
+          "max": 2744.3
+        }
+      },
+      "open": {
+        "n": 57,
+        "pass": 57,
+        "miss_ids": [],
+        "above_1500ms": 57,
+        "word_errors": 98,
+        "ref_words": 421,
+        "wer_pct": 23.28,
+        "endpoint_ms": {
+          "median": 2170.0,
+          "p95": 2598.0,
+          "max": 2950.0
+        }
+      },
+      "natural": {
+        "n": 14,
+        "pass": 14,
+        "miss_ids": []
+      },
+      "extended": {
+        "n": 14,
+        "pass": 6,
+        "miss_ids": [
+          105,
+          131,
+          234,
+          351,
+          487,
+          532,
+          665,
+          798
+        ]
+      },
+      "separate": {
+        "n": 18,
+        "pass": 17,
+        "miss_ids": [
+          51
+        ]
+      }
+    }
+  },
+  "development": {
+    "baseline": {
+      "done": {
+        "n": 12,
+        "pass": 1,
+        "miss_ids": [
+          0,
+          12,
+          27,
+          41,
+          62,
+          76,
+          89,
+          106,
+          133,
+          146,
+          171
+        ],
+        "single_final": 12,
+        "word_errors": 19,
+        "ref_words": 98,
+        "wer_pct": 19.39,
+        "endpoint_ms": {
+          "median": 720.0,
+          "p95": 1560.2,
+          "max": 2245.0
+        },
+        "delivery_ms": {
+          "median": 1073.6,
+          "p95": 2087.0,
+          "max": 2852.8
+        }
+      },
+      "open": {
+        "n": 19,
+        "pass": 5,
+        "miss_ids": [
+          13,
+          57,
+          71,
+          88,
+          104,
+          124,
+          150,
+          162,
+          197,
+          207,
+          232,
+          526,
+          568,
+          720
+        ],
+        "above_1500ms": 9,
+        "word_errors": 33,
+        "ref_words": 145,
+        "wer_pct": 22.76,
+        "endpoint_ms": {
+          "median": 1200.0,
+          "p95": 2124.5,
+          "max": 2255.0
+        }
+      }
+    },
+    "first_revision": {
+      "done": {
+        "n": 12,
+        "pass": 10,
+        "miss_ids": [
+          76,
+          89
+        ],
+        "single_final": 12,
+        "word_errors": 19,
+        "ref_words": 98,
+        "wer_pct": 19.39,
+        "endpoint_ms": {
+          "median": 640.0,
+          "p95": 1384.7,
+          "max": 2295.0
+        },
+        "delivery_ms": {
+          "median": 777.4,
+          "p95": 1853.1,
+          "max": 2734.7
+        }
+      },
+      "open": {
+        "n": 19,
+        "pass": 19,
+        "miss_ids": [],
+        "above_1500ms": 19,
+        "word_errors": 33,
+        "ref_words": 145,
+        "wer_pct": 22.76,
+        "endpoint_ms": {
+          "median": 2160.0,
+          "p95": 2345.5,
+          "max": 2395.0
+        }
+      }
+    },
+    "second_revision": {
+      "done": {
+        "n": 12,
+        "pass": 11,
+        "miss_ids": [
+          89
+        ],
+        "single_final": 12,
+        "word_errors": 19,
+        "ref_words": 98,
+        "wer_pct": 19.39,
+        "endpoint_ms": {
+          "median": 640.0,
+          "p95": 1384.7,
+          "max": 2295.0
+        },
+        "delivery_ms": {
+          "median": 699.7,
+          "p95": 1656.5,
+          "max": 2663.7
+        }
+      },
+      "open": {
+        "n": 19,
+        "pass": 19,
+        "miss_ids": [],
+        "above_1500ms": 19,
+        "word_errors": 33,
+        "ref_words": 145,
+        "wer_pct": 22.76,
+        "endpoint_ms": {
+          "median": 2160.0,
+          "p95": 2345.5,
+          "max": 2395.0
+        }
+      }
+    },
+    "onset_recheck": {},
+    "current": {
+      "done": {
+        "n": 12,
+        "pass": 11,
+        "miss_ids": [
+          89
+        ],
+        "single_final": 12,
+        "word_errors": 19,
+        "ref_words": 98,
+        "wer_pct": 19.39,
+        "endpoint_ms": {
+          "median": 640.0,
+          "p95": 1384.7,
+          "max": 2295.0
+        },
+        "delivery_ms": {
+          "median": 743.9,
+          "p95": 1785.7,
+          "max": 2984.7
+        }
+      },
+      "open": {
+        "n": 19,
+        "pass": 19,
+        "miss_ids": [],
+        "above_1500ms": 19,
+        "word_errors": 33,
+        "ref_words": 145,
+        "wer_pct": 22.76,
+        "endpoint_ms": {
+          "median": 2160.0,
+          "p95": 2345.5,
+          "max": 2395.0
+        }
+      }
+    }
+  },
+  "follow_up": {
+    "baseline": {
+      "done": {
+        "n": 20,
+        "pass": 3,
+        "miss_ids": [
+          15,
+          54,
+          85,
+          97,
+          125,
+          153,
+          164,
+          176,
+          186,
+          201,
+          221,
+          240,
+          273,
+          308,
+          320,
+          347,
+          404
+        ],
+        "single_final": 20,
+        "word_errors": 52,
+        "ref_words": 186,
+        "wer_pct": 27.96,
+        "endpoint_ms": {
+          "median": 720.0,
+          "p95": 1030.5,
+          "max": 1610.0
+        },
+        "delivery_ms": {
+          "median": 1038.0,
+          "p95": 1390.9,
+          "max": 2012.5
+        }
+      },
+      "continuation": {
+        "n": 30,
+        "kept": 7,
+        "miss_ids": [
+          38,
+          46,
+          49,
+          126,
+          182,
+          210,
+          217,
+          227,
+          257,
+          272,
+          343,
+          384,
+          388,
+          421,
+          450,
+          501,
+          522,
+          527,
+          595,
+          642,
+          668,
+          709,
+          800
+        ],
+        "kept_with_aligned_word_on_both_sides": 5,
+        "word_errors": 120,
+        "ref_words": 386,
+        "wer_pct": 31.09
+      }
+    },
+    "onset_recheck": {
+      "done": {
+        "n": 20,
+        "pass": 16,
+        "miss_ids": [
+          15,
+          85,
+          201,
+          221
+        ],
+        "single_final": 20,
+        "word_errors": 52,
+        "ref_words": 186,
+        "wer_pct": 27.96,
+        "endpoint_ms": {
+          "median": 640.0,
+          "p95": 2173.2,
+          "max": 2425.0
+        },
+        "delivery_ms": {
+          "median": 731.3,
+          "p95": 2553.2,
+          "max": 2761.3
+        }
+      },
+      "continuation": {
+        "n": 30,
+        "kept": 23,
+        "miss_ids": [
+          38,
+          46,
+          210,
+          343,
+          522,
+          642,
+          800
+        ],
+        "kept_with_aligned_word_on_both_sides": 21,
+        "word_errors": 111,
+        "ref_words": 386,
+        "wer_pct": 28.76
+      }
+    },
+    "current": {
+      "done": {
+        "n": 20,
+        "pass": 15,
+        "miss_ids": [
+          15,
+          176,
+          186,
+          221,
+          404
+        ],
+        "single_final": 20,
+        "word_errors": 52,
+        "ref_words": 186,
+        "wer_pct": 27.96,
+        "endpoint_ms": {
+          "median": 640.0,
+          "p95": 746.4,
+          "max": 2160.0
+        },
+        "delivery_ms": {
+          "median": 792.4,
+          "p95": 1154.3,
+          "max": 2652.2
+        }
+      },
+      "continuation": {
+        "n": 30,
+        "kept": 27,
+        "miss_ids": [
+          46,
+          210,
+          800
+        ],
+        "kept_with_aligned_word_on_both_sides": 25,
+        "word_errors": 113,
+        "ref_words": 386,
+        "wer_pct": 29.27
+      }
+    }
+  },
+  "talk_show": {
+    "baseline": {
+      "done": {
+        "n": 20,
+        "pass": 2,
+        "miss_ids": [
+          12,
+          14,
+          18,
+          20,
+          23,
+          32,
+          38,
+          39,
+          44,
+          46,
+          52,
+          56,
+          59,
+          65,
+          75,
+          79,
+          91,
+          126
+        ],
+        "single_final": 20,
+        "word_errors": 28,
+        "ref_words": 133,
+        "wer_pct": 21.05,
+        "endpoint_ms": {
+          "median": 720.0,
+          "p95": 1626.3,
+          "max": 1840.0
+        },
+        "delivery_ms": {
+          "median": 1136.8,
+          "p95": 1941.2,
+          "max": 2176.3
+        }
+      },
+      "continuation": {
+        "n": 20,
+        "kept": 6,
+        "miss_ids": [
+          33,
+          40,
+          41,
+          51,
+          54,
+          57,
+          69,
+          71,
+          81,
+          96,
+          97,
+          116,
+          140,
+          148
+        ],
+        "kept_with_aligned_word_on_both_sides": 6,
+        "word_errors": 57,
+        "ref_words": 239,
+        "wer_pct": 23.85
+      }
+    },
+    "current": {
+      "done": {
+        "n": 20,
+        "pass": 17,
+        "miss_ids": [
+          44,
+          79,
+          91
+        ],
+        "single_final": 20,
+        "word_errors": 28,
+        "ref_words": 133,
+        "wer_pct": 21.05,
+        "endpoint_ms": {
+          "median": 640.0,
+          "p95": 2268.7,
+          "max": 2340.0
+        },
+        "delivery_ms": {
+          "median": 754.9,
+          "p95": 2620.4,
+          "max": 2767.1
+        }
+      },
+      "continuation": {
+        "n": 20,
+        "kept": 14,
+        "miss_ids": [
+          41,
+          51,
+          54,
+          57,
+          96,
+          148
+        ],
+        "kept_with_aligned_word_on_both_sides": 14,
+        "word_errors": 56,
+        "ref_words": 239,
+        "wer_pct": 23.43
+      }
+    }
+  },
+  "protocol": "../benchmarks/BENGALI-PAUSES.md",
+  "source_sha256": {
+    "playback/turn_routing.py": "c36d7cae48cc2cd6ad9821ab366d37d7cc60a930a6358a669cc0394bcf419af5",
+    "playback/bengali_final.py": "ee3779925dab246bdc3e9c03d361f3040c64337eeaa67c6d2b486b5015029a5b",
+    "playback/speaking_pace.py": "0ffe92ac3ef40810fe4db88c5d6ef7b5f5c686fba7119be2dead22dfdb329560",
+    "playback/final_reading.py": "5e38e0cafc16136c02e20a0a5bf21c149e95fdd000e701589e3825af33c204fe"
+  },
+  "notes": [
+    "The comparison and follow-up panels informed development. The talk-show panel was held back until the current version.",
+    "Current results come from full streaming replays of all panels. Onset recheck repeats only the joined and natural cases on the first comparison.",
+    "Different case definitions and sources make pooling misleading. Each miss ID refers to a zero-based source index, using the first file for pairs.",
+    "Done pass counts nonempty automatic single finals delivered in under one second after estimated speech end. Open pass is strictly more than two seconds of waiting.",
+    "source_sha256 records original test-machine bytes. source_lf_sha256 uses repository LF line endings."
+  ],
+  "website_http": [
+    {
+      "i": 151,
+      "j": null,
+      "finals": 1,
+      "held": 0,
+      "initial_pause": null,
+      "final_policy": {
+        "wait_ms": 640,
+        "cue": "bn_complete",
+        "speech_wpm": 134,
+        "pace_wpm": 134,
+        "completion_score": 0.986
+      },
+      "delivery_ms": 730
+    },
+    {
+      "i": 28,
+      "j": null,
+      "finals": 1,
+      "held": 0,
+      "initial_pause": null,
+      "final_policy": {
+        "wait_ms": 640,
+        "cue": "bn_complete",
+        "speech_wpm": 208,
+        "pace_wpm": 208,
+        "completion_score": 0.9865
+      },
+      "delivery_ms": 659
+    },
+    {
+      "i": 59,
+      "j": null,
+      "finals": 1,
+      "held": 0,
+      "initial_pause": null,
+      "final_policy": {
+        "wait_ms": 640,
+        "cue": "bn_complete",
+        "speech_wpm": 139,
+        "pace_wpm": 139,
+        "completion_score": 0.9885
+      },
+      "delivery_ms": 735
+    },
+    {
+      "i": 182,
+      "j": 361,
+      "finals": 1,
+      "held": 0,
+      "initial_pause": {
+        "wait_ms": 2270,
+        "cue": "bn_uncertain",
+        "speech_wpm": 146,
+        "pace_wpm": 146,
+        "completion_score": 0.7652
+      },
+      "final_policy": {
+        "wait_ms": 2715,
+        "cue": "bn_continuation",
+        "speech_wpm": 155,
+        "pace_wpm": 155,
+        "completion_score": 0.9574
+      },
+      "delivery_ms": 3382
+    }
+  ],
+  "source_lf_sha256": {
+    "playback/turn_routing.py": "c36d7cae48cc2cd6ad9821ab366d37d7cc60a930a6358a669cc0394bcf419af5",
+    "playback/bengali_final.py": "ee3779925dab246bdc3e9c03d361f3040c64337eeaa67c6d2b486b5015029a5b",
+    "playback/speaking_pace.py": "207d4c90e300d8225f6208a5c27021d3de5d6a8aff075f5e54a008bda8ce0d4f",
+    "playback/final_reading.py": "5e38e0cafc16136c02e20a0a5bf21c149e95fdd000e701589e3825af33c204fe"
+  }
+}

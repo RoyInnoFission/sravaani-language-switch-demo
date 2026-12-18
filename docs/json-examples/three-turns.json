@@ -1,0 +1,143 @@
+[
+  {
+    "transcription": {
+      "schema_version": 1,
+      "turn_id": 1,
+      "text": "পাঠকদের প্রতিক্রিয়া কেমন ছিল",
+      "final": true,
+      "roman_bangla": "pathokoder protikri kemon chhil"
+    },
+    "asr_metadata": {
+      "schema_version": 1,
+      "turn_id": 1,
+      "language": "bn",
+      "language_changed": false,
+      "language_mix_pct": {
+        "bn": 100.0,
+        "hi": 0.0,
+        "en": 0.0,
+        "unknown": 0.0
+      },
+      "accepted": true,
+      "end_of_turn": {
+        "last_speech_s": 1.888,
+        "endpoint_s": 2.528,
+        "reason": "pause",
+        "audio_after_speech_ms": 640,
+        "clock": "input_audio",
+        "received_through_s": 2.56,
+        "audio_beyond_endpoint_ms": 32,
+        "pause_policy": {
+          "wait_ms": 640,
+          "cue": "bn_complete",
+          "speech_wpm": 134,
+          "pace_wpm": 134,
+          "completion_score": 0.986
+        },
+        "speech_wpm": 135
+      },
+      "asr_speed": {
+        "speech_ms": 1780,
+        "input_audio_ms": 2560.0,
+        "processing_ms": 1694,
+        "basis": "stream_packets_since_last_boundary",
+        "real_time_factor": 0.662
+      },
+      "metadata_revision": 2
+    }
+  },
+  {
+    "transcription": {
+      "schema_version": 1,
+      "turn_id": 2,
+      "text": "do you think we can conclude this",
+      "final": true,
+      "roman_bangla": null
+    },
+    "asr_metadata": {
+      "schema_version": 1,
+      "turn_id": 2,
+      "language": "en",
+      "language_changed": true,
+      "language_mix_pct": {
+        "bn": 0.0,
+        "hi": 0.0,
+        "en": 100.0,
+        "unknown": 0.0
+      },
+      "accepted": true,
+      "end_of_turn": {
+        "last_speech_s": 4.896,
+        "endpoint_s": 6.997,
+        "reason": "pause",
+        "audio_after_speech_ms": 2101,
+        "clock": "input_audio",
+        "received_through_s": 7.04,
+        "audio_beyond_endpoint_ms": 43,
+        "pause_policy": {
+          "wait_ms": 2101,
+          "cue": "likely_unfinished",
+          "speech_wpm": 193,
+          "pace_wpm": 170,
+          "completion_score": 0.0241
+        },
+        "speech_wpm": 194
+      },
+      "asr_speed": {
+        "speech_ms": 2160,
+        "input_audio_ms": 4480.0,
+        "processing_ms": 2031,
+        "basis": "stream_packets_since_last_boundary",
+        "real_time_factor": 0.453
+      },
+      "metadata_revision": 2
+    }
+  },
+  {
+    "transcription": {
+      "schema_version": 1,
+      "turn_id": 3,
+      "text": "इस टिटोरियर में हम निम्न करना सीखेंगे",
+      "final": true,
+      "roman_bangla": null
+    },
+    "asr_metadata": {
+      "schema_version": 1,
+      "turn_id": 3,
+      "language": "hi",
+      "language_changed": true,
+      "language_mix_pct": {
+        "bn": 0.0,
+        "hi": 100.0,
+        "en": 0.0,
+        "unknown": 0.0
+      },
+      "accepted": true,
+      "end_of_turn": {
+        "last_speech_s": 9.621,
+        "endpoint_s": 11.762,
+        "reason": "pause",
+        "audio_after_speech_ms": 2141,
+        "clock": "input_audio",
+        "received_through_s": 11.84,
+        "audio_beyond_endpoint_ms": 78,
+        "pause_policy": {
+          "wait_ms": 2141,
+          "cue": "likely_unfinished",
+          "speech_wpm": 168,
+          "pace_wpm": 162,
+          "completion_score": 0.0292
+        },
+        "speech_wpm": 169
+      },
+      "asr_speed": {
+        "speech_ms": 2480,
+        "input_audio_ms": 4800.0,
+        "processing_ms": 1338,
+        "basis": "stream_packets_since_last_boundary",
+        "real_time_factor": 0.279
+      },
+      "metadata_revision": 2
+    }
+  }
+]

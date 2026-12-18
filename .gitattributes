@@ -4,3 +4,4 @@
 *.wav binary
 *.npz binary
 *.cmd text eol=crlf
+docs/json-examples/llm-request-wire.json -text

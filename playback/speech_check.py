@@ -14,6 +14,7 @@ import onnxruntime as ort
 from playback.caller_isolation import CallerIsolation, CallerReference, isolation_available
 from playback.voice_fusion import VoiceEncoder, VoicePrint, anchor_similarity, combine, original
 from playback.telephone_verifier import load_verifier
+from playback.speaking_pace import SpeakingPace
 
 RATE = 16000
 MIN_PROBE = 3 * RATE // 5
@@ -447,6 +448,7 @@ class CallerIdentity:
     """Keep a call-scoped reference fixed after two consistent foreground turns."""
 
     def __init__(self, *, isolate_caller=True, verifier=None):
+        self.speaking_pace = SpeakingPace()
         self.verifier = verifier
         self.reference = self.provisional = None
         self.confirmation = None

@@ -1,0 +1,106 @@
+# Pausing to think in SraVaani
+
+When you stop in the middle of a thought, the live caption can stay open. The website waits for the rest of the sentence before it sends a completed turn to Conversation preview. A clear ending can close sooner. Once a turn has been sent, later words start a new turn.
+
+## Results on this laptop
+
+The same 99 replays ran before the change, in an intermediate trial and with the revised pause rules. The improvements are largest on unfinished speech. Three unfinished Bengali examples closed too early and one complete Bengali example took 1.92 seconds to close.
+
+| Test | Original | Intermediate | Revised |
+| --- | ---: | ---: | ---: |
+| Unfinished, open beyond 1.5 seconds | 2/36 | 31/36 | 33/36 |
+| Unfinished, open beyond 2 seconds | 0/36 | 26/36 | 25/36 |
+| Finished, closed within 1.2 seconds | 36/36 | 32/36 | 35/36 |
+| Separate replies kept separate | 18/18 | 16/18 | 18/18 |
+| Median wait after a completed reply | 1,000 ms | 720 ms | 720 ms |
+
+The eight inserted English pauses improved from 5/8 to 8/8 kept together. The single natural gap stayed together in both versions. The inserted pauses were added to four recorded sentences. A single turn can still contain recognition errors.
+
+| Revised results | Open after 1.5 s | Open after 2 s | Finished by 1.2 s | Separate pairs |
+| --- | ---: | ---: | ---: | ---: |
+| English, human | 12/12 | 10/12 | 12/12 | 6/6 |
+| Hindi, synthetic | 12/12 | 10/12 | 12/12 | 6/6 |
+| Bengali, synthetic | 9/12 | 5/12 | 11/12 | 6/6 |
+
+These samples are too small to establish 98% reliability. The three-second examples use controlled speech regions and supplied draft words in automated tests. The labeled audio clips separately check how well the spoken cues survive recognition. A slow speaking rate can increase the wait on an ambiguous pause. This study does not isolate the contribution of pace from the other changes.
+
+### Time to final text
+
+The endpoint timer measures silence on the audio clock. Users also wait for the computer to finish recognition. This laptop fell behind real time on battery. In the first, separate baseline run the six paced clips had a median of 1.71 s to final text. Processing slowed considerably during the session. Only compare timings within the same paired run.
+
+| Alternating paired run, six clips | Original median | Updated median |
+| --- | ---: | ---: |
+| Adaptive endpoint before caption optimization | 8.83 s | 9.77 s |
+| Adaptive endpoint with fewer draft refreshes under load | 8.78 s | 6.60 s |
+
+The final paired run improved the median by about 25%. Five clips got faster. One English example took 8.68 s instead of 7.83 s. Final words matched the original on all six clips. The result still falls short of conversational speed. The harness always supplies 160 ms packets, even under backlog. The actual browser can combine queued packets. These measurements exclude rendering, the phone gateway and bot response generation. [See the underlying measurements](adaptive-pause-results.json).
+
+The running microphone website also passed a local HTTP and event-stream replay. A recorded English example with an inserted 1.3-second pause arrived in 60 packets. The site kept the turn open and returned one final transcript event with a pace estimate. This test bypassed the physical microphone. The automated suite passed 190 tests.
+
+## What the caller sees
+
+Start a new recording in Direct microphone mode. Say “Let me think”, wait about two seconds and continue with “Friday morning works for me”. The page should show “Still listening” during the pause and one completed reply afterwards. Try “একটু ভাবি … কাল সকালে আসব” and “एक मिनट … कल सुबह आऊँगा” as well. Then finish a short sentence, wait for its turn number to appear and start a new request.
+
+**Speaking pace** estimates words per minute during detected speech. Quiet gaps are measured separately. Short replies and implausible word counts do not replace the estimate. Recognition mistakes can affect the estimate. It describes the microphone stream in Direct mode, where any audible voice can influence it. With the caller filter on, only accepted voice matches outside playback update the shared caller history. Restarting the microphone clears the history. Phone streams using the same guarded caller identity share it.
+
+## How the wait is chosen
+
+- [Pipecat Smart Turn v3.2](https://github.com/pipecat-ai/smart-turn) listens to up to the last eight seconds of the current turn. The local CPU model is [pinned by revision](https://huggingface.co/pipecat-ai/smart-turn-v3/tree/f766f81d3cfdf7737ac64aad813d91bbfd56bf93), under BSD-2-Clause. Run `python -m playback.smart_turn` once in the project environment. The installer verifies SHA-256. The server never downloads a model on a live request. Use `SRAVAANI_SMART_TURN=off` before starting to use only wording and timing.
+- A draft is prepared during silence. An unfinished phrase, a filler, a repeated start or a request to wait can override a confident audio prediction. The model score is a cue, not a calibrated accuracy estimate. Pauses remain reversible until an endpoint is committed.
+- At least three words and 900 ms of detected speech are needed for a new speed estimate. The history keeps 70% of the prior rate and 30% of the latest usable rate. During a pause the current draft gets 60% weight when history is available. Earlier gaps that were followed by speech also count. A slower delivery can add up to 400 ms to a probable hesitation. Frequent long pauses can add up to 440 ms. The combined wait is capped at four seconds.
+- A likely complete reply can finish after 720 ms. Explicit short confirmations can still finish after 550 ms when the gateway asks for one. Structured fields keep their special handling. A clear request to wait gets 3.3–4 seconds. Stopping the microphone explicitly flushes the current turn. A confirmed speaker change can still take priority.
+- The browser shows a draft and an estimate. A finished reply includes `speech_wpm` when measurable. The details event records `end_of_turn.pause_policy` for a timed close. Its planned wait starts from detected speech end. The model and the UI can still take more time. Guarded streams withhold the live pace estimate until acceptance.
+- For a likely complete, unguarded English or Hindi reply, the existing final decoder can start during silence once its usual audio context is present. A single background job is allowed. New speech invalidates the result. An already-running job can finish, but the old text cannot be sent for the new draft. No action or LLM request is started early.
+
+This combines techniques described in [LiveKit's dynamic endpointing documentation](https://docs.livekit.io/agents/logic/turns/turn-detector/), [Raux and Eskenazi on dialogue timing](https://www.cs.cmu.edu/~antoine/papers/raux_sigdial08.pdf) and [Chang et al. on pauses and disfluency](https://www.isca-archive.org/interspeech_2022/chang22_interspeech.pdf). The timing rules and thresholds are local engineering choices.
+
+## How to read the test
+
+The old implementation was at `7f99993d95cacf0ee0d113c0f37747c872a251b8`. The new implementation runs locally with Smart Turn enabled. Each comparison uses the same audio in 160 ms packets, a new automatic TurnStream with browser preview and the same final speech decoders. The recognizer never receives the labels. One intermediate trial informed the final rules, so this is a development comparison.
+
+- [Pipecat Smart Turn test data](https://huggingface.co/datasets/pipecat-ai/smart-turn-data-v3.1-test) is published under CC BY 4.0. In source order from the first shard, take the first 12 finished and 12 unfinished recordings per language lasting 1–7 seconds, restricting English to non-synthetic audio. The selected Bengali and Hindi examples are synthetic. These labels describe the end of a clip. They do not identify the exact time someone decided to speak again.
+- For each clip append four seconds of silence. Estimate the last voice time once with the same offline speech detector in both runs. Measure whether exactly one timed output stays open beyond 1.5 or 2 seconds for unfinished clips, and whether it closes by 1.2 or 1.85 seconds for finished ones. Allow up to 200 ms of early timing difference in the finished test. Missing outputs and extra turns fail. This is a timing proxy. No transcript correctness is implied.
+- Join successive pairs of labeled complete clips within a language, with 1.3 seconds of added silence. Require exactly two timed turns with the first boundary before the second file starts. The pairs reuse the individual clips.
+- Separately replay the [earlier NOTSOFAR cases](GOLD-EVAL-2026-12-18.md) with actual speech after the pause. Require one timed turn that ends after speech resumes. Four English meeting excerpts have 0.7 and 1.3 seconds of added silence. One excerpt has a naturally occurring annotated gap.
+- For the first two complete clips per language, stream at real time and measure when the final transcript returns from the local ASR, relative to the same estimated speech end. Other clips run unpaced. Browser rendering, physical microphone capture, speaker checks, LLM and synthesized replies are outside this measurement. No percentage here establishes reliability on live telephone calls.
+
+## Reproduction
+
+Use the [gold evaluation setup](../benchmarks/gold_eval/README.md) for the NOTSOFAR cases and standard model assets. Put [the first Pipecat shard](https://huggingface.co/datasets/pipecat-ai/smart-turn-data-v3.1-test/resolve/22b4ec796d222da74beac14245603fba7653ac3f/data/train-00000-of-00009.parquet) at `.local-demo/turn-eval/test.parquet`. Preparation uses pyarrow and checks the file hash. The evaluation uses the local audio only.
+
+```powershell
+python benchmarks/turn_eval.py prepare
+python -m playback.smart_turn
+python benchmarks/turn_eval.py after
+python benchmarks/turn_eval.py score after
+python benchmarks/turn_eval.py catchup --paced-only
+python benchmarks/turn_eval.py timing catchup
+python -m unittest discover
+```
+
+Use a new output tag for each run. For the comparison, run the same harness against the baseline code with tag `before`, then score with `python benchmarks/turn_eval.py score before after`. Keep the runtime and assets identical apart from the pause update. Do not overwrite old predictions.
+
+For paired timing, put an unmodified LF copy of `playback/turn_routing.py` from the baseline commit at `.local-demo/turn-eval/baseline_turn_routing.py` before launching the updated run. The harness checks its hash. It runs both stream implementations on the same loaded model, alternating which version goes first across the six paced examples. The original implementation uses its ordinary final pass. The updated one can prepare a final reading in the background. The separate original run is still used for all boundary metrics.
+
+The full boundary comparison preceded a further caption optimization. The follow-up timing run uses the same six clips with that optimization enabled. When accumulated processing time exceeds the incoming audio budget by 320 ms, optional draft redraws slow from every 480 ms of speech to every 1.44 seconds. The first caption and pause drafts are still prepared normally. No audio is dropped. Caption redraws are independent of turn acceptance and final text.
+
+## Existing language handoff
+
+The microphone's `asr_metadata` event includes `language`, `language_changed` and `language_mix_pct`. The change flag compares established languages across accepted turns in that stream. It does not mark every switch within one sentence. The website timeline uses language spans for that.
+
+In Conversation preview, a completed, accepted turn goes to `/api/dialogue` as `{text, route}`. The server recalculates word votes, applies your reply preference, and includes a short instruction such as `Reply language: en` with the conversation and the caller's words. Direct microphone mode displays the transcript without sending it to the chat model.
+
+The phone worker returns `text`, `language`, `turn_route`, `spans` and `turns`. In automatic mode, when language evidence is available and the request goes to the model, the phone agent can add the following context. This example uses two Bengali and six English words.
+
+```json
+{
+  "current_turn_asr": {
+    "reply_language": "en",
+    "word_percent": {"bn": 25, "hi": 0, "en": 75, "unknown": 0},
+    "score_pct": 75,
+    "threshold_pct": 65.31
+  }
+}
+```
+
+Those percentages describe recognized words. They are not probabilities that the language is correct. A single English word does not necessarily switch a Bengali conversation. An explicit reply preference can override the word count. The pause update leaves this routing unchanged.

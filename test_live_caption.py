@@ -34,6 +34,19 @@ class TestLiveCaption(unittest.TestCase):
         self.asr.emissions.assert_called_once()
         self.assertEqual(self.tick(RATE + HOP)["agreed_words"], 1)
 
+    def test_catchup_keeps_onset_and_prepared_pause(self):
+        def update(n, prepared=None):
+            return self.view.update(np.zeros(n, "<i2"), [{"start": 0, "end": n}],
+                                    prepared=prepared, fixed="", language=None, catching_up=True)
+        self.assertEqual(update(RATE)["text"], "hello there")
+        update(RATE + HOP)
+        update(RATE + 2 * HOP)
+        self.asr.emissions.assert_called_once()
+        update(RATE + 3 * HOP)
+        self.assertEqual(self.asr.emissions.call_count, 2)
+        self.assertEqual(update(3 * RATE, "new words")["text"], "new words")
+        self.assertEqual(self.asr.emissions.call_count, 2)
+
     def test_vad_dropout_grace_is_bounded_and_uses_audio_clock(self):
         draft = self.tick(HOP, prepared="first word")
         self.assertEqual(self.view.missing_onset(HOP + 1), draft)

@@ -1,0 +1,2 @@
+# Scoring only. No ASR runtime dependency or model change.
+rapidfuzz==4.0.1

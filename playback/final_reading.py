@@ -1,9 +1,11 @@
-"""Bounded rescoring for short, single-script Hindi and English turns."""
+"""Shared speculative worker and final rescoring for Hindi and English."""
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 import logging
 from math import exp
 import os
-from threading import Lock
+from threading import BoundedSemaphore, Lock
+from types import SimpleNamespace
 import numpy as np
 from wordfreq import zipf_frequency
 from playback.ctc_search import compact_frames, prefix_decode
@@ -11,6 +13,8 @@ from playback.english_spellings import mixed_orthography
 from playback.turn_endpoint import STRUCTURED_FIELDS
 
 _lock = Lock()
+_early = ThreadPoolExecutor(max_workers=1, thread_name_prefix="early-final")
+_slot = BoundedSemaphore(1)
 _POLARITY = frozenset({"हाँ", "हां", "नहीं", "नही", "ना", "मत", "जी", "कभी", "बिना",
                        "yes", "no", "not", "never", "without", "cancel", "stop"})
 
@@ -71,6 +75,38 @@ def weight(word, language):
     if not word:
         return 1.
     return exp(-.36 * max(0., 3.75 - zipf_frequency(word, language)))
+
+
+def submit_early(fn, *args):
+    """Use the same single slot across all languages, with no backlog."""
+    if not _slot.acquire(blocking=False):
+        return None
+    try:
+        job = _early.submit(fn, *args)
+    except Exception:
+        _slot.release()
+        logging.exception("Early reading unavailable. Using normal final pass.")
+        return None
+    job.add_done_callback(lambda _: _slot.release())
+    return job
+
+
+def prepare_reading(stream, pcm, regions, rows, decision):
+    """Overlap existing final work with silence, never queue work behind another turn."""
+    lang = decision.get("language")
+    if (stream.speaker_guard or stream.fixed or stream.field or not stream.detect_language
+            or len(rows) != 1 or not regions or lang not in {"hi", "en"}):
+        return None
+    mode = os.getenv("SRAVAANI_" + lang.upper() + "_FINAL")
+    tail = {("en", "whisper"): 4000, ("hi", "precision"): 8000}.get((lang, mode))
+    end = regions[-1]["end"]
+    if (not tail or len(pcm) < end + tail or end > 12*16000 or
+            not single_script(rows[0]["text"], lang)):
+        return None
+    # Only these two rescoring paths use immutable audio and no stream caches.
+    # The stream may resume or finish while this worker is still running.
+    snapshot = SimpleNamespace(fixed=False, field=None, detect_language=True)
+    return submit_early(rescore, snapshot, pcm[:end+tail].copy(), regions, rows, decision)
 
 
 def rescore(stream, pcm, regions, rows, decision):

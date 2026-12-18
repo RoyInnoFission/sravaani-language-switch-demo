@@ -1,0 +1,47 @@
+{
+  "transcription": {
+    "schema_version": 1,
+    "turn_id": 3,
+    "text": "আপনি এই বার্তা পাবেন আমি উইন্ডোজ রস্ ব্যবহার করছি তাই এ বলবে যে windows vis the account is deactivated on your system",
+    "final": true,
+    "roman_bangla": "aponi ei barta paben ami uindoj rosh baebohar korchhi tai e bolobe je windows vis the account is deactivated on your system"
+  },
+  "asr_metadata": {
+    "schema_version": 1,
+    "turn_id": 3,
+    "language": "bn",
+    "language_changed": false,
+    "language_mix_pct": {
+      "bn": 59.09,
+      "hi": 0.0,
+      "en": 40.91,
+      "unknown": 0.0
+    },
+    "accepted": true,
+    "end_of_turn": {
+      "last_speech_s": 31.147,
+      "endpoint_s": 32.922,
+      "reason": "pause",
+      "audio_after_speech_ms": 1775,
+      "clock": "input_audio",
+      "received_through_s": 32.922,
+      "audio_beyond_endpoint_ms": 0,
+      "pause_policy": {
+        "wait_ms": 1775,
+        "cue": "likely_unfinished",
+        "speech_wpm": 161,
+        "pace_wpm": 145,
+        "completion_score": 0.4028
+      },
+      "speech_wpm": 161
+    },
+    "asr_speed": {
+      "speech_ms": 8180,
+      "input_audio_ms": 10639.0,
+      "processing_ms": 5646,
+      "basis": "stream_packets_since_last_boundary",
+      "real_time_factor": 0.531
+    },
+    "metadata_revision": 2
+  }
+}

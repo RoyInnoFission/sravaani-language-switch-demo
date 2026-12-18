@@ -2,6 +2,7 @@
 from itertools import groupby
 from math import sqrt
 import os
+from time import perf_counter
 import unicodedata
 
 import numpy as np
@@ -9,7 +10,7 @@ from threadpoolctl import ThreadpoolController
 
 from acoustic_classifier import decode_path
 from playback.english_spellings import ENGLISH_SPELLINGS, mixed_orthography
-from playback.final_reading import rescore
+from playback.final_reading import prepare_reading, rescore, submit_early
 from playback.ctc_search import compact_frames, english_word_weight, mixed_transcript
 from playback.roman_bangla import join_roman_bangla, roman_bangla
 from playback.raw_ctc import combine_raw_ctc, decode_raw_ctc
@@ -17,7 +18,9 @@ from playback.silence import SilenceTracker
 from playback.live_decoder import HOP, RATE, WIDTH, LiveModel, Stream
 from playback.live_caption import LiveCaption
 from playback import bengali, bengali_final
-from playback.turn_endpoint import COMPLETE_WAIT_MS, endpoint_pause_ms, shared_pause_ms
+from playback.turn_endpoint import endpoint_pause_ms, shared_pause_ms
+from playback.speaking_pace import BN_QUICK_MS, QUICK_END_MS, SpeakingPace, pace_wpm
+from playback import smart_turn
 from playback.caller_isolation import CallerIsolation
 
 LANGUAGES = ("bn", "hi", "en")
@@ -25,6 +28,17 @@ CORE = 8 * HOP
 CONTEXT = WIDTH // 2
 BLOCK_SAMPLES = ((30 * RATE + HOP - 1) // HOP) * HOP
 VAD_FRAME = 512
+
+
+def rising_at_cutoff(pcm, end):
+    """Give a possible new syllable time to meet the VAD's minimum duration."""
+    if end < 8 * VAD_FRAME or end > len(pcm):
+        return False
+    window = pcm[end-8*VAD_FRAME:end].astype(np.float32).reshape(8, VAD_FRAME)
+    power = np.mean(window * window, axis=1)
+    # Require a 9 dB rise over the local floor and at least about -45 dBFS.
+    # The test only delays a decision. It cannot establish speech by itself.
+    return bool(power[-1] > max(185**2, 8 * np.median(power[:6])))
 
 
 def turn_speech_regions(probabilities, audio_samples):
@@ -81,6 +95,7 @@ class TurnModel(LiveModel):
         self.vad_options.neg_threshold = 0.16
         from faster_whisper.vad import get_vad_model
         self.turn_vad = get_vad_model()
+        self.completion_model = smart_turn.load()
         english_word_weight("speech")  # Load the lexicon before the first microphone packet.
         bengali.word_weight("কথা")
 
@@ -167,6 +182,13 @@ class TurnStream(Stream):
                  field=None, expecting_short=False, speaker_guard=None, browser_preview=False):
         self.speech_check = speech_check
         self.speaker_guard = speaker_guard
+        history = getattr(getattr(speaker_guard, "identity", None), "speaking_pace", None)
+        self.pace = history if isinstance(history, SpeakingPace) else SpeakingPace()
+        self.pause_policy = None
+        self.completion_scores = {}
+        self.early_reading = None
+        self.early_bengali = None
+        self.proposal_pcm = None
         caller_audio = getattr(speaker_guard, "caller_audio", None)
         self.caller_audio = caller_audio if isinstance(caller_audio, CallerIsolation) else None
         # Keep the input clock aligned with the extractor's delayed output.
@@ -175,6 +197,7 @@ class TurnStream(Stream):
         self.input_samples = 0
         self.open_turn = False
         self.caption = LiveCaption(model.asr) if browser_preview else None
+        self.preview_backlog = 0.
         self.field = field
         self.expecting_short = expecting_short
         self.senior_events = senior_events
@@ -204,6 +227,7 @@ class TurnStream(Stream):
         self.seek_terms = True
         self.pause_samples = RATE
         self.held_pause_samples = RATE
+        self.held_policy = None
         self.measured_speech = self.damaged_speech = 0
         self.roman_readings = {}
 
@@ -380,7 +404,19 @@ class TurnStream(Stream):
         spotter = getattr(getattr(self.model, "asr", None), "word_spotter", None)
         prepare_terms = spotter is not None and (closing or len(pcm) - regions[-1]["end"] >= RATE * 9 // 20)
         if key != self.pause_key or (prepare_terms and not self.pause_terms_prepared):
+            self.discard_early_reading()
             end = regions[-1]["end"] + RATE//8
+            # Longer Bengali spans would otherwise run two full encoders in
+            # sequence. The previous route is only a scheduling hint. The
+            # actual draft, decision and pause must independently qualify.
+            if (not closing and self.route == "bn" and spotter is None
+                    and getattr(type(self.model), "bengali_precision", None) is bengali_final.recognize
+                    and end - regions[0]["start"] >= RATE * 5 // 2):
+                audio = self.bengali_snapshot(pcm, regions, BN_QUICK_MS * RATE // 1000)
+                if audio is not None:
+                    self.early_bengali = submit_early(bengali_final.decode, audio)
+                    if self.early_bengali is not None:
+                        self.proposal_pcm = audio
             saved = self.cells
             complete = max(0, (end - WIDTH//2 + HOP//2)//HOP)
             self.cells = saved[:complete]
@@ -399,15 +435,34 @@ class TurnStream(Stream):
             wait = endpoint_pause_ms(self.pause_result[0], field=self.field, expecting_short=self.expecting_short,
                                      internal_pauses_ms=gaps)
             evidence = self.endpoint_evidence(end, regions[-1]["end"])
+            speech_samples = sum(r["end"] - r["start"] for r in regions)
             if evidence is not None and self.field is None and not self.expecting_short:
                 trailing_blanks, token_margin = evidence
-                speech_samples = sum(r["end"] - r["start"] for r in regions)
                 word_count = sum(len(row["text"].split()) for row in self.pause_result[0])
                 last_burst_ms = (regions[-1]["end"] - regions[-1]["start"]) // 16 if gaps else None
                 wait = shared_pause_ms(wait, words=word_count, speech_ms=speech_samples // 16,
                                        trailing_blanks=trailing_blanks, token_margin=token_margin,
                                        last_burst_ms=last_burst_ms)
-            self.pause_samples = wait * RATE // 1000
+            # Score once, early in the silence. Never include a later onset in
+            # the audio, even when a packet already contains the next phrase.
+            score = None
+            model = getattr(self.model, "completion_model", None)
+            if (model is not None and not self.field and wait >= 1000
+                    and speech_samples >= RATE // 2 and self.pause_result[0]
+                    and not regions[-1].get("tentative")):
+                if key not in self.completion_scores and not closing:
+                    value = model(pcm[max(regions[0]["start"]-RATE//8, 0, end-8*RATE):end])
+                    self.completion_scores[key] = value if isinstance(value, float) else None
+                score = self.completion_scores.get(key)
+            self.pause_policy = self.pace.policy(
+                self.pause_result[0], self.measured_speech * 20 + speech_samples // 16,
+                gaps, wait, score, field=self.field)
+            self.pause_samples = self.pause_policy["wait_ms"] * RATE // 1000
+            if self.proposal_pcm is not None and (
+                    self.pause_policy["wait_ms"] != BN_QUICK_MS
+                    or self.pause_result[1].get("language") != "bn"
+                    or not bengali_final.eligible(self.pause_result[0])):
+                self.discard_early_reading()
             self.pause_key = key
             self.pause_terms_prepared = prepare_terms
         return self.pause_rows
@@ -442,11 +497,23 @@ class TurnStream(Stream):
                 gap = stop_sample - previous
                 # Most gaps are ordinary word boundaries. Only decode a draft
                 # inside a packet if that gap could actually close a turn.
-                if index and (gap >= RATE * COMPLETE_WAIT_MS // 1000 or (self.expecting_short and gap >= RATE * 55 // 100)
+                if index and (gap >= RATE * min(QUICK_END_MS, BN_QUICK_MS) // 1000 or (self.expecting_short and gap >= RATE * 55 // 100)
                               or index == len(regions) and gap >= RATE//8):
                     route = self.route
                     self.paused_candidates(pcm[:stop], regions[:index])
                     wait = self.pause_samples
+                    if (index == len(regions) and gap >= wait
+                            and self.pause_policy["cue"] != "bn_possible_onset"
+                            and (self.pause_policy["cue"] == "bn_complete"
+                                 or (2 * RATE <= wait < 4 * RATE
+                                     and self.pause_result[1].get("language") == "bn"))
+                            and rising_at_cutoff(pcm, previous - self.base + wait)):
+                        # Only once for this pause. Subsequent packets reuse
+                        # the revised policy or invalidate it on speech.
+                        wait = min(4 * RATE, wait + 4 * VAD_FRAME)
+                        self.pause_samples = wait
+                        self.pause_policy = dict(self.pause_policy, wait_ms=wait * 1000 // RATE,
+                                                 cue="bn_possible_onset")
                     if index < len(regions) and gap < wait:
                         self.route = route  # Speech continued inside this packet.
                 else:
@@ -517,8 +584,33 @@ class TurnStream(Stream):
         decision["conditioned_spans"] = sum(row["decoder"] == "language_conditioned" for row in selected)
         return selected, decision
 
-    def final_bengali_reading(self, pcm, regions, selected, decision):
-        """Only the accepted final turn can request a full-precision pass."""
+    def bengali_snapshot(self, pcm, regions, pause_samples):
+        """Prepare text privately during a probable ending. Never speculate on gated audio."""
+        if (self.speaker_guard or self.fixed or self.field or not self.detect_language
+                or not regions or pause_samples > RATE
+                or not getattr(type(self.model), "bengali_precision", None)
+                or os.environ.get("SRAVAANI_BENGALI_PRECISION", "1") == "0"
+                or any(r.get("tentative") for r in regions)):
+            return None
+        start = max(0, regions[0]["start"] - 2 * RATE)
+        end = regions[-1]["end"] + RATE // 8
+        padding = min(pause_samples, RATE * 4 // 5) - RATE // 8
+        if end > len(pcm) or not RATE // 3 <= end + padding - start <= 12 * RATE:
+            return None
+        # Match the draft's 125 ms of real right context. Supply silence for
+        # the rest of the prospective wait, never samples from a later onset.
+        return np.pad(pcm[start:end], (0, padding))
+
+    def prepare_bengali(self, pcm, regions, selected, decision):
+        if decision.get("language") != "bn" or not bengali_final.eligible(selected):
+            return None
+        audio = self.bengali_snapshot(pcm, regions, self.pause_samples)
+        if audio is None:
+            return None
+        return submit_early(self.model.bengali_precision, audio, " ".join(r["text"] for r in selected))
+
+    def final_bengali_reading(self, pcm, regions, selected, decision, *, use_prepared=False):
+        """Only publish the precision pass after a confirmed boundary."""
         if (not regions or self.fixed or not getattr(type(self.model), "bengali_precision", None)
                 or os.environ.get("SRAVAANI_BENGALI_PRECISION", "1") == "0"
                 or not bengali_final.eligible(selected) or all(r.get("tentative") for r in regions)):
@@ -528,7 +620,13 @@ class TurnStream(Stream):
         if not RATE // 3 <= end - start <= 12 * RATE:
             return None
         original = " ".join(r["text"] for r in selected)
-        text = self.model.bengali_precision(pcm[start:end], original)
+        if (use_prepared and self.early_bengali is not None and self.pause_result is not None
+                and selected is self.pause_result[0] and decision is self.pause_result[1]):
+            text = self.early_bengali.result()
+            if self.proposal_pcm is not None:
+                text = bengali_final.validate(self.proposal_pcm, text, original)
+        else:
+            text = self.model.bengali_precision(pcm[start:end], original)
         if not text:
             return None
         if text == original:
@@ -589,7 +687,17 @@ class TurnStream(Stream):
                         "conditioned_spans": sum(r.get("decoder") == "language_conditioned" for r in revised)}
         return revised, decision
 
+    def discard_early_reading(self):
+        self.proposal_pcm = None
+        if self.early_bengali is not None:
+            self.early_bengali.cancel()
+            self.early_bengali = None
+        if self.early_reading is not None:
+            self.early_reading.cancel()
+            self.early_reading = None
+
     def advance(self, n):
+        self.discard_early_reading()
         if self.caption:
             self.caption.reset()
         self.lead = (self.lead + self.pcm[:n].tobytes())[-3*RATE:]
@@ -601,6 +709,8 @@ class TurnStream(Stream):
         self.crop_cache.clear()
         self.refined.clear()
         self.roman_readings.clear()
+        self.completion_scores.clear()
+        self.pause_policy = None
         self.pause_key = None
         self.pause_rows = []
         self.pause_result = None
@@ -619,6 +729,8 @@ class TurnStream(Stream):
                 for r in regions if r["end"] > len(prior)]
 
     def feed(self, data, final=False):
+        started = perf_counter()
+        packet_seconds = len(data) / (2 * RATE)
         self.input_samples += len(data) // 2
         silence = self.silence.feed(np.frombuffer(data, dtype="<i2"), final)
         if self.caller_audio:
@@ -702,12 +814,21 @@ class TurnStream(Stream):
                     current = self.paused_candidates(pcm[:n], observed, closing=closing)
                     selected, decision = self.pause_result
                     samples_to_endpoint = max(0, observed[-1]["end"] + self.pause_samples - n)
+                    if (not closing and not capacity and self.early_bengali is None
+                            and decision.get("language") == "bn"):
+                        self.early_bengali = self.prepare_bengali(pcm[:n], observed, selected, decision)
+                    if (not closing and not capacity and self.early_reading is None and
+                            self.pause_policy["cue"] == "likely_complete"):
+                        self.early_reading = prepare_reading(self, pcm[:n], observed, selected, decision)
                 else:
+                    self.discard_early_reading()
                     self.pause_key = None
+                    self.pause_policy = None
                     current = self.candidates(pcm[:n], observed, closing or capacity)
                     selected, decision = self.select(self.fixed + current)
                     samples_to_endpoint = None
                     if previous is not None and not observed:
+                        self.pause_policy = self.held_policy
                         samples_to_endpoint = max(0, previous + self.held_pause_samples - self.base - n)
                 if closing:
                     self.open_turn = False
@@ -753,9 +874,14 @@ class TurnStream(Stream):
                                              "speaker": {**speaker, "accepted": False, "status": "no_transcript"},
                                              "reason": reason})
                     if selected:
-                        reading = self.final_bengali_reading(pcm[:n], observed, selected, decision)
+                        reading = self.final_bengali_reading(pcm[:n], observed, selected, decision,
+                                                             use_prepared=reason == "pause")
                         selected, decision = reading or self.bengali_reading(pcm[:n], observed, selected, decision)
-                        selected, decision = rescore(self, pcm[:n], observed, selected, decision)
+                        if (self.early_reading is not None and selected is self.pause_result[0]
+                                and decision is self.pause_result[1] and reason != "speaker_change"):
+                            selected, decision = self.early_reading.result()
+                        else:
+                            selected, decision = rescore(self, pcm[:n], observed, selected, decision)
                         self.measure_speech(pcm, observed, n)
                         if self.speech_check:
                             start = observed[0]["start"] if observed else n
@@ -764,7 +890,14 @@ class TurnStream(Stream):
                         if self.senior_events:
                             self.senior_events.stage_senior(self.turn_id, self.senior_probe, self.senior_probe_start)
                         transcript = " ".join(r["text"] for r in selected)
+                        rate = pace_wpm(len(transcript.split()), self.measured_speech * 20)
+                        if (not weak_only and (not speaker or speaker.get("voice_match"))
+                                and not getattr(self.speaker_guard, "during_playback", False)):
+                            self.pace.learn(rate, [(b["start"] - a["end"]) // 16
+                                                  for a, b in zip(observed, observed[1:])])
                         turns.append({**decision, "id": self.turn_id,
+                                      "speech_wpm": rate,
+                                      "pause_policy": self.pause_policy if reason == "pause" else None,
                                       "decoders": list(dict.fromkeys(r.get("decoder", "unknown") for r in selected)),
                                       "transcript": transcript, "roman_bangla": join_roman_bangla(selected),
                                       "raw_ctc": combine_raw_ctc(selected),
@@ -791,6 +924,7 @@ class TurnStream(Stream):
                     self.measured_speech = self.damaged_speech = 0
                     self.fixed, self.route, self.block_prior, self.last_voice, self.lead = [], None, None, None, b""
                     self.held_pause_samples = RATE
+                    self.held_policy = None
                     partial, live = [], None
                     samples_to_endpoint = None
                     continue
@@ -800,9 +934,14 @@ class TurnStream(Stream):
                     if current:
                         self.block_prior = current[-1]["language"]
                     self.last_voice = previous
-                    self.held_pause_samples = (self.pause_samples if self.pause_key else
-                                               endpoint_pause_ms(selected, field=self.field,
-                                                                 expecting_short=self.expecting_short) * RATE // 1000)
+                    self.held_policy = self.pause_policy
+                    if self.held_policy is None:
+                        # A capacity rollover can land on the last syllable.
+                        # Keep text cues even without enough tail for an audio score.
+                        wait = endpoint_pause_ms(selected, field=self.field, expecting_short=self.expecting_short)
+                        self.held_policy = self.pace.policy(selected, self.measured_speech * 20,
+                                                             [], wait, None, field=self.field)
+                    self.held_pause_samples = self.held_policy["wait_ms"] * RATE // 1000
                     self.advance(n)
                     partial, live = selected, decision
                     continue
@@ -813,13 +952,14 @@ class TurnStream(Stream):
                         self.caption.reset()
                         preview = None
                         break
-                    if self.pause_key:
+                    if self.pause_key and self.early_bengali is None:
                         partial, live = self.bengali_reading(pcm[:n], observed, selected, decision)
                     prepared = " ".join(row["text"] for row in partial) if self.pause_key else None
                     fixed = (" ".join(row["text"] for row in selected if row["end"] <= self.base / RATE)
                              if self.fixed else "")
                     preview = self.caption.update(pcm[:n], observed, prepared=prepared,
-                                                  fixed=fixed, language=live["language"])
+                                                  fixed=fixed, language=live["language"],
+                                                  catching_up=self.preview_backlog >= .32)
                 break
         if self.speaker_guard:
             # Local captions begin before the speaker decision. They stay out
@@ -834,6 +974,10 @@ class TurnStream(Stream):
                 "processed": (self.base + min(len(self.pcm), len(self.cells)*HOP))/RATE}
         if self.caption:
             result["live_preview"] = preview
+            work = perf_counter() - started
+            self.preview_backlog = min(1.5, max(0., self.preview_backlog + work - packet_seconds))
+        if self.pause_policy and samples_to_endpoint and not self.speaker_guard:
+            result["live_pause"] = self.pause_policy
         isolation_status = getattr(self.speaker_guard, "isolation_status", None)
         if isinstance(isolation_status, str):
             result["caller_isolation"] = isolation_status

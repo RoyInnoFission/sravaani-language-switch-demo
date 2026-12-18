@@ -109,7 +109,7 @@ The diagram's raw-to-ASR route and extraction route are alternatives controlled 
 5. Direct microphone allows final transcripts and age jobs without enrollment. Filter other voices creates a guard. Caller-only isolation adds the VoxLock trial. Turning language tracking off disables the associated voice mode in this UI.
 6. Captions and turn results arrive in HTTP responses. SSE carries transcription and asr_metadata. The microphone activity indicator is based on local sound level and can respond to background noise. The displayed EOT comes from the backend endpoint metadata.
 
-The website's conversation preview is an explicit alternate mode. It sends completed turns through reply_preference and appointment_preview to a local reply model at port 17866. The ordinary microphone page does not automatically enter the production gateway agent.
+The website's Conversation preview is an optional mode. It sends accepted turns to the local conversation service. When an answer needs the model, the service sends the words and reply instruction to port 17866. See [what the model received for a Bengali–English sentence](../json-examples/README.md). Direct microphone mode displays the transcript without starting a conversation.
 
 ## Core recognition and language path
 
@@ -134,6 +134,8 @@ flowchart LR
   Draft --> Rules["Incomplete phrase, filler,<br/>structured field and pause history"]
   CTC["Cached CTC tail<br/>blank frames and token margin"] --> Rules
   Rules --> Wait["Wait for the selected pause"]
+  Pace["Speaking pace and earlier pauses"] --> Rules
+  Smart["Optional Smart Turn audio score"] --> Rules
   Wait -->|"Speech resumes"| Audio
   Wait -->|"Enough silence or explicit stop"| Close["Finalize turn"]
   Close --> Guard["Apply guard if selected"]
@@ -162,7 +164,9 @@ flowchart LR
 
 
 
-[turn_endpoint.py](../../playback/turn_endpoint.py) supplies rules. The base pause is 1,000 ms. Eligible short answers when a short reply is expected can use 550 ms. Completed endings and qualifying Hindi questions can use 800 ms. Incomplete phrases and structured fields receive longer pauses, typically 1,500 ms. Explicit requests to wait can use 2,000 ms and some dangling objects 2,200 ms. Cached CTC tail evidence and repeated pauses can extend the default. These are rules with acoustic evidence. A learned semantic EOT model is not currently integrated.
+[turn_endpoint.py](../../playback/turn_endpoint.py) starts with a one-second wait for ordinary replies. [Speaking pace and wording](../../playback/speaking_pace.py) and the optional [Smart Turn audio model](../../playback/smart_turn.py) help decide whether to wait longer. A clear Bengali ending can close after 640 ms. If sound rises just before the cutoff, the system can listen for up to 128 ms more to check whether the speaker has restarted. A request for thinking time can keep the turn open for up to four seconds.
+
+For eligible Bengali speech in Direct microphone mode, the system can start checking the final wording during the pause. If speech resumes, it discards that provisional result. The final transcript is released after the turn closes. See the [measured pause and delivery results](../BENGALI-PAUSES.md).
 
 An optional pyannote speaker-change experiment adds bounded look-ahead around some gaps. It is separate from the normal pause rules and requires SRAVAANI_SPEAKER_CHANGES=on.
 

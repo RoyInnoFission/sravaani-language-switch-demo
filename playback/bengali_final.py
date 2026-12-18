@@ -100,6 +100,11 @@ def eligible(rows):
 
 def recognize(pcm, original):
     """Use unmasked language evidence. A script switch keeps the first pass."""
+    return validate(pcm, decode(pcm), original)
+
+
+def decode(pcm):
+    """Compute a private candidate independently of the streaming draft."""
     resources = prepare()
     if resources is None:
         return None
@@ -109,10 +114,16 @@ def recognize(pcm, original):
         scores = model.emissions(audio.tobytes())
         ids, weights = compact_frames(scores, allowed, model.blank, alternatives=8)
         pieces = {int(i): model.sp.id_to_piece(int(i)) for i in np.unique(ids)}
-        text = prefix_decode(ids, weights, width=12, render=model.sp.decode,
+        return prefix_decode(ids, weights, width=12, render=model.sp.decode,
                              pieces=pieces, context_weight=context.weight)
     except Exception:
         _log.exception("Bengali precision pass failed, retaining first pass")
+        return None
+
+
+def validate(pcm, text, original):
+    """Always apply the script, length and opening checks to the actual draft."""
+    if not text:
         return None
     words = text.split()
     old = original.split()

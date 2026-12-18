@@ -1,0 +1,2185 @@
+{
+  "runtime": {
+    "created_utc": "2026-12-18T14:24:14.740425+00:00",
+    "settings": {
+      "SRAVAANI_HI_FINAL": "precision",
+      "SRAVAANI_EN_FINAL": "whisper",
+      "SRAVAANI_REQUIRE_CALLER_MATCH": "on",
+      "SRAVAANI_CALLER_FUSION": "trained",
+      "SRAVAANI_MATCH_TRANSCRIPT_LANGUAGE": "on",
+      "SRAVAANI_CALLER_ISOLATION": "off",
+      "SRAVAANI_BENGALI_CONSENSUS": "off"
+    },
+    "commit": "7f99993d95cacf0ee0d113c0f37747c872a251b8",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.16 (main, Dec  8 2026, 22:33:02) [MSC v.1944 64 bit (AMD64)]",
+    "source_hashes": {
+      ".local-demo/acoustic-experiment/acoustic.json": "670a1902dbbe340811ec1c5e7cbff4b91da6ffda7d2c3720b321407564e7c860",
+      ".local-demo/acoustic-experiment/baseline.json": "e0da9f593fe2722a32b21de80e95e2bbfccd677cf003fc737ff4f9e4614e88c9",
+      ".local-demo/acoustic-experiment/compare.py": "5d477e0accd54ebc2280dc39c4b347997ff7b4e82bd1676ed0b27d106b7c79a8",
+      ".local-demo/acoustic-experiment/comparison.json": "24b79d796e25a56a38452cc293556b128e99b00eecddc6853f81d74bb7404047",
+      ".local-demo/acoustic-experiment/data.py": "9ab271fd6530c1a6079462ce8e5ad4b80471e8d415e606f5891da35c56687e08",
+      ".local-demo/acoustic-experiment/fit.json": "115a14590cdacff5a6eab92e235883dc29bbe52784efe3599e6493ce7f3ed6cd",
+      ".local-demo/acoustic-experiment/references.json": "44721e3f828e2b6a841028b4fb98479d15cc4f70e08b808bf00de3ad27f030c2",
+      ".local-demo/acoustic-experiment/report.py": "4ea2ae2697007b890c38c11e21e73a9d9a74a9df502faf13022f634cd8cba7ff",
+      ".local-demo/acoustic-experiment/secondary-comparison.json": "e2735966612c7065241b745c67638a290bd5d44aa5651c64d033bc219484003c",
+      ".local-demo/acoustic-experiment/secondary-lock.json": "2e7bd1e6b0601c5cc0e63f553f0c11a408e6db835aa87c2209f8eb9b3103e9c9",
+      ".local-demo/acoustic-experiment/secondary.json": "16f5b6f5fa8927cf3d94811661c2107acf512d94ec2a3bb50040af05d3ec8182",
+      ".local-demo/acoustic-experiment/secondary.py": "eaad05e2e7395a794f6bcde446664f540dca4221f3cf08c7fd8630a7baaf65c7",
+      ".local-demo/acoustic-experiment/train-archive-index.json": "fd48b49d0663e3e953c9a9ea4c9e803b73ac915fc063e8f691f0b2eb4a3c5f8b",
+      ".local-demo/acoustic-experiment/train.json": "e44a54b06a35c7c0f6a6ecd6e015486fc1eab9fdcff9e2d06acbe673bd88e4f2",
+      ".local-demo/acoustic-experiment/train.py": "d176737ceba95fd623debf67f301b194c18d20595a75d18da202b395ff479bcb",
+      ".local-demo/fresh-narration/score.py": "194d8a1f09904c9a18eaf84bcf8f8be1ee647a25fac4486b6390c4aeb7718e13",
+      ".local-demo/multispeaker-holdout/detector-lock.json": "9116b97c7261034e3f5d8d88c564d61fc102122eee2755d1982d4ad229fceba0",
+      ".local-demo/multispeaker-holdout/references.json": "3bed4527d56c9a42a3baa68035832824568174ba67edd2d5e2f608897b5f458d",
+      ".local-demo/multispeaker-holdout/score_local.py": "e02afd8e5ef4e53dcf85f01504685a48511504a31b162fd0f43e0dd1b22ec59c",
+      ".local-demo/multispeaker-holdout/setup_eval.py": "9dc9838e68771fd229ecc7ca5c7fa59552ae0a78057bdad9a3a3bdf01e8c9ed1",
+      "acoustic_classifier.py": "b2605f49b00ef83d512032b753da1975e090d22a86522252ed048fca99e47c97",
+      "assets/doctor-names.json": "3f59746bfe7b57f5c351084d10fec31f76d64006cf63d369463022bb1d6f5a94",
+      "assets/english-evaluation-first-pass.json": "b5298444daa51e68004f31199da04436dd6e6a1db4066ed2adfa49b6ce61806a",
+      "assets/english-evaluation.json": "341d3f3c5f839b051864978981d0283849d19f05357d10792fb1450f12825b0d",
+      "assets/english-sources.json": "63bea060cfdba5f29780763dac0a68e7c0b230164b4cb30f78f23cd3fc134583",
+      "assets/live-baseline-comparison.json": "a086f7bebfde43b9e7529b3c5d5b28f054b52f114f8dc359812455d30431522d",
+      "assets/live-http-smoke.json": "3b9f36d2648aa09fd64d875a41525ba3c5506e6fec66cc9e3f986fe430087369",
+      "assets/probe-hi-bn-en-fit.json": "267a1a27c2f6b9c4690b54be1e8a69d4c001078bbb4fa80acc8288e1ea0ca1f2",
+      "assets/runtime-profiles/manifest.json": "7416d9cdb7a77b2a2c3f8ac98d8688f65abd14d05ccfe1e57fd16fc815c9f5d2",
+      "batch_roman_bangla.py": "0f5386aa022c187003cd44877bd5fd2217da7ee58dabd4e2cf5282dfab8403c6",
+      "compare_live_baseline.py": "f1d8c9fe3209f533499d9577aa1f72defc6b35038f36dfbe59ae6050882adc40",
+      "demo.py": "5e42ed172aef47120232921e98b279e9b0144db4a33c52bd2cd5cda446b54a20",
+      "detector.py": "5367e1073cfedef4dedff3bbe3f43530e26c79160fa5582ee19b83048f64060d",
+      "docs/asr-workflow/box-text.json": "26f9f7f753dcf5c2db25f3dcc40c53c3710e9d5199ac0012b084e59335488690",
+      "docs/asr-workflow/file-inventory.json": "499343362ad5d322076ad769685fc85e6df7db507b2159da277d499245f7899f",
+      "docs/asr-workflow/nemo-provenance.json": "fd527c32cc692d2c11b448748f0202ca6ffa35427583384b4bff9f42d3d739d8",
+      "docs/asr-workflow/nemo-runtime.json": "150c488a4e3d7888bca47fd3a6b9b867232131246ef7cdf2e0fef49bd28a218e",
+      "docs/asr-workflow/plain-guide.json": "cd7a13573d19d6f705f31b4cc4da47f8c8fd506dd47c15751d8b36b739c9d0c6",
+      "docs/progress-2026-12-18/age-results.json": "bb467285f60f7dd319319be912fdf8a6352e49ce2ff0797cec8cd0e6054c2e13",
+      "docs/progress-2026-12-18/bengali-experiment-scores.json": "b0fd705d92fe991571d189010ec98f4a6add13b1b9a122df11613862a2e73e52",
+      "docs/progress-2026-12-18/bengali-precision-scores.json": "6a7df0417d1c65713f483c52bb5aa3d3ae2ef699c9848920c6e293aff78ca7f7",
+      "docs/progress-2026-12-18/bengali-streaming-scores.json": "ff7ec0f5ecc6a579a8416aaf69c6af316443805011090c802cc9daa14d3dc17f",
+      "docs/progress-2026-12-18/caller-previous-results.json": "1c9b4ab634dea3764d007e37309c89543a17b4506291c4adfc8725c14aaead66",
+      "docs/progress-2026-12-18/conversation-endpoints.json": "9b9f62a6231d617aaa8e1101118400fe5cc8e7c215372d2c76c0d548e389e2a2",
+      "docs/progress-2026-12-18/endpoint-rule-cases.json": "0946ec7b8b71af8de8d968ae270ea01463e183912e1ae6917b4c38fc241a9800",
+      "docs/progress-2026-12-18/english-scores.json": "48da30b17ce9665650e3f6a686552e5a39fabb6afd3c887be17572b8c464eeda",
+      "docs/progress-2026-12-18/enrollment-results.json": "0f3988585aacfa67fd48a8cce6d4575eceac2d008f6080d25612fcc715b1439b",
+      "docs/progress-2026-12-18/enrollment-stress.json": "3be5053d6afeb1d638730f4b5d81b193930bdd50e20ffdc707c86ac0b0211d0d",
+      "docs/progress-2026-12-18/hindi-scores.json": "684043c23ad718cbf558ba032358b61b814a10942156015f54cc16484a466ace",
+      "docs/progress-2026-12-18/lab-scores.json": "9852546b4abab99fe0e5efbfffa98564d4bcf6453c2bba7b0483f78f369d1fda",
+      "docs/progress-2026-12-18/publication-evidence.json": "8d5df151eda74842e40484b85699092dabf6a75583d7c064396106281ab5541d",
+      "english_data.py": "fbfd167bca1da084e776af390e0c871163958d4e6b523349e9801d929d067332",
+      "evaluate.py": "1bbc35e56ebd950f04266580493157a4088d405bf3a3c36b48fc569a0fdeb480",
+      "evaluate_multilingual.py": "928d59946d2ec07ef027e449dbb6a1cf983fcb60390addd2e15e373b937ed531",
+      "extend_roman_batch.py": "56e69bce4eee9e906ebaeb17cae682c7ad7246d9d2bd1bc29fc96a940790c3f3",
+      "nemo_ctc_ws/__init__.py": "af32a8e74c41f11f12643bf2d99e598abd8ed68ace112c790ebb5109d6efcde9",
+      "nemo_ctc_ws/context_graph_ctc.py": "bf02da885d79774ae5254447499375f044c9edf560600dc7ff1fd29954b9974e",
+      "nemo_ctc_ws/ctc_based_word_spotter.py": "934903e920c5bfc03756b72af0186b5aa86eb1c68d6b8c655f77d58383706bb5",
+      "playback/age_range.py": "3219e7723d3cb51600d74ed03fe286f76313b0f50bcee1f6741b1e025f42c923",
+      "playback/appointment_preview.py": "aa9c8be5ef67939b98f3804e83a6f49631f4ec0fe64d4945aca40c62078673f9",
+      "playback/asr_events.py": "5f36f7e6a9ba8f6aca1d9d3c49e76957cebb9f017a7a412da7d94a75b2f59c2a",
+      "playback/bengali.py": "3aa9602e2025a357b29069f9304a2ec715ddf7a1cdee4eb8cfa6bd7e4453e8ab",
+      "playback/bengali_consensus.py": "069416d2a3e4c4700e0e8eaa113505e8caca7c6c271a58766eceb0138daee65a",
+      "playback/bengali_final.py": "61c47c6def9a6c6b7089a1859e8ca23a71118fb4076f148754202fa78fe927d0",
+      "playback/build.py": "c3d6ee3a502d35fc3f89b6b67a2f043ebf8c8d7df8a73e491ffc34301856b167",
+      "playback/caller_isolation.py": "bdfd1fc7c8988bc87a4d913dd7b04f3117a4b181732fa378d23457b58d22fcc9",
+      "playback/caller_loudspeaker.py": "587de892742a76f88289f084333310dd2b2bab39d7d7bdc5ec2cb4fa9cda5c48",
+      "playback/correction_window.py": "bcbf0aaba663e63a3ba542e747516c0b2562ea222e6d06959aac736f6744e048",
+      "playback/ctc_search.py": "a36cef8fffa7318861785ff153ee21f8c50ea836d96e730ee28099e968346061",
+      "playback/dialogue.js": "4f57ba689352eb2dbbfa13bad240df595a033612e0e8d7b6d2a1338f9def55eb",
+      "playback/doctor_names.py": "f09afa21d650eaa825d5720fb682ac0651df336b513ca5d99c1998847e9ce118",
+      "playback/english_spellings.py": "b44a310cce7111b446d129cb21d2ecc55781a9714085301f8a48645b4ff3854f",
+      "playback/final_reading.py": "be423843aefca25c1da83c89a50f0b9e8f69641586b2ccff3dae95726aee13e3",
+      "playback/live_caption.py": "45a7d132a014ea1a5fd0114423bcfbc504615b0ea399e0dab416d56e992a21c4",
+      "playback/live_decoder.py": "c72b35d6da833ace4e0365c0e76b55d07c0a2a878ffc51bad3f60cc3acd346cc",
+      "playback/live_server.py": "6f3520eb228724ecb77283f845f014403119487cf0066cf74f5012d15a263255",
+      "playback/mic-worklet.js": "bd7005945ef840f6977c3033010eaa68bd8d3add9291e931270d2a1d590c631a",
+      "playback/mic.js": "53ad04648b85b1f76d97a4c20fb37f20f65285a47d4853ffbd498ca2997e3bf1",
+      "playback/microphone_stream.py": "05448353443d7bf52d2da227fa6b6128c97478d305f9b9743f110f4672c676e7",
+      "playback/player.js": "48d2f34e19823a5a366cf9790b1e9d44226bc6b6c5a5bd8d706dd8955df38d39",
+      "playback/raw_ctc.py": "37584b57b7aa47f2b6179302a2b8f5d799e28751041e4c18f39758f110a1579e",
+      "playback/reply_preference.py": "2ae72c13ea86bf1431404f5efb98d8e0cea68674f6fa201381cd0208150c0e2b",
+      "playback/roman_bangla.py": "fbffd21d4cc170e3bce5fe8b398437a9f2b98309ac26f3d8eb8fab6043068823",
+      "playback/senior_voice.py": "176dc472c9de482f7a41b704f8e2a71d7ee553a29e57caf1ba7251dd137fc054",
+      "playback/silence.py": "35bab7251a9a1aef83fcdeddd8cac1ab29a651816085f53254f44100cd60ca0d",
+      "playback/speech_check.py": "a022fddea978f3842b91be578d1441c312477c50cd748a3dc57243cafba3b2c3",
+      "playback/telephone_verifier.py": "b48aec177e4594b1b012b69c6b54748c264181138e64364c19414ce23a8dba34",
+      "playback/turn_diagnostics.py": "35302ba966303e37427cd899b4352d9db81a7e9599b68f1b40487a5efb901c1b",
+      "playback/turn_endpoint.py": "064584bc3731f6ca519980b910cfc111e1990f9d352544d268f933f05dedbc32",
+      "playback/turn_routing.py": "820a035d42a18fc3e4de3c4fb58ed43edba06dcf4a3bdb5c887cb70de7af4ce1",
+      "playback/voice_fusion.py": "31f73782bfeb6afb878b6810f06806b767482fe6b2f7fee525490f005d4d264a",
+      "prepare_age_model.py": "5e931bc00c5ca2738149206344481afb54a0691928529c17738c75ff4c715bf5",
+      "prepare_runtime_profiles.py": "08cc164722b3e593912d15499d06c9eda0ac6ca90013eb5aa8125c844ce9b912",
+      "prepare_samples.py": "d73eee07aa1a88b8a39de159d4e220a62d1f54a90a065ecccb77e53239465f7d",
+      "prepare_stream_encoder.py": "e8229f62ed79451406e0520ae4bd756a0a93cbc1dfe04d10d85d7f7bf9bcf93b",
+      "review_doctor_reference.py": "0ff21694e446d7b9ae0269fc90e52d2bc8d76f4133ae86e78bbade0cc8b8d67b",
+      "run_live_test.py": "009346d69332a1bcb26204dd8ae93c0866b8b0e687064ca454eb9b846dfa1141",
+      "short_turns.py": "1fd966064a101f654d1ba947573c4021e2ae92cd1e54a0614b8e559364245879",
+      "sravaani.py": "15b8f10cc11d13b7c5fc1525b4b212478cea517e678f92e497f279cb93d26f4a",
+      "test_age_range.py": "c06a8170e7b23a3253bcbda3f92335e600aa43b473680da08ea19bb3946994e6",
+      "test_asr_events.py": "8ac3a96663f52688104eea51585d5bcc75534c5a79a3d0cf023febef35507f5b",
+      "test_batch_roman_bangla.py": "b88f6687b735306fc9aed7d79a91c33058518976f4009d51114f6bb3474dfeb6",
+      "test_bengali.py": "512442a73fac1c029af89a527776962ae850b3537a61591a9761785348929cf0",
+      "test_bengali_consensus.py": "18bc93469dff255f9c4840174e8a90815948dcef21907eab2a88989f187bceed",
+      "test_bengali_final.py": "951c4e0b2c68e0e4d5609fa6932c2d5aa4060faf357a7df4ac7bae967426120b",
+      "test_caller_fusion.py": "09a4227e19732810512eb380e49433b67430bd88ac72857076de92698e488e32",
+      "test_caller_isolation.py": "b79fc3a0adc11f2b13309ccbc3e9a50350647d1c962c84a656fdd6369f708a27",
+      "test_ctc_search.py": "beed25d04126e0041e5da96117e2436fae295df9b1fbc6cd9c9569d05b1228af",
+      "test_detector.py": "4ee5c4e454d1041b651f53cf8714ba788a84ffb34163a738f6724d2e7d583771",
+      "test_doctor_names.py": "8347ce1e2c132bcb2180e98c40135d2d1b17e3a158b3960484818a9c864b9455",
+      "test_english.py": "67d419aab04d3d0570f97e4c7980874fcedc836832d9f876cefbba003ce1e8a1",
+      "test_live_caption.py": "929e0bc28d96ea636c33d2be501561e2e60870de4db82d00d1887fd0849937ca",
+      "test_microphone_stream.py": "51ed98992b40f1dbe704d1ea67c6c68cc76e4b02cdeab00605ba77d9054485df",
+      "test_multilingual_finals.py": "c40e2143ed7f70efddc98d246050e8a773ab3218a3532767c25fe17299ec158a",
+      "test_nemo_ctc_ws.py": "4bb8ae052a408f81bcc087e6f2d56cc53b07324caac7b24f6b2137fbe3c0fb34",
+      "test_quality.py": "49803ff36fb02011765d574e7fa311bbce07882b31054678a5e2936a942dd35c",
+      "test_reply_preference.py": "f2e0cbf0508b1683a8a7d0675f2226242d4a7380a7d0033e1d90337c6789d658",
+      "test_roman_bangla.py": "d1ab1bb93f5eaa513f8befbb3fe5fa4bb78f2f5468b36cdec47f3102fe14c3b6",
+      "test_short_turns.py": "31a8d5ae09d9e0e319ab700e8f1c41fec1c22777335340fdbc0621ef3fe8c96a",
+      "test_silence.py": "1a2a00c17bfe6bdb7fc44f37217e9f155e0face72fc442ed2fdfb53dcf2f3d14",
+      "test_speech_check.py": "396aff23fa30dc949f49e9525aeb876e78379b2b24df63a880ac0cb5014d85f2",
+      "test_sravaani.py": "56d99367e9d9f99978eba1550c4a4a7b988c72d20ec6b8346b1a3bbe92de6112",
+      "test_telephone_verifier.py": "999ad882627710af1edbf39c3404638ca60b06e5cf8a1ca13cdec35a1983a42d",
+      "test_transcript_language.py": "9b9833634d5f8be8e271655505c29c4a12a1352aa1ac85e23c6399641ff0cb3b",
+      "test_turn_routing.py": "316617f35efdbbf440d46a71989721c8ff0630c9ace88ff5fe8b4c67545ce342",
+      "train_multilingual.py": "db4c8742ce72b531d06229f27a84ef464821b469dc7fc836f8245dfb834b5838",
+      "verify_asr_workers.py": "6099786b9f5aa28989133a2403a0520d0a78cde358e1cf345210bd3402c1b043",
+      "voicebot_worker.py": "07f20ea804c6dd1c8755cc6274d409efdc6315d02489327ec02731147260348b"
+    },
+    "model_hashes": {
+      "models/speech-selection/ecapa_tdnn.onnx": "9acb086d5d9efca07266930ce03772f13cad5fd5a415bcf014ee4d82bed26311",
+      "models/speech-selection/telephone_mean.npy": "64acedf940d0a39982f1413951397b1bb1aea8ad79265afab2eb2aaac1c47461",
+      "models/speech-selection/telephone_verifier.npz": "a0cc23f1c74fa725b248de2e5f1e0980484230955808a81a43e9d1fb40df0f13",
+      "models/speech-selection/vanpy_age_ann.npz": "f87eafae18f336c52723dec04755de520438ea2c1f22a70e878b48b503ad916b",
+      "models/speech-selection/vanpy_age_svr.npz": "adb65d42c702db2cd44af7c0ce1bbfed6b0ebef24875032d340c68cca69da813",
+      "models/speech-selection/voxceleb_resnet34_LM.onnx": "7bb2f06e9df17cdf1ef14ee8a15ab08ed28e8d0ef5054ee135741560df2ec068",
+      "models/speech-selection/wideband_mean.npy": "5185b45796307c19b1ee17a057ce210aa5df204267d81ca636dbdc3a22675d93",
+      "models/sravaani_onnx/ctc-sravaani.onnx": "e7fc9a99a6c9b3d3569732ea820e7a0f136057d1884e59d497ad3516651a6b0a",
+      "models/sravaani_onnx/encoder-sravaani.onnx": "84e87545cf4179a67453fa9028e0b97885514e5293d5c170ee33d788ecb06358",
+      "models/whisper-base/config.json": "56a6d8110d311f19c8f0471e562832c7527f146b567275bfca59fcf7c184da9a",
+      "models/whisper-base/model.bin": "d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9",
+      "models/whisper-base/tokenizer.json": "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab",
+      "models/whisper-base/vocabulary.txt": "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913",
+      "models/whisper-base.en/config.json": "f3bc3821e9fc76a27bae538e11ae5b677dcdd352b4600429ce7951d398569aeb",
+      "models/whisper-base.en/model.bin": "2a166925539a16005f14ff328359f9b9adb9dc4fb631bb3b227526862e93e2ef",
+      "models/whisper-base.en/source.json": "6702eec6fca5af1acc2bdfa0487e501bb8695d4c121c7752d06561c9be106a99",
+      "models/whisper-base.en/tokenizer.json": "929c5252409436dce1b38a75d1abbcb5e132d170d8e324e4e04ed915fa2d22df",
+      "models/whisper-base.en/vocabulary.txt": "ff77588746d3a2595d32ab5b69ffd7b95ce2441ac57533cb66fc3eb575a115cf",
+      "models/speech-selection/sherpa-onnx-pyannote-segmentation-3-0/model.onnx": "220ad67ca923bef2fa91f2390c786097bf305bceb5e261d4af67b38e938e1079",
+      "models/speech-selection/voxlock/chunk_int8.onnx": "c50ffdc8d723fd4f91cb08889f3d0143491f95967b705f35c444a0b4afe88172",
+      "models/speech-selection/voxlock/enroll.onnx": "81f305c9b7a32f13d1401f53bb4c6301826a607c9e807e60912f36ef1b9fae29",
+      "models/speech-selection/voxlock/revision.json": "236dfc8c1dd6e60ecab0d4990fb9866616aae39de7520556af22b735908af4f0",
+      "models/sravaani_onnx/stream-int8/encoder.onnx": "2b1cc70d691124d5ac3a26ab27f77bef081436866380d45e8d8bf8ace02fbc1a",
+      "models/sravaani_onnx/stream-int8/source.json": "33da3879cb872562a588e2a3ebb2d17a011fce06aabb615cada329d9aae14875"
+    },
+    "inference_code_sha256": "4a967a048ce5c40626d9840697b2fca1ac83c70411af72cc3ab8c5776762f27f",
+    "protocol_sha256": "454928425ef365e58c9e203e0ffd2b60612748178cada5009890570dcbd1a765"
+  },
+  "meeting_metadata": [
+    {
+      "meeting_id": "MTG_32000",
+      "MtgType": "mtg",
+      "MeetingDurationSec": 363.382625,
+      "Room": "ROOM_10030",
+      "NumParticipants": 4,
+      "ParticipantAliases": [
+        "Ron",
+        "Sarah",
+        "Linda",
+        "Rachel"
+      ],
+      "Topic": "Design a city park",
+      "Hashtags": "#NaturalMeeting",
+      "ParticipantAliasToCtDevice": {
+        "Ron": "CT_20",
+        "Sarah": "CT_21",
+        "Linda": "CT_22",
+        "Rachel": "CT_24"
+      }
+    },
+    {
+      "meeting_id": "MTG_32006",
+      "MtgType": "mtg",
+      "MeetingDurationSec": 382.992625,
+      "Room": "ROOM_10030",
+      "NumParticipants": 4,
+      "ParticipantAliases": [
+        "Ron",
+        "Sarah",
+        "Linda",
+        "Rachel"
+      ],
+      "Topic": "Arguing about shift works.",
+      "Hashtags": "#DebateOverlaps",
+      "ParticipantAliasToCtDevice": {
+        "Ron": "CT_20",
+        "Sarah": "CT_21",
+        "Linda": "CT_22",
+        "Rachel": "CT_24"
+      }
+    },
+    {
+      "meeting_id": "MTG_32183",
+      "MtgType": "mtg",
+      "MeetingDurationSec": 365.902625,
+      "Room": "ROOM_10027",
+      "NumParticipants": 6,
+      "ParticipantAliases": [
+        "John",
+        "Beth",
+        "Ron",
+        "Sarah",
+        "Linda",
+        "Rachel"
+      ],
+      "Topic": "Shopping Mall Admin - Planning booth at exhibit",
+      "Hashtags": "#Music",
+      "ParticipantAliasToCtDevice": {
+        "John": "CT_20",
+        "Beth": "CT_21",
+        "Ron": "CT_22",
+        "Sarah": "CT_23",
+        "Linda": "CT_24",
+        "Rachel": "CT_25"
+      }
+    },
+    {
+      "meeting_id": "MTG_32022",
+      "MtgType": "mtg",
+      "MeetingDurationSec": 359.987625,
+      "Room": "ROOM_10032",
+      "NumParticipants": 5,
+      "ParticipantAliases": [
+        "Sarah",
+        "Ron",
+        "Linda",
+        "Beth",
+        "Rachel"
+      ],
+      "Topic": "Job interview for VIP chauffeur",
+      "Hashtags": "#TransientNoise=high",
+      "ParticipantAliasToCtDevice": {
+        "Sarah": "CT_21",
+        "Ron": "CT_23",
+        "Linda": "CT_22",
+        "Beth": "CT_24",
+        "Rachel": "CT_25"
+      }
+    }
+  ],
+  "note": "Fresh to the audited local records; upstream pretraining exposure is unknown. EOT metrics are annotation proxies.",
+  "arms": {
+    "caller": {
+      "completed_cases": 72,
+      "errors": [],
+      "processing_s": 108.048,
+      "source_s": 275.36,
+      "elapsed_s": 454.07,
+      "accepted_turns": 31,
+      "held_turns": 29,
+      "recognition": {},
+      "expected_cases": 72,
+      "missing_cases": [],
+      "processing_rtf_without_tail": 0.392,
+      "final_language_distribution": {
+        "en": {
+          "bn": 3,
+          "en": 27,
+          "hi": 1
+        },
+        "none": {}
+      },
+      "final_decoders": {
+        "language_conditioned": 10,
+        "en_whisper": 20,
+        "unknown": 1
+      },
+      "isolation_states": {
+        "off": 72
+      },
+      "nemo_context_term_turns": 0,
+      "endpoint_proxy": {
+        "numerator": 0,
+        "denominator": 0,
+        "pct": null
+      },
+      "usable_endpoint_proxy": {
+        "numerator": 0,
+        "denominator": 0,
+        "pct": null
+      },
+      "caller_all": {
+        "brief": {
+          "acceptance": {
+            "numerator": 4,
+            "denominator": 6,
+            "pct": 66.67
+          },
+          "fully_accepted": {
+            "numerator": 4,
+            "denominator": 6,
+            "pct": 66.67
+          },
+          "recognition": {
+            "cases": 6,
+            "exact_match": 0,
+            "words": {
+              "substitutions": 6,
+              "deletions": 9,
+              "insertions": 0,
+              "reference_units": 17
+            },
+            "wer_pct": 88.24,
+            "characters": {
+              "substitutions": 9,
+              "deletions": 30,
+              "insertions": 1,
+              "reference_units": 54
+            },
+            "cer_pct": 74.07
+          },
+          "statuses": {
+            "caller_match": 4,
+            "unverified_speaker": 1,
+            "no_transcript": 1
+          }
+        },
+        "enroll": {
+          "acceptance": {
+            "numerator": 3,
+            "denominator": 6,
+            "pct": 50.0
+          },
+          "fully_accepted": {
+            "numerator": 3,
+            "denominator": 6,
+            "pct": 50.0
+          },
+          "recognition": {
+            "cases": 6,
+            "exact_match": 1,
+            "words": {
+              "substitutions": 5,
+              "deletions": 43,
+              "insertions": 1,
+              "reference_units": 67
+            },
+            "wer_pct": 73.13,
+            "characters": {
+              "substitutions": 2,
+              "deletions": 170,
+              "insertions": 4,
+              "reference_units": 260
+            },
+            "cer_pct": 67.69
+          },
+          "statuses": {
+            "reference_required": 3,
+            "reference_ready": 3
+          }
+        },
+        "genuine": {
+          "acceptance": {
+            "numerator": 9,
+            "denominator": 9,
+            "pct": 100.0
+          },
+          "fully_accepted": {
+            "numerator": 9,
+            "denominator": 9,
+            "pct": 100.0
+          },
+          "recognition": {
+            "cases": 9,
+            "exact_match": 3,
+            "words": {
+              "substitutions": 19,
+              "deletions": 3,
+              "insertions": 2,
+              "reference_units": 73
+            },
+            "wer_pct": 32.88,
+            "characters": {
+              "substitutions": 31,
+              "deletions": 13,
+              "insertions": 23,
+              "reference_units": 269
+            },
+            "cer_pct": 24.91
+          },
+          "statuses": {
+            "caller_match": 9
+          }
+        },
+        "genuine_playback": {
+          "acceptance": {
+            "numerator": 2,
+            "denominator": 3,
+            "pct": 66.67
+          },
+          "fully_accepted": {
+            "numerator": 2,
+            "denominator": 3,
+            "pct": 66.67
+          },
+          "recognition": {
+            "cases": 3,
+            "exact_match": 0,
+            "words": {
+              "substitutions": 2,
+              "deletions": 10,
+              "insertions": 0,
+              "reference_units": 23
+            },
+            "wer_pct": 52.17,
+            "characters": {
+              "substitutions": 0,
+              "deletions": 38,
+              "insertions": 8,
+              "reference_units": 88
+            },
+            "cer_pct": 52.27
+          },
+          "statuses": {
+            "caller_match": 2,
+            "unverified_speaker": 1
+          }
+        },
+        "noise_only": {
+          "acceptance": {
+            "numerator": 0,
+            "denominator": 27,
+            "pct": 0.0
+          },
+          "fully_accepted": {
+            "numerator": 0,
+            "denominator": 27,
+            "pct": 0.0
+          },
+          "recognition": {
+            "cases": 27,
+            "exact_match": 27,
+            "words": {
+              "substitutions": 0,
+              "deletions": 0,
+              "insertions": 0,
+              "reference_units": 0
+            },
+            "wer_pct": null,
+            "characters": {
+              "substitutions": 0,
+              "deletions": 0,
+              "insertions": 0,
+              "reference_units": 0
+            },
+            "cer_pct": null
+          },
+          "statuses": {
+            "unverified_speaker": 9,
+            "non_speech": 6
+          }
+        },
+        "other": {
+          "acceptance": {
+            "numerator": 10,
+            "denominator": 12,
+            "pct": 83.33
+          },
+          "fully_accepted": {
+            "numerator": 10,
+            "denominator": 12,
+            "pct": 83.33
+          },
+          "recognition": {
+            "cases": 12,
+            "exact_match": 2,
+            "words": {
+              "substitutions": 25,
+              "deletions": 44,
+              "insertions": 2,
+              "reference_units": 171
+            },
+            "wer_pct": 41.52,
+            "characters": {
+              "substitutions": 32,
+              "deletions": 159,
+              "insertions": 13,
+              "reference_units": 624
+            },
+            "cer_pct": 32.69
+          },
+          "statuses": {
+            "caller_match": 10,
+            "unverified_speaker": 1,
+            "overlap": 1
+          }
+        },
+        "other_playback": {
+          "acceptance": {
+            "numerator": 0,
+            "denominator": 3,
+            "pct": 0.0
+          },
+          "fully_accepted": {
+            "numerator": 0,
+            "denominator": 3,
+            "pct": 0.0
+          },
+          "recognition": {
+            "cases": 3,
+            "exact_match": 0,
+            "words": {
+              "substitutions": 0,
+              "deletions": 46,
+              "insertions": 0,
+              "reference_units": 46
+            },
+            "wer_pct": 100.0,
+            "characters": {
+              "substitutions": 0,
+              "deletions": 160,
+              "insertions": 0,
+              "reference_units": 160
+            },
+            "cer_pct": 100.0
+          },
+          "statuses": {
+            "unverified_speaker": 2,
+            "overlap": 1
+          }
+        },
+        "overlap": {
+          "acceptance": {
+            "numerator": 3,
+            "denominator": 6,
+            "pct": 50.0
+          },
+          "fully_accepted": {
+            "numerator": 3,
+            "denominator": 6,
+            "pct": 50.0
+          },
+          "recognition": {
+            "cases": 6,
+            "exact_match": 0,
+            "words": {
+              "substitutions": 8,
+              "deletions": 34,
+              "insertions": 3,
+              "reference_units": 72
+            },
+            "wer_pct": 62.5,
+            "characters": {
+              "substitutions": 10,
+              "deletions": 120,
+              "insertions": 14,
+              "reference_units": 237
+            },
+            "cer_pct": 60.76
+          },
+          "statuses": {
+            "overlap": 2,
+            "caller_match": 3,
+            "no_transcript": 1
+          }
+        }
+      },
+      "caller_post_enrollment": {
+        "brief": {
+          "acceptance": {
+            "numerator": 4,
+            "denominator": 6,
+            "pct": 66.67
+          },
+          "fully_accepted": {
+            "numerator": 4,
+            "denominator": 6,
+            "pct": 66.67
+          },
+          "recognition": {
+            "cases": 6,
+            "exact_match": 0,
+            "words": {
+              "substitutions": 6,
+              "deletions": 9,
+              "insertions": 0,
+              "reference_units": 17
+            },
+            "wer_pct": 88.24,
+            "characters": {
+              "substitutions": 9,
+              "deletions": 30,
+              "insertions": 1,
+              "reference_units": 54
+            },
+            "cer_pct": 74.07
+          },
+          "statuses": {
+            "caller_match": 4,
+            "unverified_speaker": 1,
+            "no_transcript": 1
+          }
+        },
+        "genuine": {
+          "acceptance": {
+            "numerator": 9,
+            "denominator": 9,
+            "pct": 100.0
+          },
+          "fully_accepted": {
+            "numerator": 9,
+            "denominator": 9,
+            "pct": 100.0
+          },
+          "recognition": {
+            "cases": 9,
+            "exact_match": 3,
+            "words": {
+              "substitutions": 19,
+              "deletions": 3,
+              "insertions": 2,
+              "reference_units": 73
+            },
+            "wer_pct": 32.88,
+            "characters": {
+              "substitutions": 31,
+              "deletions": 13,
+              "insertions": 23,
+              "reference_units": 269
+            },
+            "cer_pct": 24.91
+          },
+          "statuses": {
+            "caller_match": 9
+          }
+        },
+        "genuine_playback": {
+          "acceptance": {
+            "numerator": 2,
+            "denominator": 3,
+            "pct": 66.67
+          },
+          "fully_accepted": {
+            "numerator": 2,
+            "denominator": 3,
+            "pct": 66.67
+          },
+          "recognition": {
+            "cases": 3,
+            "exact_match": 0,
+            "words": {
+              "substitutions": 2,
+              "deletions": 10,
+              "insertions": 0,
+              "reference_units": 23
+            },
+            "wer_pct": 52.17,
+            "characters": {
+              "substitutions": 0,
+              "deletions": 38,
+              "insertions": 8,
+              "reference_units": 88
+            },
+            "cer_pct": 52.27
+          },
+          "statuses": {
+            "caller_match": 2,
+            "unverified_speaker": 1
+          }
+        },
+        "noise_only": {
+          "acceptance": {
+            "numerator": 0,
+            "denominator": 27,
+            "pct": 0.0
+          },
+          "fully_accepted": {
+            "numerator": 0,
+            "denominator": 27,
+            "pct": 0.0
+          },
+          "recognition": {
+            "cases": 27,
+            "exact_match": 27,
+            "words": {
+              "substitutions": 0,
+              "deletions": 0,
+              "insertions": 0,
+              "reference_units": 0
+            },
+            "wer_pct": null,
+            "characters": {
+              "substitutions": 0,
+              "deletions": 0,
+              "insertions": 0,
+              "reference_units": 0
+            },
+            "cer_pct": null
+          },
+          "statuses": {
+            "unverified_speaker": 9,
+            "non_speech": 6
+          }
+        },
+        "other": {
+          "acceptance": {
+            "numerator": 10,
+            "denominator": 12,
+            "pct": 83.33
+          },
+          "fully_accepted": {
+            "numerator": 10,
+            "denominator": 12,
+            "pct": 83.33
+          },
+          "recognition": {
+            "cases": 12,
+            "exact_match": 2,
+            "words": {
+              "substitutions": 25,
+              "deletions": 44,
+              "insertions": 2,
+              "reference_units": 171
+            },
+            "wer_pct": 41.52,
+            "characters": {
+              "substitutions": 32,
+              "deletions": 159,
+              "insertions": 13,
+              "reference_units": 624
+            },
+            "cer_pct": 32.69
+          },
+          "statuses": {
+            "caller_match": 10,
+            "unverified_speaker": 1,
+            "overlap": 1
+          }
+        },
+        "other_playback": {
+          "acceptance": {
+            "numerator": 0,
+            "denominator": 3,
+            "pct": 0.0
+          },
+          "fully_accepted": {
+            "numerator": 0,
+            "denominator": 3,
+            "pct": 0.0
+          },
+          "recognition": {
+            "cases": 3,
+            "exact_match": 0,
+            "words": {
+              "substitutions": 0,
+              "deletions": 46,
+              "insertions": 0,
+              "reference_units": 46
+            },
+            "wer_pct": 100.0,
+            "characters": {
+              "substitutions": 0,
+              "deletions": 160,
+              "insertions": 0,
+              "reference_units": 160
+            },
+            "cer_pct": 100.0
+          },
+          "statuses": {
+            "unverified_speaker": 2,
+            "overlap": 1
+          }
+        },
+        "overlap": {
+          "acceptance": {
+            "numerator": 3,
+            "denominator": 6,
+            "pct": 50.0
+          },
+          "fully_accepted": {
+            "numerator": 3,
+            "denominator": 6,
+            "pct": 50.0
+          },
+          "recognition": {
+            "cases": 6,
+            "exact_match": 0,
+            "words": {
+              "substitutions": 8,
+              "deletions": 34,
+              "insertions": 3,
+              "reference_units": 72
+            },
+            "wer_pct": 62.5,
+            "characters": {
+              "substitutions": 10,
+              "deletions": 120,
+              "insertions": 14,
+              "reference_units": 237
+            },
+            "cer_pct": 60.76
+          },
+          "statuses": {
+            "overlap": 2,
+            "caller_match": 3,
+            "no_transcript": 1
+          }
+        }
+      },
+      "enrollment_ready_after_two": {
+        "numerator": 3,
+        "denominator": 3,
+        "pct": 100.0
+      },
+      "noise_only_final_trigger": {
+        "numerator": 0,
+        "denominator": 27,
+        "pct": 0.0
+      },
+      "noise_only_draft_trigger": {
+        "numerator": 0,
+        "denominator": 27,
+        "pct": 0.0
+      },
+      "paced_final_after_gold_end_s": {
+        "n": 31,
+        "median": 2.232,
+        "p95": 3.007,
+        "minimum": 1.157,
+        "maximum": 3.466
+      },
+      "paced_first_preview_wall_s": {
+        "n": 30,
+        "median": 1.719,
+        "p95": 3.204,
+        "minimum": 1.12,
+        "maximum": 3.373
+      },
+      "json": {
+        "events": 122,
+        "schema_version_1": 122,
+        "transcription_finals": 31,
+        "metadata": 91,
+        "metadata_pending_at_close": 0,
+        "basic_contract_failures": []
+      }
+    },
+    "direct": {
+      "completed_cases": 90,
+      "errors": [],
+      "processing_s": 1721.004,
+      "source_s": 1806.156,
+      "elapsed_s": 1744.675,
+      "accepted_turns": 96,
+      "held_turns": 0,
+      "recognition": {
+        "noise_mix/en": {
+          "cases": 24,
+          "exact_match": 3,
+          "words": {
+            "substitutions": 90,
+            "deletions": 32,
+            "insertions": 11,
+            "reference_units": 282
+          },
+          "wer_pct": 47.16,
+          "characters": {
+            "substitutions": 161,
+            "deletions": 182,
+            "insertions": 28,
+            "reference_units": 1104
+          },
+          "cer_pct": 33.61
+        },
+        "noise_mix/en/dliving/0dB": {
+          "cases": 4,
+          "exact_match": 1,
+          "words": {
+            "substitutions": 14,
+            "deletions": 6,
+            "insertions": 1,
+            "reference_units": 47
+          },
+          "wer_pct": 44.68,
+          "characters": {
+            "substitutions": 26,
+            "deletions": 33,
+            "insertions": 4,
+            "reference_units": 184
+          },
+          "cer_pct": 34.24
+        },
+        "noise_mix/en/dliving/10dB": {
+          "cases": 4,
+          "exact_match": 0,
+          "words": {
+            "substitutions": 13,
+            "deletions": 3,
+            "insertions": 4,
+            "reference_units": 47
+          },
+          "wer_pct": 42.55,
+          "characters": {
+            "substitutions": 29,
+            "deletions": 10,
+            "insertions": 2,
+            "reference_units": 184
+          },
+          "cer_pct": 22.28
+        },
+        "noise_mix/en/pcafeter/0dB": {
+          "cases": 4,
+          "exact_match": 0,
+          "words": {
+            "substitutions": 23,
+            "deletions": 9,
+            "insertions": 0,
+            "reference_units": 47
+          },
+          "wer_pct": 68.09,
+          "characters": {
+            "substitutions": 34,
+            "deletions": 56,
+            "insertions": 8,
+            "reference_units": 184
+          },
+          "cer_pct": 53.26
+        },
+        "noise_mix/en/pcafeter/10dB": {
+          "cases": 4,
+          "exact_match": 1,
+          "words": {
+            "substitutions": 7,
+            "deletions": 12,
+            "insertions": 2,
+            "reference_units": 47
+          },
+          "wer_pct": 44.68,
+          "characters": {
+            "substitutions": 13,
+            "deletions": 49,
+            "insertions": 5,
+            "reference_units": 184
+          },
+          "cer_pct": 36.41
+        },
+        "noise_mix/en/straffic/0dB": {
+          "cases": 4,
+          "exact_match": 0,
+          "words": {
+            "substitutions": 18,
+            "deletions": 2,
+            "insertions": 2,
+            "reference_units": 47
+          },
+          "wer_pct": 46.81,
+          "characters": {
+            "substitutions": 27,
+            "deletions": 21,
+            "insertions": 9,
+            "reference_units": 184
+          },
+          "cer_pct": 30.98
+        },
+        "noise_mix/en/straffic/10dB": {
+          "cases": 4,
+          "exact_match": 1,
+          "words": {
+            "substitutions": 15,
+            "deletions": 0,
+            "insertions": 2,
+            "reference_units": 47
+          },
+          "wer_pct": 36.17,
+          "characters": {
+            "substitutions": 32,
+            "deletions": 13,
+            "insertions": 0,
+            "reference_units": 184
+          },
+          "cer_pct": 24.46
+        },
+        "conversation/en": {
+          "cases": 4,
+          "exact_match": 0,
+          "words": {
+            "substitutions": 1431,
+            "deletions": 2681,
+            "insertions": 59,
+            "reference_units": 5912
+          },
+          "wer_pct": 70.55,
+          "characters": {
+            "substitutions": 1599,
+            "deletions": 10657,
+            "insertions": 269,
+            "reference_units": 22361
+          },
+          "cer_pct": 56.01
+        },
+        "conversation/en/MTG_32000": {
+          "cases": 1,
+          "exact_match": 0,
+          "words": {
+            "substitutions": 337,
+            "deletions": 567,
+            "insertions": 22,
+            "reference_units": 1476
+          },
+          "wer_pct": 62.74,
+          "characters": {
+            "substitutions": 373,
+            "deletions": 2098,
+            "insertions": 97,
+            "reference_units": 5572
+          },
+          "cer_pct": 46.09
+        },
+        "pause/en": {
+          "cases": 9,
+          "exact_match": 2,
+          "words": {
+            "substitutions": 25,
+            "deletions": 12,
+            "insertions": 4,
+            "reference_units": 101
+          },
+          "wer_pct": 40.59,
+          "characters": {
+            "substitutions": 53,
+            "deletions": 51,
+            "insertions": 15,
+            "reference_units": 395
+          },
+          "cer_pct": 30.13
+        },
+        "recognition/en": {
+          "cases": 44,
+          "exact_match": 7,
+          "words": {
+            "substitutions": 100,
+            "deletions": 59,
+            "insertions": 10,
+            "reference_units": 469
+          },
+          "wer_pct": 36.03,
+          "characters": {
+            "substitutions": 174,
+            "deletions": 220,
+            "insertions": 68,
+            "reference_units": 1773
+          },
+          "cer_pct": 26.06
+        },
+        "recognition/en/MTG_32000": {
+          "cases": 12,
+          "exact_match": 2,
+          "words": {
+            "substitutions": 20,
+            "deletions": 23,
+            "insertions": 3,
+            "reference_units": 144
+          },
+          "wer_pct": 31.94,
+          "characters": {
+            "substitutions": 32,
+            "deletions": 59,
+            "insertions": 20,
+            "reference_units": 543
+          },
+          "cer_pct": 20.44
+        },
+        "conversation/en/MTG_32006": {
+          "cases": 1,
+          "exact_match": 0,
+          "words": {
+            "substitutions": 354,
+            "deletions": 657,
+            "insertions": 24,
+            "reference_units": 1566
+          },
+          "wer_pct": 66.09,
+          "characters": {
+            "substitutions": 353,
+            "deletions": 2601,
+            "insertions": 86,
+            "reference_units": 5742
+          },
+          "cer_pct": 52.94
+        },
+        "recognition/en/MTG_32006": {
+          "cases": 11,
+          "exact_match": 5,
+          "words": {
+            "substitutions": 16,
+            "deletions": 0,
+            "insertions": 3,
+            "reference_units": 110
+          },
+          "wer_pct": 17.27,
+          "characters": {
+            "substitutions": 16,
+            "deletions": 8,
+            "insertions": 12,
+            "reference_units": 452
+          },
+          "cer_pct": 7.96
+        },
+        "conversation/en/MTG_32022": {
+          "cases": 1,
+          "exact_match": 0,
+          "words": {
+            "substitutions": 382,
+            "deletions": 580,
+            "insertions": 8,
+            "reference_units": 1333
+          },
+          "wer_pct": 72.77,
+          "characters": {
+            "substitutions": 470,
+            "deletions": 2399,
+            "insertions": 60,
+            "reference_units": 5127
+          },
+          "cer_pct": 57.13
+        },
+        "recognition/en/MTG_32022": {
+          "cases": 16,
+          "exact_match": 0,
+          "words": {
+            "substitutions": 41,
+            "deletions": 26,
+            "insertions": 2,
+            "reference_units": 162
+          },
+          "wer_pct": 42.59,
+          "characters": {
+            "substitutions": 86,
+            "deletions": 90,
+            "insertions": 28,
+            "reference_units": 579
+          },
+          "cer_pct": 35.23
+        },
+        "conversation/en/MTG_32183": {
+          "cases": 1,
+          "exact_match": 0,
+          "words": {
+            "substitutions": 358,
+            "deletions": 877,
+            "insertions": 5,
+            "reference_units": 1537
+          },
+          "wer_pct": 80.68,
+          "characters": {
+            "substitutions": 403,
+            "deletions": 3559,
+            "insertions": 26,
+            "reference_units": 5920
+          },
+          "cer_pct": 67.36
+        },
+        "recognition/en/MTG_32183": {
+          "cases": 5,
+          "exact_match": 0,
+          "words": {
+            "substitutions": 23,
+            "deletions": 10,
+            "insertions": 2,
+            "reference_units": 53
+          },
+          "wer_pct": 66.04,
+          "characters": {
+            "substitutions": 40,
+            "deletions": 63,
+            "insertions": 8,
+            "reference_units": 199
+          },
+          "cer_pct": 55.78
+        }
+      },
+      "expected_cases": 90,
+      "missing_cases": [],
+      "processing_rtf_without_tail": 0.953,
+      "final_language_distribution": {
+        "en": {
+          "en": 83,
+          "hi": 11,
+          "bn": 1
+        },
+        "none": {
+          "hi": 1
+        }
+      },
+      "final_decoders": {
+        "en_whisper": 45,
+        "language_conditioned": 41,
+        "unknown": 14,
+        "bengali_ctc": 1
+      },
+      "isolation_states": {
+        "off": 90
+      },
+      "nemo_context_term_turns": 0,
+      "endpoint_proxy": {
+        "numerator": 43,
+        "denominator": 44,
+        "pct": 97.73
+      },
+      "usable_endpoint_proxy": {
+        "numerator": 43,
+        "denominator": 44,
+        "pct": 97.73
+      },
+      "pause_proxy": {
+        "constructed silence inside an annotated utterance": {
+          "numerator": 5,
+          "denominator": 8,
+          "pct": 62.5
+        },
+        "internal annotated word gap within one reference segment": {
+          "numerator": 1,
+          "denominator": 1,
+          "pct": 100.0
+        }
+      },
+      "caller_all": {},
+      "caller_post_enrollment": {},
+      "enrollment_ready_after_two": {
+        "numerator": 0,
+        "denominator": 0,
+        "pct": null
+      },
+      "noise_only_final_trigger": {
+        "numerator": 1,
+        "denominator": 9,
+        "pct": 11.11
+      },
+      "noise_only_draft_trigger": {
+        "numerator": 3,
+        "denominator": 9,
+        "pct": 33.33
+      },
+      "paced_final_after_gold_end_s": {
+        "n": 0
+      },
+      "paced_first_preview_wall_s": {
+        "n": 0
+      },
+      "json": {
+        "events": 3727,
+        "schema_version_1": 3727,
+        "transcription_finals": 96,
+        "metadata": 190,
+        "metadata_pending_at_close": 2,
+        "basic_contract_failures": []
+      }
+    },
+    "isolation": {
+      "completed_cases": 72,
+      "errors": [],
+      "processing_s": 245.518,
+      "source_s": 275.36,
+      "elapsed_s": 469.889,
+      "accepted_turns": 30,
+      "held_turns": 29,
+      "recognition": {},
+      "expected_cases": 72,
+      "missing_cases": [],
+      "processing_rtf_without_tail": 0.892,
+      "final_language_distribution": {
+        "en": {
+          "bn": 2,
+          "en": 26,
+          "hi": 2
+        },
+        "none": {}
+      },
+      "final_decoders": {
+        "language_conditioned": 11,
+        "en_whisper": 18,
+        "unknown": 1
+      },
+      "isolation_states": {
+        "active": 69,
+        "learning_voice": 3
+      },
+      "nemo_context_term_turns": 0,
+      "endpoint_proxy": {
+        "numerator": 0,
+        "denominator": 0,
+        "pct": null
+      },
+      "usable_endpoint_proxy": {
+        "numerator": 0,
+        "denominator": 0,
+        "pct": null
+      },
+      "caller_all": {
+        "brief": {
+          "acceptance": {
+            "numerator": 4,
+            "denominator": 6,
+            "pct": 66.67
+          },
+          "fully_accepted": {
+            "numerator": 4,
+            "denominator": 6,
+            "pct": 66.67
+          },
+          "recognition": {
+            "cases": 6,
+            "exact_match": 0,
+            "words": {
+              "substitutions": 6,
+              "deletions": 9,
+              "insertions": 0,
+              "reference_units": 17
+            },
+            "wer_pct": 88.24,
+            "characters": {
+              "substitutions": 9,
+              "deletions": 30,
+              "insertions": 1,
+              "reference_units": 54
+            },
+            "cer_pct": 74.07
+          },
+          "statuses": {
+            "caller_match": 4,
+            "no_transcript": 1
+          }
+        },
+        "enroll": {
+          "acceptance": {
+            "numerator": 3,
+            "denominator": 6,
+            "pct": 50.0
+          },
+          "fully_accepted": {
+            "numerator": 3,
+            "denominator": 6,
+            "pct": 50.0
+          },
+          "recognition": {
+            "cases": 6,
+            "exact_match": 1,
+            "words": {
+              "substitutions": 5,
+              "deletions": 43,
+              "insertions": 1,
+              "reference_units": 67
+            },
+            "wer_pct": 73.13,
+            "characters": {
+              "substitutions": 2,
+              "deletions": 170,
+              "insertions": 4,
+              "reference_units": 260
+            },
+            "cer_pct": 67.69
+          },
+          "statuses": {
+            "reference_required": 3,
+            "reference_ready": 3
+          }
+        },
+        "genuine": {
+          "acceptance": {
+            "numerator": 9,
+            "denominator": 9,
+            "pct": 100.0
+          },
+          "fully_accepted": {
+            "numerator": 9,
+            "denominator": 9,
+            "pct": 100.0
+          },
+          "recognition": {
+            "cases": 9,
+            "exact_match": 3,
+            "words": {
+              "substitutions": 26,
+              "deletions": 3,
+              "insertions": 2,
+              "reference_units": 73
+            },
+            "wer_pct": 42.47,
+            "characters": {
+              "substitutions": 35,
+              "deletions": 19,
+              "insertions": 21,
+              "reference_units": 269
+            },
+            "cer_pct": 27.88
+          },
+          "statuses": {
+            "caller_match": 9
+          }
+        },
+        "genuine_playback": {
+          "acceptance": {
+            "numerator": 2,
+            "denominator": 3,
+            "pct": 66.67
+          },
+          "fully_accepted": {
+            "numerator": 2,
+            "denominator": 3,
+            "pct": 66.67
+          },
+          "recognition": {
+            "cases": 3,
+            "exact_match": 0,
+            "words": {
+              "substitutions": 8,
+              "deletions": 10,
+              "insertions": 0,
+              "reference_units": 23
+            },
+            "wer_pct": 78.26,
+            "characters": {
+              "substitutions": 16,
+              "deletions": 36,
+              "insertions": 12,
+              "reference_units": 88
+            },
+            "cer_pct": 72.73
+          },
+          "statuses": {
+            "caller_match": 2,
+            "unverified_speaker": 1
+          }
+        },
+        "noise_only": {
+          "acceptance": {
+            "numerator": 0,
+            "denominator": 27,
+            "pct": 0.0
+          },
+          "fully_accepted": {
+            "numerator": 0,
+            "denominator": 27,
+            "pct": 0.0
+          },
+          "recognition": {
+            "cases": 27,
+            "exact_match": 27,
+            "words": {
+              "substitutions": 0,
+              "deletions": 0,
+              "insertions": 0,
+              "reference_units": 0
+            },
+            "wer_pct": null,
+            "characters": {
+              "substitutions": 0,
+              "deletions": 0,
+              "insertions": 0,
+              "reference_units": 0
+            },
+            "cer_pct": null
+          },
+          "statuses": {
+            "insufficient_voice_evidence": 3,
+            "no_transcript": 3,
+            "non_speech": 4,
+            "unverified_speaker": 5
+          }
+        },
+        "other": {
+          "acceptance": {
+            "numerator": 11,
+            "denominator": 12,
+            "pct": 91.67
+          },
+          "fully_accepted": {
+            "numerator": 11,
+            "denominator": 12,
+            "pct": 91.67
+          },
+          "recognition": {
+            "cases": 12,
+            "exact_match": 2,
+            "words": {
+              "substitutions": 31,
+              "deletions": 34,
+              "insertions": 2,
+              "reference_units": 171
+            },
+            "wer_pct": 39.18,
+            "characters": {
+              "substitutions": 41,
+              "deletions": 111,
+              "insertions": 14,
+              "reference_units": 624
+            },
+            "cer_pct": 26.6
+          },
+          "statuses": {
+            "caller_match": 11,
+            "unverified_speaker": 1
+          }
+        },
+        "other_playback": {
+          "acceptance": {
+            "numerator": 0,
+            "denominator": 3,
+            "pct": 0.0
+          },
+          "fully_accepted": {
+            "numerator": 0,
+            "denominator": 3,
+            "pct": 0.0
+          },
+          "recognition": {
+            "cases": 3,
+            "exact_match": 0,
+            "words": {
+              "substitutions": 0,
+              "deletions": 46,
+              "insertions": 0,
+              "reference_units": 46
+            },
+            "wer_pct": 100.0,
+            "characters": {
+              "substitutions": 0,
+              "deletions": 160,
+              "insertions": 0,
+              "reference_units": 160
+            },
+            "cer_pct": 100.0
+          },
+          "statuses": {
+            "unverified_speaker": 3
+          }
+        },
+        "overlap": {
+          "acceptance": {
+            "numerator": 1,
+            "denominator": 6,
+            "pct": 16.67
+          },
+          "fully_accepted": {
+            "numerator": 1,
+            "denominator": 6,
+            "pct": 16.67
+          },
+          "recognition": {
+            "cases": 6,
+            "exact_match": 0,
+            "words": {
+              "substitutions": 5,
+              "deletions": 56,
+              "insertions": 1,
+              "reference_units": 72
+            },
+            "wer_pct": 86.11,
+            "characters": {
+              "substitutions": 4,
+              "deletions": 179,
+              "insertions": 6,
+              "reference_units": 237
+            },
+            "cer_pct": 79.75
+          },
+          "statuses": {
+            "overlap": 4,
+            "caller_match": 1,
+            "no_transcript": 1
+          }
+        }
+      },
+      "caller_post_enrollment": {
+        "brief": {
+          "acceptance": {
+            "numerator": 4,
+            "denominator": 6,
+            "pct": 66.67
+          },
+          "fully_accepted": {
+            "numerator": 4,
+            "denominator": 6,
+            "pct": 66.67
+          },
+          "recognition": {
+            "cases": 6,
+            "exact_match": 0,
+            "words": {
+              "substitutions": 6,
+              "deletions": 9,
+              "insertions": 0,
+              "reference_units": 17
+            },
+            "wer_pct": 88.24,
+            "characters": {
+              "substitutions": 9,
+              "deletions": 30,
+              "insertions": 1,
+              "reference_units": 54
+            },
+            "cer_pct": 74.07
+          },
+          "statuses": {
+            "caller_match": 4,
+            "no_transcript": 1
+          }
+        },
+        "genuine": {
+          "acceptance": {
+            "numerator": 9,
+            "denominator": 9,
+            "pct": 100.0
+          },
+          "fully_accepted": {
+            "numerator": 9,
+            "denominator": 9,
+            "pct": 100.0
+          },
+          "recognition": {
+            "cases": 9,
+            "exact_match": 3,
+            "words": {
+              "substitutions": 26,
+              "deletions": 3,
+              "insertions": 2,
+              "reference_units": 73
+            },
+            "wer_pct": 42.47,
+            "characters": {
+              "substitutions": 35,
+              "deletions": 19,
+              "insertions": 21,
+              "reference_units": 269
+            },
+            "cer_pct": 27.88
+          },
+          "statuses": {
+            "caller_match": 9
+          }
+        },
+        "genuine_playback": {
+          "acceptance": {
+            "numerator": 2,
+            "denominator": 3,
+            "pct": 66.67
+          },
+          "fully_accepted": {
+            "numerator": 2,
+            "denominator": 3,
+            "pct": 66.67
+          },
+          "recognition": {
+            "cases": 3,
+            "exact_match": 0,
+            "words": {
+              "substitutions": 8,
+              "deletions": 10,
+              "insertions": 0,
+              "reference_units": 23
+            },
+            "wer_pct": 78.26,
+            "characters": {
+              "substitutions": 16,
+              "deletions": 36,
+              "insertions": 12,
+              "reference_units": 88
+            },
+            "cer_pct": 72.73
+          },
+          "statuses": {
+            "caller_match": 2,
+            "unverified_speaker": 1
+          }
+        },
+        "noise_only": {
+          "acceptance": {
+            "numerator": 0,
+            "denominator": 27,
+            "pct": 0.0
+          },
+          "fully_accepted": {
+            "numerator": 0,
+            "denominator": 27,
+            "pct": 0.0
+          },
+          "recognition": {
+            "cases": 27,
+            "exact_match": 27,
+            "words": {
+              "substitutions": 0,
+              "deletions": 0,
+              "insertions": 0,
+              "reference_units": 0
+            },
+            "wer_pct": null,
+            "characters": {
+              "substitutions": 0,
+              "deletions": 0,
+              "insertions": 0,
+              "reference_units": 0
+            },
+            "cer_pct": null
+          },
+          "statuses": {
+            "insufficient_voice_evidence": 3,
+            "no_transcript": 3,
+            "non_speech": 4,
+            "unverified_speaker": 5
+          }
+        },
+        "other": {
+          "acceptance": {
+            "numerator": 11,
+            "denominator": 12,
+            "pct": 91.67
+          },
+          "fully_accepted": {
+            "numerator": 11,
+            "denominator": 12,
+            "pct": 91.67
+          },
+          "recognition": {
+            "cases": 12,
+            "exact_match": 2,
+            "words": {
+              "substitutions": 31,
+              "deletions": 34,
+              "insertions": 2,
+              "reference_units": 171
+            },
+            "wer_pct": 39.18,
+            "characters": {
+              "substitutions": 41,
+              "deletions": 111,
+              "insertions": 14,
+              "reference_units": 624
+            },
+            "cer_pct": 26.6
+          },
+          "statuses": {
+            "caller_match": 11,
+            "unverified_speaker": 1
+          }
+        },
+        "other_playback": {
+          "acceptance": {
+            "numerator": 0,
+            "denominator": 3,
+            "pct": 0.0
+          },
+          "fully_accepted": {
+            "numerator": 0,
+            "denominator": 3,
+            "pct": 0.0
+          },
+          "recognition": {
+            "cases": 3,
+            "exact_match": 0,
+            "words": {
+              "substitutions": 0,
+              "deletions": 46,
+              "insertions": 0,
+              "reference_units": 46
+            },
+            "wer_pct": 100.0,
+            "characters": {
+              "substitutions": 0,
+              "deletions": 160,
+              "insertions": 0,
+              "reference_units": 160
+            },
+            "cer_pct": 100.0
+          },
+          "statuses": {
+            "unverified_speaker": 3
+          }
+        },
+        "overlap": {
+          "acceptance": {
+            "numerator": 1,
+            "denominator": 6,
+            "pct": 16.67
+          },
+          "fully_accepted": {
+            "numerator": 1,
+            "denominator": 6,
+            "pct": 16.67
+          },
+          "recognition": {
+            "cases": 6,
+            "exact_match": 0,
+            "words": {
+              "substitutions": 5,
+              "deletions": 56,
+              "insertions": 1,
+              "reference_units": 72
+            },
+            "wer_pct": 86.11,
+            "characters": {
+              "substitutions": 4,
+              "deletions": 179,
+              "insertions": 6,
+              "reference_units": 237
+            },
+            "cer_pct": 79.75
+          },
+          "statuses": {
+            "overlap": 4,
+            "caller_match": 1,
+            "no_transcript": 1
+          }
+        }
+      },
+      "enrollment_ready_after_two": {
+        "numerator": 3,
+        "denominator": 3,
+        "pct": 100.0
+      },
+      "noise_only_final_trigger": {
+        "numerator": 0,
+        "denominator": 27,
+        "pct": 0.0
+      },
+      "noise_only_draft_trigger": {
+        "numerator": 2,
+        "denominator": 27,
+        "pct": 7.41
+      },
+      "paced_final_after_gold_end_s": {
+        "n": 30,
+        "median": 2.581,
+        "p95": 3.474,
+        "minimum": 1.483,
+        "maximum": 3.717
+      },
+      "paced_first_preview_wall_s": {
+        "n": 31,
+        "median": 1.905,
+        "p95": 3.424,
+        "minimum": 1.243,
+        "maximum": 3.711
+      },
+      "json": {
+        "events": 119,
+        "schema_version_1": 119,
+        "transcription_finals": 30,
+        "metadata": 89,
+        "metadata_pending_at_close": 0,
+        "basic_contract_failures": []
+      }
+    },
+    "latency": {
+      "completed_cases": 4,
+      "errors": [],
+      "processing_s": 11.153,
+      "source_s": 15.64,
+      "elapsed_s": 26.327,
+      "accepted_turns": 4,
+      "held_turns": 0,
+      "recognition": {
+        "recognition/en": {
+          "cases": 4,
+          "exact_match": 0,
+          "words": {
+            "substitutions": 13,
+            "deletions": 3,
+            "insertions": 4,
+            "reference_units": 47
+          },
+          "wer_pct": 42.55,
+          "characters": {
+            "substitutions": 19,
+            "deletions": 19,
+            "insertions": 7,
+            "reference_units": 184
+          },
+          "cer_pct": 24.46
+        },
+        "recognition/en/MTG_32000": {
+          "cases": 1,
+          "exact_match": 0,
+          "words": {
+            "substitutions": 1,
+            "deletions": 1,
+            "insertions": 1,
+            "reference_units": 14
+          },
+          "wer_pct": 21.43,
+          "characters": {
+            "substitutions": 2,
+            "deletions": 2,
+            "insertions": 2,
+            "reference_units": 62
+          },
+          "cer_pct": 9.68
+        },
+        "recognition/en/MTG_32006": {
+          "cases": 1,
+          "exact_match": 0,
+          "words": {
+            "substitutions": 3,
+            "deletions": 0,
+            "insertions": 2,
+            "reference_units": 12
+          },
+          "wer_pct": 41.67,
+          "characters": {
+            "substitutions": 6,
+            "deletions": 3,
+            "insertions": 0,
+            "reference_units": 49
+          },
+          "cer_pct": 18.37
+        },
+        "recognition/en/MTG_32022": {
+          "cases": 1,
+          "exact_match": 0,
+          "words": {
+            "substitutions": 0,
+            "deletions": 1,
+            "insertions": 1,
+            "reference_units": 8
+          },
+          "wer_pct": 25.0,
+          "characters": {
+            "substitutions": 0,
+            "deletions": 3,
+            "insertions": 3,
+            "reference_units": 29
+          },
+          "cer_pct": 20.69
+        },
+        "recognition/en/MTG_32183": {
+          "cases": 1,
+          "exact_match": 0,
+          "words": {
+            "substitutions": 9,
+            "deletions": 1,
+            "insertions": 0,
+            "reference_units": 13
+          },
+          "wer_pct": 76.92,
+          "characters": {
+            "substitutions": 11,
+            "deletions": 11,
+            "insertions": 2,
+            "reference_units": 44
+          },
+          "cer_pct": 54.55
+        }
+      },
+      "expected_cases": 4,
+      "missing_cases": [],
+      "processing_rtf_without_tail": 0.713,
+      "final_language_distribution": {
+        "en": {
+          "en": 4
+        }
+      },
+      "final_decoders": {
+        "en_whisper": 2,
+        "language_conditioned": 2
+      },
+      "isolation_states": {
+        "off": 4
+      },
+      "nemo_context_term_turns": 0,
+      "endpoint_proxy": {
+        "numerator": 4,
+        "denominator": 4,
+        "pct": 100.0
+      },
+      "usable_endpoint_proxy": {
+        "numerator": 4,
+        "denominator": 4,
+        "pct": 100.0
+      },
+      "caller_all": {},
+      "caller_post_enrollment": {},
+      "enrollment_ready_after_two": {
+        "numerator": 0,
+        "denominator": 0,
+        "pct": null
+      },
+      "noise_only_final_trigger": {
+        "numerator": 0,
+        "denominator": 0,
+        "pct": null
+      },
+      "noise_only_draft_trigger": {
+        "numerator": 0,
+        "denominator": 0,
+        "pct": null
+      },
+      "paced_final_after_gold_end_s": {
+        "n": 4,
+        "median": 2.227,
+        "p95": 2.787,
+        "minimum": 2.117,
+        "maximum": 2.787
+      },
+      "paced_first_preview_wall_s": {
+        "n": 4,
+        "median": 1.138,
+        "p95": 1.19,
+        "minimum": 1.108,
+        "maximum": 1.19
+      },
+      "json": {
+        "events": 44,
+        "schema_version_1": 44,
+        "transcription_finals": 4,
+        "metadata": 8,
+        "metadata_pending_at_close": 0,
+        "basic_contract_failures": []
+      }
+    },
+    "multilingual": {
+      "completed_cases": 200,
+      "errors": [],
+      "processing_s": 669.275,
+      "source_s": 1164.0,
+      "elapsed_s": 748.927,
+      "accepted_turns": 225,
+      "held_turns": 0,
+      "recognition": {
+        "recognition/bn": {
+          "cases": 100,
+          "exact_match": 3,
+          "words": {
+            "substitutions": 321,
+            "deletions": 41,
+            "insertions": 49,
+            "reference_units": 962
+          },
+          "wer_pct": 42.72,
+          "characters": {
+            "substitutions": 1361,
+            "deletions": 206,
+            "insertions": 302,
+            "reference_units": 4742
+          },
+          "cer_pct": 39.41
+        },
+        "recognition/hi": {
+          "cases": 100,
+          "exact_match": 4,
+          "words": {
+            "substitutions": 435,
+            "deletions": 22,
+            "insertions": 76,
+            "reference_units": 1158
+          },
+          "wer_pct": 46.03,
+          "characters": {
+            "substitutions": 1937,
+            "deletions": 276,
+            "insertions": 310,
+            "reference_units": 4854
+          },
+          "cer_pct": 51.98
+        }
+      },
+      "expected_cases": 200,
+      "missing_cases": [],
+      "processing_rtf_without_tail": 0.575,
+      "final_language_distribution": {
+        "bn": {
+          "bn": 107,
+          "en": 3,
+          "hi": 4
+        },
+        "hi": {
+          "hi": 105,
+          "en": 5,
+          "bn": 1
+        }
+      },
+      "final_decoders": {
+        "bengali_precision": 55,
+        "language_conditioned": 109,
+        "bengali_ctc": 12,
+        "en_whisper": 3,
+        "unknown": 19,
+        "hi_precision": 48
+      },
+      "isolation_states": {
+        "off": 200
+      },
+      "nemo_context_term_turns": 0,
+      "mucs_publisher_recipe": {
+        "bn": {
+          "normal": {
+            "substitutions": 332,
+            "deletions": 46,
+            "insertions": 41,
+            "reference_units": 975,
+            "wer_pct": 42.97
+          },
+          "transliterated": {
+            "substitutions": 240,
+            "deletions": 47,
+            "insertions": 42,
+            "reference_units": 975,
+            "wer_pct": 33.74
+          }
+        },
+        "hi": {
+          "normal": {
+            "substitutions": 438,
+            "deletions": 27,
+            "insertions": 67,
+            "reference_units": 1172,
+            "wer_pct": 45.39
+          },
+          "transliterated": {
+            "substitutions": 260,
+            "deletions": 27,
+            "insertions": 67,
+            "reference_units": 1172,
+            "wer_pct": 30.2
+          }
+        }
+      },
+      "endpoint_proxy": {
+        "numerator": 0,
+        "denominator": 0,
+        "pct": null
+      },
+      "usable_endpoint_proxy": {
+        "numerator": 0,
+        "denominator": 0,
+        "pct": null
+      },
+      "caller_all": {},
+      "caller_post_enrollment": {},
+      "enrollment_ready_after_two": {
+        "numerator": 0,
+        "denominator": 0,
+        "pct": null
+      },
+      "noise_only_final_trigger": {
+        "numerator": 0,
+        "denominator": 0,
+        "pct": null
+      },
+      "noise_only_draft_trigger": {
+        "numerator": 0,
+        "denominator": 0,
+        "pct": null
+      },
+      "paced_final_after_gold_end_s": {
+        "n": 0
+      },
+      "paced_first_preview_wall_s": {
+        "n": 0
+      },
+      "json": {
+        "events": 2875,
+        "schema_version_1": 2875,
+        "transcription_finals": 225,
+        "metadata": 450,
+        "metadata_pending_at_close": 0,
+        "basic_contract_failures": []
+      }
+    }
+  }
+}

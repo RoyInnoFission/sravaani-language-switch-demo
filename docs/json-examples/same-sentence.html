@@ -1,0 +1,128 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SraVaani · One sentence in two languages</title>
+<style>body{background:#f6f7f2;color:#173c37;margin:0 auto;max-width:1140px;padding:4vw;font:17px/1.6 'Segoe UI',sans-serif}small{color:#206857;font-weight:700;letter-spacing:.1em}h1{font-size:clamp(30px,4vw,52px);line-height:1.1;letter-spacing:-.035em;margin:.35em 0}h2{font-size:22px;margin:0 0 .5em}section{background:white;padding:1.4em;border:1px solid #d3dfd9;border-radius:15px;margin:1em 0}p{margin:.4em 0}b{color:#156b56}em{color:#314fd1;font-style:normal}blockquote{margin:.6em 0;font-size:24px}pre{background:#122f2e;color:#d2f2e0;padding:18px;border-radius:12px;font:15px/1.6 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}summary{cursor:pointer;font-weight:600}details{margin-top:.9em}details pre{max-height:55vh;overflow:auto}footer{font-size:14px;color:#536762}</style>
+<small>SRAVAANI &nbsp; / &nbsp; CONVERSATION PREVIEW &nbsp; / &nbsp; HTTP 200</small>
+<h1>One sentence in two languages</h1><p>A recorded Bengali speaker switched to English. The caller check accepted one turn.</p>
+<section><h2>1 &nbsp; What the speech recognizer heard</h2><blockquote><b lang="bn">আপনি এই বার্তা পাবেন আমি উইন্ডোজ রস্ ব্যবহার করছি তাই এ বলবে যে</b> <em> windows vis the account is deactivated on your system</em></blockquote>
+<p><b>Bengali · 13 words (59.09%)</b> &nbsp; <em>English · 9 words (40.91%)</em></p>
+<p>The counts come from the recognized text. The recognizer misheard “Windows Vista” as “windows vis the”. The transcript above preserves the error.</p>
+<p>The previous accepted turn was also Bengali. The field <code>language_changed</code> stayed false because it tracks the chosen language across replies.</p>
+<details><summary>Website export (selected fields)</summary><pre>{
+  &quot;transcription&quot;: {
+    &quot;schema_version&quot;: 1,
+    &quot;turn_id&quot;: 3,
+    &quot;text&quot;: &quot;আপনি এই বার্তা পাবেন আমি উইন্ডোজ রস্ ব্যবহার করছি তাই এ বলবে যে windows vis the account is deactivated on your system&quot;,
+    &quot;final&quot;: true,
+    &quot;roman_bangla&quot;: &quot;aponi ei barta paben ami uindoj rosh baebohar korchhi tai e bolobe je windows vis the account is deactivated on your system&quot;
+  },
+  &quot;asr_metadata&quot;: {
+    &quot;schema_version&quot;: 1,
+    &quot;turn_id&quot;: 3,
+    &quot;language&quot;: &quot;bn&quot;,
+    &quot;language_changed&quot;: false,
+    &quot;language_mix_pct&quot;: {
+      &quot;bn&quot;: 59.09,
+      &quot;hi&quot;: 0.0,
+      &quot;en&quot;: 40.91,
+      &quot;unknown&quot;: 0.0
+    },
+    &quot;accepted&quot;: true,
+    &quot;end_of_turn&quot;: {
+      &quot;last_speech_s&quot;: 31.147,
+      &quot;endpoint_s&quot;: 32.922,
+      &quot;reason&quot;: &quot;pause&quot;,
+      &quot;audio_after_speech_ms&quot;: 1775,
+      &quot;clock&quot;: &quot;input_audio&quot;,
+      &quot;received_through_s&quot;: 32.922,
+      &quot;audio_beyond_endpoint_ms&quot;: 0,
+      &quot;pause_policy&quot;: {
+        &quot;wait_ms&quot;: 1775,
+        &quot;cue&quot;: &quot;likely_unfinished&quot;,
+        &quot;speech_wpm&quot;: 161,
+        &quot;pace_wpm&quot;: 145,
+        &quot;completion_score&quot;: 0.4028
+      },
+      &quot;speech_wpm&quot;: 161
+    },
+    &quot;asr_speed&quot;: {
+      &quot;speech_ms&quot;: 8180,
+      &quot;input_audio_ms&quot;: 10639.0,
+      &quot;processing_ms&quot;: 5646,
+      &quot;basis&quot;: &quot;stream_packets_since_last_boundary&quot;,
+      &quot;real_time_factor&quot;: 0.531
+    },
+    &quot;metadata_revision&quot;: 2
+  }
+}</pre></details><details><summary>Input to the conversation service (selected fields)</summary><pre>{
+  &quot;text&quot;: &quot;আপনি এই বার্তা পাবেন আমি উইন্ডোজ রস্ ব্যবহার করছি তাই এ বলবে যে windows vis the account is deactivated on your system&quot;,
+  &quot;route&quot;: {
+    &quot;id&quot;: 3,
+    &quot;language&quot;: &quot;bn&quot;,
+    &quot;leader&quot;: &quot;bn&quot;,
+    &quot;counts&quot;: {
+      &quot;bn&quot;: 13,
+      &quot;hi&quot;: 0,
+      &quot;en&quot;: 9,
+      &quot;unknown&quot;: 0
+    },
+    &quot;words&quot;: 22,
+    &quot;percent&quot;: {
+      &quot;bn&quot;: 59.09,
+      &quot;hi&quot;: 0.0,
+      &quot;en&quot;: 40.91,
+      &quot;unknown&quot;: 0.0
+    },
+    &quot;score_pct&quot;: 59.09,
+    &quot;threshold_pct&quot;: 58.19,
+    &quot;decisive&quot;: true,
+    &quot;speech_wpm&quot;: 161,
+    &quot;transcript&quot;: &quot;আপনি এই বার্তা পাবেন আমি উইন্ডোজ রস্ ব্যবহার করছি তাই এ বলবে যে windows vis the account is deactivated on your system&quot;
+  }
+}</pre></details></section>
+<section><h2>2 &nbsp; What the local model received</h2>
+<p>In a fresh conversation, both languages appear in one user message. The system message ends with <b>Reply language: bn</b>. The model receives no separate language-switch marker or word-by-word language labels.</p>
+<pre>{
+  &quot;model&quot;: &quot;player-local&quot;,
+  &quot;messages&quot;: [
+    {
+      &quot;role&quot;: &quot;system&quot;,
+      &quot;content&quot;: &quot;Classify the caller&#x27;s original request in context. Use check_availability for questions about doctors, appointment availability, a different day or clinic schedules. Use request_clinic if the caller asks where to contact the clinic. Use other for unrelated requests. For date_phrase copy a short exact phrase naming days of the month in the latest user message. Use an empty string if no calendar dates are mentioned. Return only the requested JSON. Reply language: bn&quot;
+    },
+    {
+      &quot;role&quot;: &quot;user&quot;,
+      &quot;content&quot;: &quot;আপনি এই বার্তা পাবেন আমি উইন্ডোজ রস্ ব্যবহার করছি তাই এ বলবে যে windows vis the account is deactivated on your system&quot;
+    }
+  ],
+  &quot;temperature&quot;: 0,
+  &quot;max_tokens&quot;: 128,
+  &quot;response_format&quot;: {
+    &quot;type&quot;: &quot;json_schema&quot;,
+    &quot;json_schema&quot;: {
+      &quot;name&quot;: &quot;appointment&quot;,
+      &quot;schema&quot;: {
+        &quot;type&quot;: &quot;object&quot;,
+        &quot;properties&quot;: {
+          &quot;intent&quot;: {
+            &quot;type&quot;: &quot;string&quot;,
+            &quot;enum&quot;: [
+              &quot;check_availability&quot;,
+              &quot;request_clinic&quot;,
+              &quot;other&quot;
+            ]
+          },
+          &quot;date_phrase&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          }
+        },
+        &quot;required&quot;: [
+          &quot;intent&quot;,
+          &quot;date_phrase&quot;
+        ],
+        &quot;additionalProperties&quot;: false
+      }
+    }
+  }
+}</pre></section><section><h2>3 &nbsp; What the model returned</h2><pre>{
+  &quot;intent&quot;: &quot;other&quot;,
+  &quot;date_phrase&quot;: &quot;&quot;
+}</pre><p>The model classified the request as unrelated to clinic appointments. The website used that result to select this Bengali reply.</p><blockquote lang="bn">এই স্থানীয় পরীক্ষায় আমি অ্যাপয়েন্টমেন্ট সংক্রান্ত প্রশ্নে সাহায্য করতে পারি।</blockquote></section>
+<footer>Local Qwen2.5 3B Instruct · OpenSLR 104 sample 206087_2kOUwBdfJbryQQ59_0012 · Recorded API replay. The request is formatted for readability. See README.md for source credits.</footer></html>

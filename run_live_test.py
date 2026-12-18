@@ -52,7 +52,8 @@ def main():
     from playback.turn_routing import TurnModel
     from playback.speech_check import SpeechChecks
     from voicebot_worker import warm_final_models
-    ls.PLAYER = ROOT / ".local-demo/live-test/player.html"
+    filename = "player.html" if args.port == 18249 else f"player-{args.port}.html"
+    ls.PLAYER = ROOT / ".local-demo/live-test" / filename
     build_page(ls.PLAYER, args.port)
     with ls.Server(("127.0.0.1", args.port), ls.Handler) as server:
         server.authority = f"127.0.0.1:{args.port}"

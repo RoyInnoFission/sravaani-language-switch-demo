@@ -1,0 +1,891 @@
+{
+  "slr104-downloads.json": {
+    "dataset": "OpenSLR 104 / MUCS 2021 blind test",
+    "license": "CC BY-SA 4.0",
+    "files": [
+      {
+        "url": "https://openslr.trmal.net/resources/104/subtask2_blindtest_wReadme.tar.gz",
+        "path": "slr104/subtask2_blindtest_wReadme.tar.gz",
+        "bytes": 1008263116,
+        "sha256": "b134ba007e6a310a2ca2a89619257ea6e7de744e135043c8c517cc05a404889a"
+      }
+    ],
+    "extracted_files": 82
+  },
+  "notsofar-downloads.json": {
+    "dataset": "microsoft/NOTSOFAR",
+    "revision": "ba8fd0f034ce185fe4d24f47e53b4b8194795f07",
+    "license": "CC BY 4.0",
+    "files": [
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32000/gt_transcription.json",
+        "path": "notsofar/MTG_32000/gt_transcription.json",
+        "bytes": 213302,
+        "sha256": "fc75f3bf418f527051b904b6ee68ea97b003aba215da95160806392b3eda08bc"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32000/gt_meeting_metadata.json",
+        "path": "notsofar/MTG_32000/gt_meeting_metadata.json",
+        "bytes": 461,
+        "sha256": "88afece0ea9f4a5b32d28924eb6675e90ea5416e0abab821656e5bdd8ed33156"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32000/devices.json",
+        "path": "notsofar/MTG_32000/devices.json",
+        "bytes": 2529,
+        "sha256": "0aa15a6efe1ef42890a126e9c2abd521c06164e2e719b6e417ca64685fe26f3f"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32000/sc_meetup_0/ch0.wav",
+        "path": "notsofar/MTG_32000/sc_meetup_0/ch0.wav",
+        "bytes": 11628288,
+        "sha256": "8b43d41c70b761cae7be761cfec5514d148548c37aa1b4f5ee9820f7f5d33b16"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32000/close_talk/CT_20.wav",
+        "path": "notsofar/MTG_32000/close_talk/CT_20.wav",
+        "bytes": 11628288,
+        "sha256": "24f7650e5028d9bf8e688d9cae3d22e39f013726875a71d76a9607dfca01eabe"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32000/close_talk/CT_21.wav",
+        "path": "notsofar/MTG_32000/close_talk/CT_21.wav",
+        "bytes": 11628288,
+        "sha256": "ccb21613c2255130e480915872460ac2dd46f8589c10e4edd2dd5085a8f7ba2b"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32000/close_talk/CT_22.wav",
+        "path": "notsofar/MTG_32000/close_talk/CT_22.wav",
+        "bytes": 11628288,
+        "sha256": "44e0170be6b6d7f031b7f3fc4e5376335a082aa7bfa2f1edda18e2b34f4ca759"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32000/close_talk/CT_24.wav",
+        "path": "notsofar/MTG_32000/close_talk/CT_24.wav",
+        "bytes": 11628288,
+        "sha256": "b06f3652bb624ba1b368a9efae5eb427e4e18d417f3d5fd7a83c203066997d36"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32006/gt_transcription.json",
+        "path": "notsofar/MTG_32006/gt_transcription.json",
+        "bytes": 224525,
+        "sha256": "323cb14d9bb129d67645128bc5a65559c830b54982541bc577de86f199ce955b"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32006/gt_meeting_metadata.json",
+        "path": "notsofar/MTG_32006/gt_meeting_metadata.json",
+        "bytes": 469,
+        "sha256": "43cf2473716aa5dc958f16dfef82a5ea431a6ce5800cd695114de61b219187d0"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32006/devices.json",
+        "path": "notsofar/MTG_32006/devices.json",
+        "bytes": 2529,
+        "sha256": "0aa15a6efe1ef42890a126e9c2abd521c06164e2e719b6e417ca64685fe26f3f"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32006/sc_meetup_0/ch0.wav",
+        "path": "notsofar/MTG_32006/sc_meetup_0/ch0.wav",
+        "bytes": 12255808,
+        "sha256": "02f49d286fbb3ada1cb5ec49e076a6d498d140124d11b420cfcee94b7ecc5ec6"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32006/close_talk/CT_20.wav",
+        "path": "notsofar/MTG_32006/close_talk/CT_20.wav",
+        "bytes": 12255808,
+        "sha256": "78e0f5ae5a31e2b1f8ff15f38f39a27a6d1d23157d625f5523af5c250ef85dbb"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32006/close_talk/CT_21.wav",
+        "path": "notsofar/MTG_32006/close_talk/CT_21.wav",
+        "bytes": 12255808,
+        "sha256": "c7cf954ce234e2ca0eeac664ba4ddfa6d7710fef274b12f37f854712bd9257c2"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32006/close_talk/CT_22.wav",
+        "path": "notsofar/MTG_32006/close_talk/CT_22.wav",
+        "bytes": 12255808,
+        "sha256": "74040d1d61a3170152d36235af491a9996a060b0fa0c4aa2cb2a97d388f84dbc"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32006/close_talk/CT_24.wav",
+        "path": "notsofar/MTG_32006/close_talk/CT_24.wav",
+        "bytes": 12255808,
+        "sha256": "1ebbe9941279b8e24950169130c070d336a10040e329dad4cc959f1b1f0fe343"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32183/gt_transcription.json",
+        "path": "notsofar/MTG_32183/gt_transcription.json",
+        "bytes": 216498,
+        "sha256": "7f0c99a0044b11566588923efcc96b8b67009ce39c283be26a2fff63efa53802"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32183/gt_meeting_metadata.json",
+        "path": "notsofar/MTG_32183/gt_meeting_metadata.json",
+        "bytes": 563,
+        "sha256": "17851348055250a1a2e5887ebd88f5c26b107e19b99158c5117f2cd8e90b0d28"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32183/devices.json",
+        "path": "notsofar/MTG_32183/devices.json",
+        "bytes": 3243,
+        "sha256": "38e89d2c3e86921a8f3dec671c9ea6603da4ee9c036d60d2270e7f14cc032ab3"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32183/sc_meetup_0/ch0.wav",
+        "path": "notsofar/MTG_32183/sc_meetup_0/ch0.wav",
+        "bytes": 11708928,
+        "sha256": "f425622610d77d17016beb2f07725d288c53f9d130680313bd2ce42713e113b2"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32183/close_talk/CT_20.wav",
+        "path": "notsofar/MTG_32183/close_talk/CT_20.wav",
+        "bytes": 11708928,
+        "sha256": "a99463440953d4d3c00f3f0add31addf30b8017f9fb0cead57bd8d742eb9830b"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32183/close_talk/CT_21.wav",
+        "path": "notsofar/MTG_32183/close_talk/CT_21.wav",
+        "bytes": 11708928,
+        "sha256": "47e3707f0954a0eeb20eca4aa1ecfdcb71d9c27359ecdbabc8048985b2dd50bd"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32183/close_talk/CT_22.wav",
+        "path": "notsofar/MTG_32183/close_talk/CT_22.wav",
+        "bytes": 11708928,
+        "sha256": "27b4053ac37185ead679476f43b3bfeb0f2a684883a8138fe996c9e99ce67363"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32183/close_talk/CT_23.wav",
+        "path": "notsofar/MTG_32183/close_talk/CT_23.wav",
+        "bytes": 11708928,
+        "sha256": "348d07e4813bfc7056bbd007f3f070e4c0f73da5fd45df00d8e4330e1cebbbe4"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32183/close_talk/CT_24.wav",
+        "path": "notsofar/MTG_32183/close_talk/CT_24.wav",
+        "bytes": 11708928,
+        "sha256": "31428ed7a648185263e6dda3e283081172ac14112a6a895794b17916a64eb808"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32183/close_talk/CT_25.wav",
+        "path": "notsofar/MTG_32183/close_talk/CT_25.wav",
+        "bytes": 11708928,
+        "sha256": "5cd50f7982750d6851e6bf496bd945a02c097dee2f17552842a72f10925fba14"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32022/gt_transcription.json",
+        "path": "notsofar/MTG_32022/gt_transcription.json",
+        "bytes": 190720,
+        "sha256": "016cc2759d266c6fc01156a44bfbb3f0edcdb07d3bef74c6676c20b002389c78"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32022/gt_meeting_metadata.json",
+        "path": "notsofar/MTG_32022/gt_meeting_metadata.json",
+        "bytes": 520,
+        "sha256": "4408306a699978af18aafecdbfe28a9e6ef2fc376e6bbf8b72d25cd11d09769b"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32022/devices.json",
+        "path": "notsofar/MTG_32022/devices.json",
+        "bytes": 2884,
+        "sha256": "29a1bad2851f4907687c26641ef993360c074212612eee4b6090b13d8d806613"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32022/sc_meetup_0/ch0.wav",
+        "path": "notsofar/MTG_32022/sc_meetup_0/ch0.wav",
+        "bytes": 11519648,
+        "sha256": "86fc64f7e6af43d6b7f2632437593fb7716705e92c4aa3f8aaa4119a7ef7110a"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32022/close_talk/CT_21.wav",
+        "path": "notsofar/MTG_32022/close_talk/CT_21.wav",
+        "bytes": 11519648,
+        "sha256": "3ff5c9d28b10dae33e779c76e75fda1a2bcb4c56f9caac99affbad0203eef52c"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32022/close_talk/CT_22.wav",
+        "path": "notsofar/MTG_32022/close_talk/CT_22.wav",
+        "bytes": 11519648,
+        "sha256": "54e3821ae9cf84e012b0cee4b0a670876f98d902add8e550d14e1589cd6c2e1c"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32022/close_talk/CT_23.wav",
+        "path": "notsofar/MTG_32022/close_talk/CT_23.wav",
+        "bytes": 11519648,
+        "sha256": "99d30ed3964dd433497c14cc657cfe9e69aaa8d78a93741e529c05bd2343c4fe"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32022/close_talk/CT_24.wav",
+        "path": "notsofar/MTG_32022/close_talk/CT_24.wav",
+        "bytes": 11519648,
+        "sha256": "4ebf94acfe7aaeab670085d942e2c0e2d7f0f396ac56be7c2b2e6cea89887bec"
+      },
+      {
+        "url": "https://huggingface.co/datasets/microsoft/NOTSOFAR/resolve/ba8fd0f034ce185fe4d24f47e53b4b8194795f07/benchmark-datasets/eval_set/240825.1_eval_full_with_GT/MTG/MTG_32022/close_talk/CT_25.wav",
+        "path": "notsofar/MTG_32022/close_talk/CT_25.wav",
+        "bytes": 11519648,
+        "sha256": "c52e4f01dc06d334fb1284919e59885d1260296a40850d95cc6cdec2a01e32b8"
+      }
+    ]
+  },
+  "noise-downloads.json": {
+    "demand_source": "https://zenodo.org/records/1227121",
+    "files": [
+      {
+        "url": "https://zenodo.org/api/records/1227121/files/DLIVING_16k.zip/content",
+        "path": "noise/demand/DLIVING_16k.zip",
+        "bytes": 80170627,
+        "sha256": "2b1726fe06e41551ce2397f2aaf3e4fb692c912d81914b04708df0bbb5252338"
+      },
+      {
+        "url": "https://zenodo.org/api/records/1227121/files/PCAFETER_16k.zip/content",
+        "path": "noise/demand/PCAFETER_16k.zip",
+        "bytes": 107431494,
+        "sha256": "89be7194b83cd583c4b12f4bf7c19e9cf0e612b95312e9f4aedc968cd811bcd5"
+      },
+      {
+        "url": "https://zenodo.org/api/records/1227121/files/STRAFFIC_16k.zip/content",
+        "path": "noise/demand/STRAFFIC_16k.zip",
+        "bytes": 118572691,
+        "sha256": "2df9b444afb3b789df92d96cb6f58a50653cdbbbe7e7e74fcd9de2af6385fbea"
+      }
+    ],
+    "license": "CC BY 4.0"
+  },
+  "selection.json": {
+    "meetings": [
+      "MTG_32000",
+      "MTG_32006",
+      "MTG_32183",
+      "MTG_32022"
+    ],
+    "rules": [
+      "#NaturalMeeting",
+      "#DebateOverlaps",
+      "#Music",
+      "#TransientNoise=high"
+    ],
+    "source": "First lexicographic meeting in each publisher-labelled condition; no predictions used",
+    "metadata": [
+      {
+        "meeting_id": "MTG_32000",
+        "MtgType": "mtg",
+        "MeetingDurationSec": 363.382625,
+        "Room": "ROOM_10030",
+        "NumParticipants": 4,
+        "ParticipantAliases": [
+          "Ron",
+          "Sarah",
+          "Linda",
+          "Rachel"
+        ],
+        "Topic": "Design a city park",
+        "Hashtags": "#NaturalMeeting",
+        "ParticipantAliasToCtDevice": {
+          "Ron": "CT_20",
+          "Sarah": "CT_21",
+          "Linda": "CT_22",
+          "Rachel": "CT_24"
+        }
+      },
+      {
+        "meeting_id": "MTG_32006",
+        "MtgType": "mtg",
+        "MeetingDurationSec": 382.992625,
+        "Room": "ROOM_10030",
+        "NumParticipants": 4,
+        "ParticipantAliases": [
+          "Ron",
+          "Sarah",
+          "Linda",
+          "Rachel"
+        ],
+        "Topic": "Arguing about shift works.",
+        "Hashtags": "#DebateOverlaps",
+        "ParticipantAliasToCtDevice": {
+          "Ron": "CT_20",
+          "Sarah": "CT_21",
+          "Linda": "CT_22",
+          "Rachel": "CT_24"
+        }
+      },
+      {
+        "meeting_id": "MTG_32022",
+        "MtgType": "mtg",
+        "MeetingDurationSec": 359.987625,
+        "Room": "ROOM_10032",
+        "NumParticipants": 5,
+        "ParticipantAliases": [
+          "Sarah",
+          "Ron",
+          "Linda",
+          "Beth",
+          "Rachel"
+        ],
+        "Topic": "Job interview for VIP chauffeur",
+        "Hashtags": "#TransientNoise=high",
+        "ParticipantAliasToCtDevice": {
+          "Sarah": "CT_21",
+          "Ron": "CT_23",
+          "Linda": "CT_22",
+          "Beth": "CT_24",
+          "Rachel": "CT_25"
+        }
+      },
+      {
+        "meeting_id": "MTG_32183",
+        "MtgType": "mtg",
+        "MeetingDurationSec": 365.902625,
+        "Room": "ROOM_10027",
+        "NumParticipants": 6,
+        "ParticipantAliases": [
+          "John",
+          "Beth",
+          "Ron",
+          "Sarah",
+          "Linda",
+          "Rachel"
+        ],
+        "Topic": "Shopping Mall Admin - Planning booth at exhibit",
+        "Hashtags": "#Music",
+        "ParticipantAliasToCtDevice": {
+          "John": "CT_20",
+          "Beth": "CT_21",
+          "Ron": "CT_22",
+          "Sarah": "CT_23",
+          "Linda": "CT_24",
+          "Rachel": "CT_25"
+        }
+      }
+    ]
+  },
+  "prior-use-audit.json": {
+    "created_utc": "2026-12-18T15:00:50.265683+00:00",
+    "new_source_name_matches": [
+      "../outputs\\eot-speaker-50\\fresh-before-after-raw.jsonl",
+      "../outputs\\eot-speaker-50\\fresh-after-after-raw.jsonl",
+      "../outputs\\eot-speaker-50\\review\\public.csv",
+      "../outputs\\eot-speaker-50\\prepare_set.py",
+      "../outputs\\eot-speaker-50\\Methodology.md",
+      "../outputs\\eot-speaker-50\\holdout-manifest.json",
+      "../outputs\\eot-speaker-isolation\\fresh-before-paced-after-raw.jsonl",
+      "../outputs\\eot-speaker-isolation\\fresh-after-paced-after-raw.jsonl",
+      "../outputs\\eot-speaker-isolation\\review\\public.csv",
+      "../outputs\\eot-speaker-holdout\\unseen\\public.csv",
+      "../outputs\\eot-speaker-isolation\\holdout-manifest.json",
+      "../outputs\\eot-speaker-isolation\\Methodology.md",
+      "../outputs\\eot-speaker-holdout\\prepare_holdout.py",
+      "../outputs\\eot-speaker-holdout\\Methodology.md",
+      "../outputs\\eot-speaker-holdout\\holdout-manifest.json",
+      "../outputs\\eot-speaker-holdout\\holdout-before-after-raw.jsonl",
+      "../outputs\\eot-speaker-holdout\\holdout-after-after-raw.jsonl",
+      "../outputs\\eot-speaker-fresh\\development-after-after-raw.jsonl",
+      "../outputs\\eot-speaker-fresh\\development\\public.csv",
+      "../outputs\\eot-speaker-holdout\\sources\\rows-default-notsofar-000.json",
+      "../outputs\\eot-speaker-activity\\Methodology.md"
+    ],
+    "family_matches": {
+      "NOTSOFAR": [
+        "../outputs\\eot-speaker-50\\fresh-before-after-raw.jsonl",
+        "../outputs\\eot-speaker-50\\fresh-after-after-raw.jsonl",
+        "../outputs\\eot-speaker-50\\review\\public.csv",
+        "../outputs\\eot-speaker-50\\prepare_set.py",
+        "../outputs\\eot-speaker-50\\Methodology.md",
+        "../outputs\\eot-speaker-50\\holdout-manifest.json",
+        "../outputs\\eot-speaker-isolation\\fresh-before-paced-after-raw.jsonl",
+        "../outputs\\eot-speaker-isolation\\fresh-after-paced-after-raw.jsonl",
+        "../outputs\\eot-speaker-isolation\\review\\public.csv",
+        "../outputs\\eot-speaker-holdout\\unseen\\public.csv",
+        "../outputs\\eot-speaker-isolation\\holdout-manifest.json",
+        "../outputs\\eot-speaker-isolation\\Methodology.md",
+        "../outputs\\eot-speaker-holdout\\prepare_holdout.py",
+        "../outputs\\eot-speaker-holdout\\Methodology.md",
+        "../outputs\\eot-speaker-holdout\\holdout-manifest.json",
+        "../outputs\\eot-speaker-holdout\\holdout-before-after-raw.jsonl",
+        "../outputs\\eot-speaker-holdout\\holdout-after-after-raw.jsonl",
+        "../outputs\\eot-speaker-fresh\\development-after-after-raw.jsonl",
+        "../outputs\\eot-speaker-fresh\\development\\public.csv",
+        "../outputs\\eot-speaker-holdout\\sources\\rows-default-notsofar-000.json",
+        "../outputs\\eot-speaker-activity\\Methodology.md"
+      ],
+      "OpenSLR104": []
+    },
+    "prior_NOTSOFAR_manifest_ids": [
+      "MTG_32040",
+      "MTG_32072",
+      "MTG_32092",
+      "MTG_32179",
+      "MTG_32185",
+      "MTG_32256",
+      "MTG_32322"
+    ],
+    "selected_NOTSOFAR_manifest_overlap": [],
+    "audit_command": [
+      "rg",
+      "-l",
+      "-i",
+      "--hidden",
+      "--no-ignore",
+      "--glob",
+      "*.json",
+      "--glob",
+      "*.jsonl",
+      "--glob",
+      "*.py",
+      "--glob",
+      "*.md",
+      "--glob",
+      "*.csv",
+      "-g",
+      "!**/gold_eval/**",
+      "-g",
+      "!**/gold-eval-2026-12-18/**",
+      "notsofar|openslr[^\\r\\n]{0,15}104|slr104|MUCS.?2021",
+      ".local-demo",
+      "docs",
+      "benchmarks",
+      "../outputs",
+      "../output",
+      "../tmp"
+    ],
+    "excluded_AMI_prior_record_matches": [
+      "../outputs\\eot-speaker-isolation\\prepare.py",
+      "../outputs\\eot-speaker-fresh\\prepare_fresh.py",
+      "../outputs\\eot-speaker-fresh\\Methodology.md",
+      "../outputs\\eot-speaker-fresh\\holdout-manifest.json",
+      "../outputs\\eot-speaker-benchmark\\public-manifest.json",
+      "../outputs\\eot-speaker-benchmark\\public\\sources\\downloads.json",
+      "../outputs\\eot-speaker-benchmark\\challenge-manifest.json"
+    ],
+    "limitations": [
+      "Search covers this checkout and the parent workspace outputs/output/tmp scripts, reports and manifests, not all historical devices or deleted files.",
+      "This does not establish upstream acoustic/Whisper/speaker model pretraining novelty.",
+      "Source-name search is not a comprehensive audio fingerprint or speaker identity audit."
+    ],
+    "manifest_hashes": {
+      "cases-notsofar.json": "7bc09a7562b79260d738a077c30cb455e63c24afbb72207932e58fd09782629a",
+      "cases-slr104.json": "b2eb07e3d4b79b7e10826e7d64c7a942569eefc06564e7422ffab0df2840cecd"
+    }
+  },
+  "artifact-integrity.json": {
+    "recorded_utc": "2026-12-18T15:25:54.118970+00:00",
+    "initial_frozen_sources_unchanged": true,
+    "initial_frozen_models_unchanged": true,
+    "all_artifacts": {
+      "models/speech-selection/ecapa_tdnn.onnx": {
+        "sha256": "9acb086d5d9efca07266930ce03772f13cad5fd5a415bcf014ee4d82bed26311",
+        "bytes": 83404680,
+        "mtime_ns": 1797412792567391900
+      },
+      "models/speech-selection/telephone_mean.npy": {
+        "sha256": "64acedf940d0a39982f1413951397b1bb1aea8ad79265afab2eb2aaac1c47461",
+        "bytes": 1920,
+        "mtime_ns": 1797569783344956200
+      },
+      "models/speech-selection/telephone_verifier.npz": {
+        "sha256": "a0cc23f1c74fa725b248de2e5f1e0980484230955808a81a43e9d1fb40df0f13",
+        "bytes": 3216764,
+        "mtime_ns": 1797572507890935300
+      },
+      "models/speech-selection/vanpy_age_ann.npz": {
+        "sha256": "f87eafae18f336c52723dec04755de520438ea2c1f22a70e878b48b503ad916b",
+        "bytes": 414953,
+        "mtime_ns": 1797574108416724900
+      },
+      "models/speech-selection/vanpy_age_svr.npz": {
+        "sha256": "adb65d42c702db2cd44af7c0ce1bbfed6b0ebef24875032d340c68cca69da813",
+        "bytes": 4333662,
+        "mtime_ns": 1797427669413913200
+      },
+      "models/speech-selection/voxceleb_resnet34_LM.onnx": {
+        "sha256": "7bb2f06e9df17cdf1ef14ee8a15ab08ed28e8d0ef5054ee135741560df2ec068",
+        "bytes": 26530309,
+        "mtime_ns": 1797569400023714000
+      },
+      "models/speech-selection/wideband_mean.npy": {
+        "sha256": "5185b45796307c19b1ee17a057ce210aa5df204267d81ca636dbdc3a22675d93",
+        "bytes": 1920,
+        "mtime_ns": 1797570141090087700
+      },
+      "models/sravaani_onnx/ctc-sravaani.onnx": {
+        "sha256": "e7fc9a99a6c9b3d3569732ea820e7a0f136057d1884e59d497ad3516651a6b0a",
+        "bytes": 20504839,
+        "mtime_ns": 1796814221435005800
+      },
+      "models/sravaani_onnx/encoder-sravaani.onnx": {
+        "sha256": "84e87545cf4179a67453fa9028e0b97885514e5293d5c170ee33d788ecb06358",
+        "bytes": 1772880090,
+        "mtime_ns": 1796814221081197300
+      },
+      "models/sravaani_onnx/tokenizer.model": {
+        "sha256": "0af4086ec53482ac0cef0375369cf4ce7bafaf8b0a7203e97d126d0599ab90a6",
+        "bytes": 325287,
+        "mtime_ns": 1796814221524543900
+      },
+      "models/whisper-base/config.json": {
+        "sha256": "56a6d8110d311f19c8f0471e562832c7527f146b567275bfca59fcf7c184da9a",
+        "bytes": 2309,
+        "mtime_ns": 1796814046831605500
+      },
+      "models/whisper-base/model.bin": {
+        "sha256": "d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9",
+        "bytes": 145217532,
+        "mtime_ns": 1796814335134373100
+      },
+      "models/whisper-base/tokenizer.json": {
+        "sha256": "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab",
+        "bytes": 2203239,
+        "mtime_ns": 1796814058163718700
+      },
+      "models/whisper-base/vocabulary.txt": {
+        "sha256": "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913",
+        "bytes": 459861,
+        "mtime_ns": 1796814059490500000
+      },
+      "models/whisper-base.en/config.json": {
+        "sha256": "f3bc3821e9fc76a27bae538e11ae5b677dcdd352b4600429ce7951d398569aeb",
+        "bytes": 2227,
+        "mtime_ns": 1797541886300141900
+      },
+      "models/whisper-base.en/model.bin": {
+        "sha256": "2a166925539a16005f14ff328359f9b9adb9dc4fb631bb3b227526862e93e2ef",
+        "bytes": 145216508,
+        "mtime_ns": 1797541918985501800
+      },
+      "models/whisper-base.en/source.json": {
+        "sha256": "6702eec6fca5af1acc2bdfa0487e501bb8695d4c121c7752d06561c9be106a99",
+        "bytes": 1790,
+        "mtime_ns": 1797541885869771500
+      },
+      "models/whisper-base.en/tokenizer.json": {
+        "sha256": "929c5252409436dce1b38a75d1abbcb5e132d170d8e324e4e04ed915fa2d22df",
+        "bytes": 2128466,
+        "mtime_ns": 1797541887117451500
+      },
+      "models/whisper-base.en/vocabulary.txt": {
+        "sha256": "ff77588746d3a2595d32ab5b69ffd7b95ce2441ac57533cb66fc3eb575a115cf",
+        "bytes": 422309,
+        "mtime_ns": 1797541887648378100
+      },
+      "models/speech-selection/sherpa-onnx-pyannote-segmentation-3-0/model.onnx": {
+        "sha256": "220ad67ca923bef2fa91f2390c786097bf305bceb5e261d4af67b38e938e1079",
+        "bytes": 5992913,
+        "mtime_ns": 1728392047000000000
+      },
+      "models/speech-selection/voxlock/chunk_int8.onnx": {
+        "sha256": "c50ffdc8d723fd4f91cb08889f3d0143491f95967b705f35c444a0b4afe88172",
+        "bytes": 56560589,
+        "mtime_ns": 1797530508766729100
+      },
+      "models/speech-selection/voxlock/enroll.onnx": {
+        "sha256": "81f305c9b7a32f13d1401f53bb4c6301826a607c9e807e60912f36ef1b9fae29",
+        "bytes": 21023799,
+        "mtime_ns": 1797530497830149200
+      },
+      "models/speech-selection/voxlock/revision.json": {
+        "sha256": "236dfc8c1dd6e60ecab0d4990fb9866616aae39de7520556af22b735908af4f0",
+        "bytes": 262,
+        "mtime_ns": 1797530508828604600
+      },
+      "models/sravaani_onnx/stream-int8/encoder.onnx": {
+        "sha256": "2b1cc70d691124d5ac3a26ab27f77bef081436866380d45e8d8bf8ace02fbc1a",
+        "bytes": 2359736,
+        "mtime_ns": 1796906510023755300
+      },
+      "models/sravaani_onnx/stream-int8/encoder.onnx.data": {
+        "sha256": "a6dc1727857d2c0003df43fa3e9eaeb6b757968c196c4bb0bc04d768b6d5c4c4",
+        "bytes": 636678144,
+        "mtime_ns": 1796906510007713100
+      },
+      "models/sravaani_onnx/stream-int8/source.json": {
+        "sha256": "33da3879cb872562a588e2a3ebb2d17a011fce06aabb615cada329d9aae14875",
+        "bytes": 53,
+        "mtime_ns": 1796906705196837800
+      },
+      "assets/bn-context.md": {
+        "sha256": "9b05a143a7d202dd78c64ef426407ca1c0856acdddf9cbc7fd0152110ec8cc47",
+        "bytes": 1328,
+        "mtime_ns": 1797578697793960200
+      },
+      "assets/bn-context.npz": {
+        "sha256": "825a3896e42d93aafc9ff976ffd1102206f530594bd76dd769641bf4817118b7",
+        "bytes": 2149319,
+        "mtime_ns": 1797578697798169200
+      },
+      "assets/context-terms.txt": {
+        "sha256": "48764e9d276695097bfcaefba225012844e4a29f80c38f907a0300f2bfc7f48d",
+        "bytes": 82,
+        "mtime_ns": 1797578697798169200
+      },
+      "assets/doctor-names.json": {
+        "sha256": "3f59746bfe7b57f5c351084d10fec31f76d64006cf63d369463022bb1d6f5a94",
+        "bytes": 12313,
+        "mtime_ns": 1797578695854936000
+      },
+      "assets/english-evaluation-first-pass.json": {
+        "sha256": "b5298444daa51e68004f31199da04436dd6e6a1db4066ed2adfa49b6ce61806a",
+        "bytes": 23634,
+        "mtime_ns": 1797578695854936000
+      },
+      "assets/english-evaluation.json": {
+        "sha256": "341d3f3c5f839b051864978981d0283849d19f05357d10792fb1450f12825b0d",
+        "bytes": 28193,
+        "mtime_ns": 1797578695854936000
+      },
+      "assets/english-sources.json": {
+        "sha256": "63bea060cfdba5f29780763dac0a68e7c0b230164b4cb30f78f23cd3fc134583",
+        "bytes": 54975,
+        "mtime_ns": 1797578695854936000
+      },
+      "assets/live-baseline-comparison.json": {
+        "sha256": "a086f7bebfde43b9e7529b3c5d5b28f054b52f114f8dc359812455d30431522d",
+        "bytes": 3825,
+        "mtime_ns": 1797578695862977700
+      },
+      "assets/live-http-smoke.json": {
+        "sha256": "3b9f36d2648aa09fd64d875a41525ba3c5506e6fec66cc9e3f986fe430087369",
+        "bytes": 319,
+        "mtime_ns": 1797578695862977700
+      },
+      "assets/probe-first-pass.npz": {
+        "sha256": "e4b34f8fec877a28012077fdbe59af85d94320f8342675b81b2149f555699641",
+        "bytes": 25618,
+        "mtime_ns": 1797578695865257800
+      },
+      "assets/probe-hi-bn-en-fit.json": {
+        "sha256": "267a1a27c2f6b9c4690b54be1e8a69d4c001078bbb4fa80acc8288e1ea0ca1f2",
+        "bytes": 10717,
+        "mtime_ns": 1797578695865257800
+      },
+      "assets/probe-hi-bn-en.npz": {
+        "sha256": "c8be2d15faa1c15d09311588acd24cba9e9e34aa7b0dd07c7a5b65ceaef31eef",
+        "bytes": 34596,
+        "mtime_ns": 1797578695865257800
+      },
+      "assets/runtime-profiles/LICENSE": {
+        "sha256": "5ad8c213095c573921d7388edf93f6a9f54490b8ebf3b165ae8ef1947cf70846",
+        "bytes": 11556,
+        "mtime_ns": 1797578697798169200
+      },
+      "assets/runtime-profiles/manifest.json": {
+        "sha256": "7416d9cdb7a77b2a2c3f8ac98d8688f65abd14d05ccfe1e57fd16fc815c9f5d2",
+        "bytes": 637,
+        "mtime_ns": 1797578697798169200
+      },
+      "assets/runtime-profiles/README.md": {
+        "sha256": "43dc4803a9500428ae41cf33892f1ba821be3185c969e3140094b24038188b6e",
+        "bytes": 1263,
+        "mtime_ns": 1797578697798169200
+      },
+      "assets/runtime-profiles/telephone_mean.npy": {
+        "sha256": "64acedf940d0a39982f1413951397b1bb1aea8ad79265afab2eb2aaac1c47461",
+        "bytes": 1920,
+        "mtime_ns": 1797578697809918600
+      },
+      "assets/runtime-profiles/telephone_verifier.npz": {
+        "sha256": "a0cc23f1c74fa725b248de2e5f1e0980484230955808a81a43e9d1fb40df0f13",
+        "bytes": 3216764,
+        "mtime_ns": 1797578697814734300
+      },
+      "assets/runtime-profiles/vanpy_age_ann.npz": {
+        "sha256": "f87eafae18f336c52723dec04755de520438ea2c1f22a70e878b48b503ad916b",
+        "bytes": 414953,
+        "mtime_ns": 1797578697814734300
+      }
+    },
+    "packages": {
+      "numpy": "2.5.5",
+      "scipy": "1.18.1",
+      "soundfile": "0.14.0",
+      "onnxruntime": "1.32.0",
+      "faster-whisper": "1.2.1",
+      "ctranslate2": "4.9.2",
+      "rapidfuzz": "4.0.1"
+    },
+    "note": "All artifact hashes supplement the original pre-inference freeze, which omitted .data/.model and binary assets; do not mislabel their recording time.",
+    "first_recorded_utc": "2026-12-18T14:39:57.031658+00:00"
+  },
+  "publisher-checksums.json": {
+    "checks": [
+      {
+        "path": "noise/demand/DLIVING_16k.zip",
+        "publisher_checksum": "md5:46741384d9e434a0bd8b3ec1830b6052",
+        "matched": true
+      },
+      {
+        "path": "noise/demand/PCAFETER_16k.zip",
+        "publisher_checksum": "md5:99927d148128254141a9417d051510bb",
+        "matched": true
+      },
+      {
+        "path": "noise/demand/STRAFFIC_16k.zip",
+        "publisher_checksum": "md5:2efa87262f272bbf9ba578088e81939c",
+        "matched": true
+      },
+      {
+        "path": "notsofar/MTG_32000/close_talk/CT_20.wav",
+        "publisher_checksum": "sha256:24f7650e5028d9bf8e688d9cae3d22e39f013726875a71d76a9607dfca01eabe",
+        "matched": true
+      },
+      {
+        "path": "notsofar/MTG_32000/close_talk/CT_21.wav",
+        "publisher_checksum": "sha256:ccb21613c2255130e480915872460ac2dd46f8589c10e4edd2dd5085a8f7ba2b",
+        "matched": true
+      },
+      {
+        "path": "notsofar/MTG_32000/close_talk/CT_22.wav",
+        "publisher_checksum": "sha256:44e0170be6b6d7f031b7f3fc4e5376335a082aa7bfa2f1edda18e2b34f4ca759",
+        "matched": true
+      },
+      {
+        "path": "notsofar/MTG_32000/close_talk/CT_24.wav",
+        "publisher_checksum": "sha256:b06f3652bb624ba1b368a9efae5eb427e4e18d417f3d5fd7a83c203066997d36",
+        "matched": true
+      },
+      {
+        "path": "notsofar/MTG_32000/sc_meetup_0/ch0.wav",
+        "publisher_checksum": "sha256:8b43d41c70b761cae7be761cfec5514d148548c37aa1b4f5ee9820f7f5d33b16",
+        "matched": true
+      },
+      {
+        "path": "notsofar/MTG_32006/close_talk/CT_20.wav",
+        "publisher_checksum": "sha256:78e0f5ae5a31e2b1f8ff15f38f39a27a6d1d23157d625f5523af5c250ef85dbb",
+        "matched": true
+      },
+      {
+        "path": "notsofar/MTG_32006/close_talk/CT_21.wav",
+        "publisher_checksum": "sha256:c7cf954ce234e2ca0eeac664ba4ddfa6d7710fef274b12f37f854712bd9257c2",
+        "matched": true
+      },
+      {
+        "path": "notsofar/MTG_32006/close_talk/CT_22.wav",
+        "publisher_checksum": "sha256:74040d1d61a3170152d36235af491a9996a060b0fa0c4aa2cb2a97d388f84dbc",
+        "matched": true
+      },
+      {
+        "path": "notsofar/MTG_32006/close_talk/CT_24.wav",
+        "publisher_checksum": "sha256:1ebbe9941279b8e24950169130c070d336a10040e329dad4cc959f1b1f0fe343",
+        "matched": true
+      },
+      {
+        "path": "notsofar/MTG_32006/sc_meetup_0/ch0.wav",
+        "publisher_checksum": "sha256:02f49d286fbb3ada1cb5ec49e076a6d498d140124d11b420cfcee94b7ecc5ec6",
+        "matched": true
+      },
+      {
+        "path": "notsofar/MTG_32022/close_talk/CT_21.wav",
+        "publisher_checksum": "sha256:3ff5c9d28b10dae33e779c76e75fda1a2bcb4c56f9caac99affbad0203eef52c",
+        "matched": true
+      },
+      {
+        "path": "notsofar/MTG_32022/close_talk/CT_22.wav",
+        "publisher_checksum": "sha256:54e3821ae9cf84e012b0cee4b0a670876f98d902add8e550d14e1589cd6c2e1c",
+        "matched": true
+      },
+      {
+        "path": "notsofar/MTG_32022/close_talk/CT_23.wav",
+        "publisher_checksum": "sha256:99d30ed3964dd433497c14cc657cfe9e69aaa8d78a93741e529c05bd2343c4fe",
+        "matched": true
+      },
+      {
+        "path": "notsofar/MTG_32022/close_talk/CT_24.wav",
+        "publisher_checksum": "sha256:4ebf94acfe7aaeab670085d942e2c0e2d7f0f396ac56be7c2b2e6cea89887bec",
+        "matched": true
+      },
+      {
+        "path": "notsofar/MTG_32022/close_talk/CT_25.wav",
+        "publisher_checksum": "sha256:c52e4f01dc06d334fb1284919e59885d1260296a40850d95cc6cdec2a01e32b8",
+        "matched": true
+      },
+      {
+        "path": "notsofar/MTG_32022/sc_meetup_0/ch0.wav",
+        "publisher_checksum": "sha256:86fc64f7e6af43d6b7f2632437593fb7716705e92c4aa3f8aaa4119a7ef7110a",
+        "matched": true
+      },
+      {
+        "path": "notsofar/MTG_32183/close_talk/CT_20.wav",
+        "publisher_checksum": "sha256:a99463440953d4d3c00f3f0add31addf30b8017f9fb0cead57bd8d742eb9830b",
+        "matched": true
+      },
+      {
+        "path": "notsofar/MTG_32183/close_talk/CT_21.wav",
+        "publisher_checksum": "sha256:47e3707f0954a0eeb20eca4aa1ecfdcb71d9c27359ecdbabc8048985b2dd50bd",
+        "matched": true
+      },
+      {
+        "path": "notsofar/MTG_32183/close_talk/CT_22.wav",
+        "publisher_checksum": "sha256:27b4053ac37185ead679476f43b3bfeb0f2a684883a8138fe996c9e99ce67363",
+        "matched": true
+      },
+      {
+        "path": "notsofar/MTG_32183/close_talk/CT_23.wav",
+        "publisher_checksum": "sha256:348d07e4813bfc7056bbd007f3f070e4c0f73da5fd45df00d8e4330e1cebbbe4",
+        "matched": true
+      },
+      {
+        "path": "notsofar/MTG_32183/close_talk/CT_24.wav",
+        "publisher_checksum": "sha256:31428ed7a648185263e6dda3e283081172ac14112a6a895794b17916a64eb808",
+        "matched": true
+      },
+      {
+        "path": "notsofar/MTG_32183/close_talk/CT_25.wav",
+        "publisher_checksum": "sha256:5cd50f7982750d6851e6bf496bd945a02c097dee2f17552842a72f10925fba14",
+        "matched": true
+      },
+      {
+        "path": "notsofar/MTG_32183/sc_meetup_0/ch0.wav",
+        "publisher_checksum": "sha256:f425622610d77d17016beb2f07725d288c53f9d130680313bd2ce42713e113b2",
+        "matched": true
+      }
+    ],
+    "slr104_publisher_checksum_unavailable": "HTTP Error 404: Not Found",
+    "slr104_gzip_crc_verified": true,
+    "slr104_uncompressed_bytes_verified": 1384366080
+  },
+  "manifest-validation.json": {
+    "cases": 362,
+    "all_pcm_hashes_match": true,
+    "all_reference_word_counts_match": true,
+    "caller_sessions": 3,
+    "enrollment_and_test_intervals_disjoint": true,
+    "manifest_hashes": {
+      "cases-notsofar.json": "7bc09a7562b79260d738a077c30cb455e63c24afbb72207932e58fd09782629a",
+      "cases-slr104.json": "b2eb07e3d4b79b7e10826e7d64c7a942569eefc06564e7422ffab0df2840cecd"
+    }
+  },
+  "unit_tests": {
+    "command": "python -m unittest discover",
+    "passed": 178,
+    "seconds": 1.546
+  },
+  "http-smoke.json": {
+    "case_id": "MTG_32000-solo-00",
+    "case_pcm_sha256": "c5344bec4157b633985fcf826e18489a7306bada13f06e782e8cb75006f3cb2a",
+    "http_requests": 44,
+    "accepted_turns": 1,
+    "sse_payloads": 13,
+    "all_sse_payloads_schema_1": true,
+    "manual_route_test": "Off (test header only; not a physical phone observation)",
+    "scope": "Isolated HTTP/SSE smoke test; no browser, physical microphone or bot action",
+    "passed": true
+  },
+  "manifest_sha256": {
+    "cases-notsofar.json": "7bc09a7562b79260d738a077c30cb455e63c24afbb72207932e58fd09782629a",
+    "cases-slr104.json": "b2eb07e3d4b79b7e10826e7d64c7a942569eefc06564e7422ffab0df2840cecd"
+  },
+  "benchmark_script_sha256": {
+    "acquire.py": "6eb0a0935368fc7c889fb2a3b1c6c4b049b7347d030d14d801a660dbc41713a1",
+    "audit.py": "e40384d93c8b28e64ea5483595be685110c1613367f9346230570c954092afbc",
+    "batch.py": "799eb6df4c33294adb34237b1bc9041dad3039864546187d9c8bc7277ee6a59f",
+    "http_smoke.py": "617c5cf3805c6f16fedddf6d2187eeaacf70dec02c11f0a408ee53c8e90bcef0",
+    "prepare.py": "763c861fc5af2b583c7e0355f17b1d5e2f2b17db4601255a67a790b98718bd95",
+    "prepare_slr.py": "b905a07171b99e5898b56de14905ce99a7a42c4a549a46e372018105da09d6d3",
+    "provenance.py": "03f6ff2e9ac7ec73be10d66e510029f7ba7e4cc36f1f170b4cf809535444d903",
+    "report.py": "c66b1dc3b52324452b9452fb96ba53e1e2f6157cef55150e175a1a7359249158",
+    "run.py": "4a967a048ce5c40626d9840697b2fca1ac83c70411af72cc3ab8c5776762f27f",
+    "score.py": "e7a8ac7d6a903fb84bf1f4a4dd8c61276b330a12e9401a7c4a20959f79eea056",
+    "validate.py": "c9cfe78b4a0671c8ac81f501903af0c426d6e117c8d8281c433be192c08b8c2a",
+    "verify_downloads.py": "0050fd497a923a706ac9aecdac76f1fdf7c8ca311874668b789b49664b2065a8"
+  }
+}

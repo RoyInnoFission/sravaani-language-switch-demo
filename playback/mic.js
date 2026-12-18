@@ -26,6 +26,8 @@
       el("micAgeHelp").textContent = "Broad voice estimate. Speak a clear reply, then pause.";
     }
     el("micEndpoint").textContent = "Waiting for a reply";
+    el("micPace").textContent = "Waiting for speech";
+    el("micPauseHelp").textContent = "Estimated words per minute while speaking, excluding pauses.";
     el("micEndpointDetail").textContent = "A boundary appears when the model finishes a turn.";
     const stream = eventSource = new EventSource(path);
     s.events = stream;
@@ -405,6 +407,8 @@
     details.append(facts);
     if (!held) {
       fact(facts, "Language breakdown", describe(turn), "A word can be counted under a different language from the one shown for the whole turn.");
+      if (turn.speech_wpm) fact(facts, "Speaking pace", "About " + turn.speech_wpm + " words/min", "Based on recognized words and time spent speaking.");
+      if (turn.pause_policy) fact(facts, "Pause before closing", (turn.pause_policy.wait_ms / 1000).toFixed(2) + " s", "How long the model waited after speech stopped.");
       if (turn.roman_bangla) fact(facts, "Bengali in Latin letters", turn.roman_bangla, "How the Bengali sounds, written using English letters.");
       if (turn.raw_ctc?.text) fact(facts, "First model reading (raw CTC)", turn.raw_ctc.text, "The speech model’s initial reading before the player selected the final text.");
     }
@@ -478,6 +482,13 @@
         s.turns.push(...kept);
         s.heldCount += held.length;
         if (!corrections) {
+          const pause = result.live_pause;
+          s.waitingForMore = pause?.wait_ms > 1000;
+          const pace = pause?.pace_wpm || kept.at(-1)?.speech_wpm;
+          if (pace) el("micPace").textContent = "About " + pace + " words/min";
+          el("micPauseHelp").textContent = s.waitingForMore
+            ? "Still listening. You can continue the same reply."
+            : "Latest estimate while speaking, excluding pauses.";
           const decisions = [...kept.map(turn => ({turn, held:false})), ...held.map(turn => ({turn, held:true}))];
           decisions.sort((a, b) => a.turn.id - b.turn.id);
           for (const item of decisions) addTurn(s, item.turn, captureSeconds, item.held);
@@ -536,6 +547,7 @@
     if (s.stopping) status = "Finishing the recording…";
     else if (s.samples - s.acknowledged >= rate * .75) status = "Catching up with your audio…";
     else if (recentSound) status = "Writing as you speak…";
+    else if (s.waitingForMore) status = "Still listening for the rest of your reply…";
     else if (s.preview || s.partial.length || s.samples - s.lastSound < rate * 1.5) status = "Finishing this reply…";
     if (indicator.textContent !== status) indicator.textContent = status;
     indicator.dataset.active = String(!s.stopping && recentSound);

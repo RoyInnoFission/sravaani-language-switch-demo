@@ -1,0 +1,26 @@
+{
+  "action": "answer",
+  "language": "bn",
+  "content": "আপনি এই বার্তা পাবেন আমি উইন্ডোজ রস্ ব্যবহার করছি তাই এ বলবে যে windows vis the account is deactivated on your system",
+  "reply": "এই স্থানীয় পরীক্ষায় আমি অ্যাপয়েন্টমেন্ট সংক্রান্ত প্রশ্নে সাহায্য করতে পারি।",
+  "evidence": {
+    "language": "bn",
+    "leader": "bn",
+    "counts": {
+      "bn": 13,
+      "hi": 0,
+      "en": 9,
+      "unknown": 0
+    },
+    "words": 22,
+    "percent": {
+      "bn": 59.09,
+      "hi": 0.0,
+      "en": 40.91,
+      "unknown": 0.0
+    },
+    "score_pct": 59.09,
+    "threshold_pct": 58.19,
+    "decisive": true
+  }
+}
