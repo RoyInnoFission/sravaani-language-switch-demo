@@ -20,6 +20,7 @@ from playback.caller_isolation import isolation_available
 from playback.live_decoder import Stream
 from playback.speech_check import CallerIdentity, SpeakerGuard, SpeechChecks
 from playback.turn_routing import TurnModel, TurnStream, span_decision
+from playback.turn_endpoint import CONTEXT_MS
 from uuid import UUID
 
 
@@ -118,6 +119,7 @@ class Handler(BaseHTTPRequestHandler):
                          "ctc_ws_active": self.server.model.asr.word_spotter is not None,
                          "mode": "utterance", "languages": list(self.server.model.languages),
                          "language_mode": "acoustic_code_switch", "automatic_turns": True,
+                         "endpoint_contexts": CONTEXT_MS,
                          "require_caller_match": os.getenv("SRAVAANI_REQUIRE_CALLER_MATCH") == "on",
                          "channel_layouts": CHANNEL_LAYOUTS,
                          "caller_fusion": (os.getenv("SRAVAANI_CALLER_FUSION", "off")
@@ -178,6 +180,8 @@ class Handler(BaseHTTPRequestHandler):
             during_playback = args.get("during_playback", ["0"])[0]
             short = args.get("expecting_short", ["0"])[0]
             endpoint_field = args.get("endpoint_field", [None])[0]
+            context = args.get("endpoint_context", [None])[0]
+            target = int(args["endpoint_target_ms"][0]) if "endpoint_target_ms" in args else None
             size = int(self.headers["Content-Length"])
             if (field not in EXPECTED_FIELDS or detection not in ("0", "1")
                     or layout not in CHANNEL_LAYOUTS
@@ -185,6 +189,8 @@ class Handler(BaseHTTPRequestHandler):
                     or speaker not in (None, "0", "1", "unknown")
                     or during_playback not in ("0", "1") or short not in ("0", "1")
                     or endpoint_field not in (None, "phone", "whatsapp_number", "address", "patient_name")
+                    or (context is not None and context not in CONTEXT_MS)
+                    or (target is not None and (context is None or not 200 <= target <= 1500))
                     or seq < 0 or not 0 <= size <= 128000 or size % 2 or (size == 0) != final):
                 raise ValueError
             self.connection.settimeout(10)
@@ -199,7 +205,8 @@ class Handler(BaseHTTPRequestHandler):
             result = self.server.streams.feed(self.server.model, key, seq, pcm, final, field=field,
                                               detect_language=detection == "1", speaker=speaker, call=call,
                                               during_playback=during_playback == "1", expecting_short=short == "1",
-                                              endpoint_field=endpoint_field, channel_layout=layout)
+                                              endpoint_field=endpoint_field, channel_layout=layout,
+                                              endpoint_context=context, endpoint_target_ms=target)
         except ValueError as exc:
             return self.reply(409, {"detail": str(exc)})
         except Exception:
@@ -261,7 +268,7 @@ class WorkerStreams:
 
     def feed(self, model, key, seq, pcm, final, *, field=None, detect_language=True, speaker=None,
              call=None, during_playback=False, expecting_short=False, endpoint_field=None,
-             channel_layout="mono"):
+             channel_layout="mono", endpoint_context=None, endpoint_target_ms=None):
         if channel_layout != "mono" and not call:
             raise ValueError("Dual-channel capture requires a call ID")
         pcm = caller_track(pcm, channel_layout)
@@ -278,6 +285,7 @@ class WorkerStreams:
             events = AsrEvents(key, field, senior_voice=detect_language, diagnostics=detect_language)
             stream = TurnStream(model, detect_language=detect_language, field=endpoint_field or field,
                                 expecting_short=expecting_short, senior_events=events if detect_language else None,
+                                endpoint_context=endpoint_context, endpoint_target_ms=endpoint_target_ms,
                                 speaker_guard=self.caller_guard(call, during_playback, now) if call else None)
             self.sessions[key] = dict(stream=stream, events=events, layout=channel_layout, call=call,
                                       next=0, size=0, turns=[], spans=[], ms=0, rejected=[])
@@ -311,6 +319,8 @@ class WorkerStreams:
             result = {"text": " ".join(span["text"] for span in s["spans"]+r["partial"]),
                       "live_route": r["live_route"] or (s["turns"][-1] if s["turns"] else None),
                       "endpointing": "speech_pause", "samples_to_endpoint": r.get("samples_to_endpoint")}
+            if r.get("verified_interruption") and not s["turns"] and not s["rejected"]:
+                result["verified_interruption"] = True
             if s["turns"] and r["live_route"] is None:
                 # Everything through this packet has been checked by the ASR.
                 # The gateway can close on this boundary even under steady noise.
@@ -361,10 +371,14 @@ def main():
         server.model = model
         server.lock = threading.Lock()
         server.streams = WorkerStreams()
+        directory = Path(__file__).resolve().parent / "models" / "speech-selection"
+        if os.getenv("SRAVAANI_PREWARM", "1") != "0" and (directory / "ecapa_tdnn.onnx").is_file():
+            server.streams.speech_checks = SpeechChecks(directory)
+            server.streams.speech_checks.load_models()
         if os.getenv("SRAVAANI_REQUIRE_CALLER_MATCH") == "on" and os.getenv("SRAVAANI_CALLER_FUSION", "off") != "off":
             if os.environ["SRAVAANI_CALLER_FUSION"] not in ("telephone", "trained"):
                 raise ValueError("Unknown SRAVAANI_CALLER_FUSION setting")
-            server.streams.speech_checks = SpeechChecks(Path(__file__).resolve().parent / "models" / "speech-selection")
+            server.streams.speech_checks = server.streams.speech_checks or SpeechChecks(directory)
             server.streams.speech_checks.load_models()
         server.authority = f"127.0.0.1:{args.port}"
         print("Ready at http://" + server.authority, flush=True)

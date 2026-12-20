@@ -28,8 +28,49 @@ def complete_question(words):
         tail = tail[:-1]
     return (len(tail) >= 3 and tail[-1] in QUESTION_ENDS and
             any(w in QUESTION_WORDS for w in tail[:-1]))
+
+
 SHORT_REPLIES = frozenset({"yes", "no", "হ্যাঁ", "না", "हाँ", "हां", "नहीं", "जी"})
 STRUCTURED_FIELDS = frozenset({"phone", "whatsapp_number", "address", "patient_name"})
+
+# The gateway can override these per call. Context is an expectation, never
+# authority to turn an incomplete transcript into an affirmation.
+CONTEXT_MS = {"confirmation": 200, "doctor": 800, "symptoms": 1000, "faq": 450}
+
+
+def contextual_policy(policy, rows, context, target_ms=None, *, field=None, gaps=()):
+    if not context or field in STRUCTURED_FIELDS or field == "caller_name":
+        return policy
+    words = [w.strip(".,!?।…:;—-\"“”") for row in rows for w in row["text"].casefold().split()]
+    words = [w for w in words if w]
+    if not words:
+        return policy
+    target = target_ms or CONTEXT_MS[context]
+    cue = policy["cue"]
+    if context == "confirmation":
+        if len(words) <= 3 and len(set(words)) == 1 and words[0] in SHORT_REPLIES:
+            return dict(policy, wait_ms=target, context=context, cue="explicit_reply")
+        # "No, I meant next Tuesday ..." needs a normal conversational pause.
+        context, target = "faq", CONTEXT_MS["faq"]
+    pace = policy["pace_wpm"]
+    extra = min(300, max(0, 120 - (pace or 120)) * 5)
+    gap = max(gaps, default=0)
+    if gap >= 400:
+        extra = max(extra, min(400, round(gap + 120 - target)))
+    if cue in {"thinking", "unfinished", "word_fragment", "hesitation", "bn_continuation"} or (
+            context == "doctor" and words[-1] in {"doctor", "dr", "ডাক্তার", "ডাঃ", "डॉक्टर"}):
+        wait = max(target, 1500 if cue == "thinking" else 1200) + extra
+    elif context == "doctor" and len(words) <= 4:
+        # A surname alone isn't a sentence. Ignore sentence-completion scores.
+        wait = target + extra
+    elif cue in {"likely_unfinished", "bn_uncertain", "ambiguous_verb", "pace"}:
+        wait = max(target, 1000) + extra
+    elif context == "faq" and cue not in {"question", "likely_complete", "bn_complete", "fixed"}:
+        # Without clear completion evidence keep extra room for a restart.
+        wait = max(target, 900 if len(words) < 3 else 650) + extra
+    else:
+        wait = target + extra
+    return dict(policy, context=context, wait_ms=wait)
 
 
 def shared_pause_ms(wait, *, words, speech_ms, trailing_blanks, token_margin, last_burst_ms=None):

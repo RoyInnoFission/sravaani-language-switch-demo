@@ -79,7 +79,15 @@
           <option value="off">Keep all voices · ASR baseline</option>
           <option value="original">Conversation preview</option>
         </select>
-        <p id="micModeHelp" class="live-help">Say two short replies in your own voice, with a pause between them. SraVaani uses these to recognize you.</p>
+        <p id="micModeHelp" class="live-help">Say two clear sentences with a pause between them to help the voice filter learn your voice.</p>
+        <label for="micReplyType">Expected reply</label>
+        <select id="micReplyType" aria-describedby="micReplyHelp">
+          <option value="faq">General question · 450 ms</option>
+          <option value="confirmation">Yes or no · 200 ms</option>
+          <option value="doctor">Doctor name · 800 ms</option>
+          <option value="symptoms">Symptom description · 1,000 ms</option>
+        </select>
+        <p class="live-help" id="micReplyHelp">These are silence targets. An unfinished thought gets more time. Change this between replies.</p>
         <label class="live-switch" for="micLanguageDetection">
           <input id="micLanguageDetection" type="checkbox" role="switch" checked> Track language changes
         </label>

@@ -1,5 +1,15 @@
 # Hindi, Bengali and English call-language switching
 
+## Testing conversational pauses
+
+Start **Open microphone test.cmd** and speak two clear sentences with a pause between them. The test starts in **Filter other voices** mode. For the strict test profile, a short reply can be held if the filter cannot verify it. **Direct microphone** lets you check timing without requiring a speaker match.
+
+Change **Expected reply** between turns. General questions target 450 ms of quiet after a clear ending, explicit yes or no answers target 200 ms, doctor names 800 ms and symptom descriptions 1,000 ms. An unfinished phrase, an uncertain ending or a slow speaker can extend these waits. **Turn details** shows the pause used. Conversation preview can stop its read-aloud voice when it detects a verified interruption.
+
+The voice gateway selects the reply type from the active question. HTTP clients can pass `endpoint_context` (`faq`, `confirmation`, `doctor`, `symptoms`) and optional `endpoint_target_ms` (200–1,500) on the first `/stream` packet. Omitting the context retains the previous timing policy. For caller checks, use a stable `call` UUID across turns and a new stream ID for each turn. Set `during_playback=1` on captures that start during playback. A `verified_interruption` signal may stop playback. Only an accepted final result may go to the conversation agent.
+
+## Earlier benchmark results
+
 The [Bengali pause and latency report](docs/BENGALI-PAUSES.md) covers 278 real speech clips. On the held-back talk-show panel, the system kept 14 of 20 two-second continuations together, up from 6. It delivered 17 of 20 finished replies within one second, up from 2. Median delivery improved from 1.14 s to 0.75 s, while the 95th percentile rose from 1.94 s to 2.62 s. Long gaps were inserted into real speech. Production reliability remains unverified.
 
 **What does the LLM receive when a speaker switches languages?** The [recorded JSON examples](docs/json-examples/README.md) show three separate replies and a single Bengali–English sentence. In the mixed example, the website detected 13 Bengali and 9 English words. Conversation preview sent the mixed text and a Bengali reply instruction to the local model. [Inspect the actual request](docs/json-examples/llm-request.json).

@@ -18,7 +18,7 @@ from playback.silence import SilenceTracker
 from playback.live_decoder import HOP, RATE, WIDTH, LiveModel, Stream
 from playback.live_caption import LiveCaption
 from playback import bengali, bengali_final
-from playback.turn_endpoint import endpoint_pause_ms, shared_pause_ms
+from playback.turn_endpoint import CONTEXT_MS, contextual_policy, endpoint_pause_ms, shared_pause_ms
 from playback.speaking_pace import BN_QUICK_MS, QUICK_END_MS, SpeakingPace, pace_wpm
 from playback import smart_turn
 from playback.caller_isolation import CallerIsolation
@@ -179,7 +179,8 @@ def span_decision(rows, incumbent=None):
 
 class TurnStream(Stream):
     def __init__(self, model, speech_check=None, *, detect_language=True, senior_events=None,
-                 field=None, expecting_short=False, speaker_guard=None, browser_preview=False):
+                 field=None, expecting_short=False, speaker_guard=None, browser_preview=False,
+                 endpoint_context=None, endpoint_target_ms=None):
         self.speech_check = speech_check
         self.speaker_guard = speaker_guard
         history = getattr(getattr(speaker_guard, "identity", None), "speaking_pace", None)
@@ -199,7 +200,7 @@ class TurnStream(Stream):
         self.caption = LiveCaption(model.asr) if browser_preview else None
         self.preview_backlog = 0.
         self.field = field
-        self.expecting_short = expecting_short
+        self.set_context(endpoint_context, endpoint_target_ms, expecting_short=expecting_short)
         self.senior_events = senior_events
         self.senior_probe = "insufficient_speech"
         self.senior_probe_start = None
@@ -230,6 +231,17 @@ class TurnStream(Stream):
         self.held_policy = None
         self.measured_speech = self.damaged_speech = 0
         self.roman_readings = {}
+
+    def set_context(self, context, target_ms=None, *, expecting_short=False):
+        if context is not None and context not in CONTEXT_MS:
+            raise ValueError("Unknown endpoint context")
+        if target_ms is not None and (not context or not 200 <= target_ms <= 1500):
+            raise ValueError("Invalid endpoint target")
+        self.endpoint_context = context
+        self.endpoint_target_ms = target_ms
+        self.expecting_short = expecting_short or context == "confirmation"
+        self.minimum_pause = min(QUICK_END_MS, BN_QUICK_MS, 550 if self.expecting_short else 1000,
+                                 target_ms or CONTEXT_MS.get(context, 1000))
 
     def measure_speech(self, pcm, regions, end):
         """Count clipped or digitally dropped blocks only inside accepted VAD regions."""
@@ -409,10 +421,11 @@ class TurnStream(Stream):
             # Longer Bengali spans would otherwise run two full encoders in
             # sequence. The previous route is only a scheduling hint. The
             # actual draft, decision and pause must independently qualify.
+            proposal_ms = self.endpoint_target_ms or CONTEXT_MS.get(self.endpoint_context, BN_QUICK_MS)
             if (not closing and self.route == "bn" and spotter is None
                     and getattr(type(self.model), "bengali_precision", None) is bengali_final.recognize
                     and end - regions[0]["start"] >= RATE * 5 // 2):
-                audio = self.bengali_snapshot(pcm, regions, BN_QUICK_MS * RATE // 1000)
+                audio = self.bengali_snapshot(pcm, regions, proposal_ms * RATE // 1000)
                 if audio is not None:
                     self.early_bengali = submit_early(bengali_final.decode, audio)
                     if self.early_bengali is not None:
@@ -457,9 +470,12 @@ class TurnStream(Stream):
             self.pause_policy = self.pace.policy(
                 self.pause_result[0], self.measured_speech * 20 + speech_samples // 16,
                 gaps, wait, score, field=self.field)
+            self.pause_policy = contextual_policy(self.pause_policy, self.pause_result[0],
+                                                  self.endpoint_context, self.endpoint_target_ms,
+                                                  field=self.field, gaps=gaps)
             self.pause_samples = self.pause_policy["wait_ms"] * RATE // 1000
             if self.proposal_pcm is not None and (
-                    self.pause_policy["wait_ms"] != BN_QUICK_MS
+                    self.pause_policy["wait_ms"] != proposal_ms
                     or self.pause_result[1].get("language") != "bn"
                     or not bengali_final.eligible(self.pause_result[0])):
                 self.discard_early_reading()
@@ -497,14 +513,14 @@ class TurnStream(Stream):
                 gap = stop_sample - previous
                 # Most gaps are ordinary word boundaries. Only decode a draft
                 # inside a packet if that gap could actually close a turn.
-                if index and (gap >= RATE * min(QUICK_END_MS, BN_QUICK_MS) // 1000 or (self.expecting_short and gap >= RATE * 55 // 100)
+                if index and (gap >= RATE * self.minimum_pause // 1000
                               or index == len(regions) and gap >= RATE//8):
                     route = self.route
                     self.paused_candidates(pcm[:stop], regions[:index])
                     wait = self.pause_samples
                     if (index == len(regions) and gap >= wait
-                            and self.pause_policy["cue"] != "bn_possible_onset"
-                            and (self.pause_policy["cue"] == "bn_complete"
+                            and self.pause_policy["cue"] not in {"bn_possible_onset", "possible_onset"}
+                            and (self.endpoint_context or self.pause_policy["cue"] == "bn_complete"
                                  or (2 * RATE <= wait < 4 * RATE
                                      and self.pause_result[1].get("language") == "bn"))
                             and rising_at_cutoff(pcm, previous - self.base + wait)):
@@ -513,7 +529,7 @@ class TurnStream(Stream):
                         wait = min(4 * RATE, wait + 4 * VAD_FRAME)
                         self.pause_samples = wait
                         self.pause_policy = dict(self.pause_policy, wait_ms=wait * 1000 // RATE,
-                                                 cue="bn_possible_onset")
+                                                 cue="possible_onset" if self.endpoint_context else "bn_possible_onset")
                     if index < len(regions) and gap < wait:
                         self.route = route  # Speech continued inside this packet.
                 else:
@@ -585,13 +601,18 @@ class TurnStream(Stream):
         return selected, decision
 
     def bengali_snapshot(self, pcm, regions, pause_samples):
-        """Prepare text privately during a probable ending. Never speculate on gated audio."""
-        if (self.speaker_guard or self.fixed or self.field or not self.detect_language
+        """Prepare privately only when the current speaker check permits a draft."""
+        if (self.fixed or self.field or not self.detect_language
                 or not regions or pause_samples > RATE
                 or not getattr(type(self.model), "bengali_precision", None)
                 or os.environ.get("SRAVAANI_BENGALI_PRECISION", "1") == "0"
                 or any(r.get("tentative") for r in regions)):
             return None
+        if self.speaker_guard:
+            if not self.endpoint_context or self.speaker_guard.suppress_preview() or not self.speaker_guard.evidence:
+                return None
+            if self.speaker_guard.during_playback and not self.speaker_guard.verified_interruption(self.turn_id):
+                return None
         start = max(0, regions[0]["start"] - 2 * RATE)
         end = regions[-1]["end"] + RATE // 8
         padding = min(pause_samples, RATE * 4 // 5) - RATE // 8
@@ -769,7 +790,8 @@ class TurnStream(Stream):
                             break
                 if self.speaker_guard and regions:
                     probe_regions = [regions[0]]
-                    probe_gap = RATE * 55 // 100 if self.expecting_short else RATE
+                    probe_gap = RATE * self.minimum_pause // 1000 if self.endpoint_context else (
+                        RATE * 55 // 100 if self.expecting_short else RATE)
                     for region in regions[1:probe_limit]:
                         if region["start"] - probe_regions[-1]["end"] >= probe_gap:
                             break
@@ -845,8 +867,14 @@ class TurnStream(Stream):
                             self.route = self.previous_turn_language
                             partial, live, samples_to_endpoint = [], None, None
                             continue
-                    speaker = (self.speaker_guard.decision(self.turn_id, has_transcript=bool(selected))
+                    interference = None
+                    if self.endpoint_context and self.speaker_guard and observed:
+                        interference = self.speaker_guard.interference(source[observed[0]["start"]:observed[-1]["end"]])
+                    speaker = (self.speaker_guard.decision(self.turn_id, has_transcript=bool(selected) and interference is None)
                                if self.speaker_guard and (observed or self.last_voice is not None) else None)
+                    if speaker and interference and (speaker["accepted"] or speaker["status"] in {
+                            "reference_required", "unverified_speaker", "insufficient_voice_evidence"}):
+                        speaker.update(accepted=False, status=interference)
                     if (self.caller_audio and self.caller_audio.status == "active" and speaker
                             and speaker["accepted"] and speaker.get("status") == "caller_match"
                             and (speaker.get("similarity") or 0) >= .46 and speaker.get("overlap_pct") == 0
@@ -941,6 +969,8 @@ class TurnStream(Stream):
                         wait = endpoint_pause_ms(selected, field=self.field, expecting_short=self.expecting_short)
                         self.held_policy = self.pace.policy(selected, self.measured_speech * 20,
                                                              [], wait, None, field=self.field)
+                        self.held_policy = contextual_policy(self.held_policy, selected, self.endpoint_context,
+                                                             self.endpoint_target_ms, field=self.field)
                     self.held_pause_samples = self.held_policy["wait_ms"] * RATE // 1000
                     self.advance(n)
                     partial, live = selected, decision
@@ -961,6 +991,17 @@ class TurnStream(Stream):
                                                   fixed=fixed, language=live["language"],
                                                   catching_up=self.preview_backlog >= .32)
                 break
+        interrupt = False
+        if (self.endpoint_context and self.speaker_guard and self.speaker_guard.during_playback
+                and partial and not final and not turns and not rejected):
+            # A caller match alone could be a cough or a backchannel. Expose
+            # just a control signal, never tentative words or a booking action.
+            words = {w.casefold().strip(".,!?।") for row in partial for w in row["text"].split()
+                     if any(c.isalpha() for c in w)}
+            words -= {"um", "uh", "hmm", "hm", "hello", "yes", "okay", "ok", "হুম", "হ্যাঁ", "আচ্ছা", "হ্যালো",
+                      "हाँ", "हां", "अच्छा", "हम्म", "जी"}
+            if len(words) >= 2 or words & {"stop", "wait", "থামুন", "দাঁড়ান", "रुकिए", "रुको"}:
+                interrupt = self.speaker_guard.verified_interruption(self.turn_id)
         if self.speaker_guard:
             # Local captions begin before the speaker decision. They stay out
             # of SSE and the accepted transcript until the turn is finalized.
@@ -976,6 +1017,8 @@ class TurnStream(Stream):
             result["live_preview"] = preview
             work = perf_counter() - started
             self.preview_backlog = min(1.5, max(0., self.preview_backlog + work - packet_seconds))
+        if interrupt:
+            result["verified_interruption"] = True
         if self.pause_policy and samples_to_endpoint and not self.speaker_guard:
             result["live_pause"] = self.pause_policy
         isolation_status = getattr(self.speaker_guard, "isolation_status", None)

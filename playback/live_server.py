@@ -113,12 +113,15 @@ class Engine:
 
     def request(self, action, owner, seq, data, lang, observe=False, detect_language=True,
                 speaker_test=None, guard=False, browser_preview=False, during_playback=False,
-                isolate_caller=False):
+                isolate_caller=False, endpoint_context=None):
         if action == "speech-check":
             check = self.voice_check
             return {"checks": check.snapshot() if check and check.owner == owner else []}
         from playback.turn_routing import TurnModel, TurnStream
+        from playback.turn_endpoint import CONTEXT_MS
         from playback.microphone_stream import MicrophoneStream
+        if endpoint_context is not None and endpoint_context not in CONTEXT_MS:
+            raise ClientError(400, "Unknown reply type.")
 
         with self.lock:
             self.last_use = time.monotonic()
@@ -158,7 +161,8 @@ class Engine:
                             self.asr_events.monitor_android_route()
                         self.stream = TurnStream(self.model, self.voice_check, detect_language=detect_language,
                                                  senior_events=self.asr_events if detect_language else None,
-                                                 speaker_guard=speaker_guard, browser_preview=browser_preview)
+                                                 speaker_guard=speaker_guard, browser_preview=browser_preview,
+                                                 endpoint_context=endpoint_context)
                     else:
                         self.stream = MicrophoneStream(self.model, lang)
                     self.owner = owner
@@ -175,6 +179,8 @@ class Engine:
             if not self.stream or seq != self.sequence:
                 raise ClientError(409, "The audio sequence was interrupted. Start a new session.")
             try:
+                if endpoint_context and isinstance(self.stream, TurnStream) and not self.stream.open_turn:
+                    self.stream.set_context(endpoint_context)
                 speaker_guard = getattr(self.stream, "speaker_guard", None)
                 if speaker_guard:
                     self.playback_seen = self.playback_seen or during_playback
@@ -288,6 +294,7 @@ class Handler(BaseHTTPRequestHandler):
                                                 observe=self.headers.get("X-Speech-Check") == "observe",
                                                 guard=self.headers.get("X-Speech-Check") == "guard",
                                                 browser_preview=self.headers.get("X-Live-Preview") == "on",
+                                                endpoint_context=self.headers.get("X-Endpoint-Context"),
                                                 during_playback=self.headers.get("X-During-Playback") == "on",
                                                 isolate_caller=self.headers.get("X-Caller-Isolation") == "on",
                                                 detect_language=self.headers.get("X-Language-Detection") != "off",

@@ -112,7 +112,7 @@
     el("micSpeechCheck").disabled = current !== null || !detector.checked;
     const speechMode = el("micSpeechCheck").value;
     const modeHelp = {
-      guard: "Say two short replies in your own voice, with a pause between them. SraVaani uses these to recognize you.",
+      guard: "Say two clear sentences with a pause between them to help the voice filter learn your voice.",
       isolate: "Say two clear replies, with a pause between them. The trial separates your voice from the background after it learns your voice.",
       observe: "Speak directly to the microphone. Speech detection finds your replies, and voice checks appear as diagnostics. Enrollment does not block your words. Other audible speech can also be transcribed.",
       off: "Keep every transcript with the voice filter turned off.",
@@ -149,6 +149,7 @@
       "X-Language-Detection":s.detectLanguage === false ? "off" : "on"},
       body,signal:AbortSignal.timeout(action === "start" || action === "prepare" ? 120000 : 60000)};
     if (action === "start" && !corrections) options.headers["X-Live-Preview"] = "on";
+    if (!corrections) options.headers["X-Endpoint-Context"] = el("micReplyType").value;
     if (action === "start" && s.isolatedTrial) options.headers["X-Caller-Isolation"] = "on";
     if ((action === "audio" || action === "finish") && s.packetDuringPlayback) {
       options.headers["X-During-Playback"] = "on";
@@ -434,7 +435,9 @@
       reference_required: "Say another reply on your own to confirm your voice.",
       unverified_speaker: "I couldn't confirm the voice. Please repeat your reply.",
       reference_ready: "Voice learned", caller_match: "Voice matched",
-      overlap: "Voices seemed to overlap.", other_speaker: "The voice sounded different from yours.",
+      overlap: "Voices overlapped. Please speak one at a time and try again.",
+      background_noise: "Please move somewhere quieter and repeat that.",
+      other_speaker: "The voice sounded different from yours.",
       non_speech: "This sounded like background noise.",
       no_transcript: "The model could not make out the words.",
       busy: "Voice check was busy", pending: "Voice check still in progress", unavailable: "Voice check unavailable",
@@ -466,6 +469,10 @@
         }
         const result = await request(s,final ? "finish" : "audio",pcm?.buffer);
         if (s !== current) return;
+        if (s.conversation && (result.verified_interruption ||
+            (s.packetDuringPlayback && result.turns?.some(t => t.speaker?.status === "caller_match")))) {
+          window.speechSynthesis?.cancel();
+        }
         s.seq++;
         s.nextBatch = Math.min(batch, result.samples_to_endpoint || batch);
         s.acknowledged += pcm?.length || 0;

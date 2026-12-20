@@ -26,6 +26,41 @@ ENROLLMENT_SCORE = 0.35
 STRICT_MATCH = 0.48
 STRICT_ANCHOR = 0.34
 CONFIRMED_OVERLAP_RATIO = 0.45
+
+
+def interference_reason(pcm, *, enrolling=False):
+    """Inspect the VAD span only. Do not let endpoint padding dilute the noise floor."""
+    from playback.senior_voice import speech_frames
+    from playback.turn_diagnostics import acoustic_quality
+
+    if len(pcm) < RATE:
+        # A click can leave a long VAD tail. Require very concentrated energy
+        # before vetoing a short answer, independent of microphone gain.
+        frames = pcm[:len(pcm) // 320 * 320].astype(np.float32).reshape(-1, 320)
+        power = np.sum(frames * frames, axis=1)
+        if len(power) >= 4 and power.max() > .94 * power.sum():
+            return "non_speech"
+        return None
+    samples = pcm[-3 * RATE:].astype(np.float32) / 32768
+    if enrolling:
+        # Phase advances consistently for a steady tone, but wanders with
+        # natural pitch changes. Require several strong, coherent bins over
+        # successive 100 ms windows before holding an enrollment sample.
+        blocks = samples[:len(samples) // 1600 * 1600].reshape(-1, 1600)
+        spectrum = np.fft.rfft(blocks * np.hanning(1600))[:, 10:350]
+        phase_step = spectrum[1:] * spectrum[:-1].conj()
+        coherence = np.abs(np.mean(phase_step / (np.abs(phase_step) + 1e-9), axis=0))
+        power = np.abs(spectrum) ** 2
+        share = np.mean(power / np.maximum(power.sum(axis=1, keepdims=True), 1e-10), axis=0)
+        persistent = (coherence > .70) & (share > .01)
+        if persistent.sum() >= 4 and share[persistent].sum() >= .20:
+            return "background_noise"
+    quality = acoustic_quality(samples, speech_frames(samples, RATE))
+    if "noisy" in quality["issues"] and "weak_voicing" in quality["issues"]:
+        return "background_noise" if quality["voiced_frame_pct"] >= 5 else "non_speech"
+    return None
+
+
 FFT_SIZE = 400
 WINDOW = np.hamming(FFT_SIZE + 1)[:-1]
 MEL_EDGES = 700 * (10 ** np.linspace(0, np.log10(1 + 8000 / 700), 82) - 1)
@@ -403,6 +438,28 @@ class SpeakerGuard:
                                      enroll=False, activity_spans=self.caller_activity() if self.activity else None)
         return (not probe["accepted"] or (self.require_match and
                 (probe["status"] != "caller_match" or not self.corroborated(self.evidence))))
+
+    def verified_interruption(self, turn):
+        """A non-enrolling check for yielding playback. Never authorize a transcript here."""
+        if not self.during_playback or self.turn != turn or self.identity.reference is None:
+            return False
+        self.collect()
+        if not self.evidence or not self.corroborated(self.evidence):
+            return False
+        if any(overlap is None or overlap >= .18 for _, overlap, *_ in self.evidence):
+            return False
+        activity = self.caller_activity() if self.activity else None
+        if activity and (activity["other_ms"] or activity["overlap_ms"]):
+            return False
+        return self.identity.decide(self.evidence, self.status, during_playback=True, enroll=False,
+                                    activity_spans=activity)["accepted"]
+
+    def interference(self, pcm):
+        self.collect()
+        activity = self.caller_activity()
+        if activity["overlap_ms"] >= 360 or (activity["other_ms"] >= 400 and activity["caller_ms"] >= 240):
+            return "overlap"
+        return interference_reason(pcm, enrolling=self.identity.reference is None)
 
     def decision(self, turn, *, has_transcript=True):
         self.collect()

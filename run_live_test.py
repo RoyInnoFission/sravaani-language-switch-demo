@@ -33,9 +33,6 @@ el("replayMode").title="Saved recordings are not included in this microphone tes
         assert text.count(token) == 1
         text = text.replace(token, value)
     text = text.replace("127.0.0.1:17863", f"127.0.0.1:{port}")
-    text = text.replace('<option value="observe">', '<option value="observe" selected>')
-    text = text.replace("Say two short replies in your own voice, with a pause between them. SraVaani uses these to recognize you.",
-                        "Speak directly to the microphone. Voice checks do not block the transcript.")
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(text, encoding="utf8")
 
