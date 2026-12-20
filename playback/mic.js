@@ -218,9 +218,13 @@
     const live = s.route;
     const draft = final ? "" : s.preview === undefined
       ? s.partial.map(row => row.text).filter(Boolean).join(" ") : s.preview?.text || "";
-    const lang = s.preview?.language || live?.language || s.turns.at(-1)?.language || s.committed.at(-1)?.language;
+    // A reply can keep the conversation language for a one-word answer.
+    // The microphone badge describes only the speech being captioned.
+    const lang = s.languagePending ? null : s.preview?.language ||
+      (s.preview === undefined && live?.language) || captionLanguage(s.turns.at(-1));
     el("micLang").dataset.lang = lang || "";
-    el("micLang").textContent = s.detectLanguage ? names[lang] || "—" : "Tracking off";
+    el("micLang").textContent = !s.detectLanguage ? "Tracking off" :
+      s.languagePending ? "Detecting…" : names[lang] || "—";
     const caption = el("micCaption");
     caption.lang = s.preview?.language || s.partial.at(-1)?.language || "";
     // Highlight agreement without treating it as a final transcript. Keep
@@ -261,6 +265,10 @@
   }
 
   function paintLanguageScore(s) {
+    if (s.languagePending) {
+      el("micRoute").textContent = "Listening for a clear language signal…";
+      return;
+    }
     const live = s.route;
     const latest = live?.counts ? live : s.turns.at(-1);
     el("micRoute").textContent = !s.detectLanguage ? "Language tracking is off." : latest?.counts
@@ -379,6 +387,14 @@
     if (!s.checkRows.size && s.finished) release(s);
   }
 
+  function captionLanguage(turn) {
+    if (!turn || turn.language_detection_enabled === false) return null;
+    if (!turn.decisive && turn.leader && turn.counts?.[turn.leader] === turn.words) {
+      return turn.leader;
+    }
+    return turn.language;
+  }
+
   function addTurn(s, turn, captureSeconds, held = false) {
     if (corrections) return;
     if (!held && s.conversation) window.dispatchEvent(new CustomEvent("mic-turn-final", {detail:turn}));
@@ -387,14 +403,15 @@
     row.dataset.kept = String(!held);
     const top = node("div", undefined, "live-turn-top");
     const header = node("h3", "Turn " + turn.id);
-    if (names[turn.language] && turn.language_detection_enabled !== false) {
-      header.append(node("span", names[turn.language], "turn-language"));
+    const language = captionLanguage(turn);
+    if (names[language]) {
+      header.append(node("span", names[language], "turn-language"));
     }
     top.append(header, node("span", held ? "Held" : "Kept", "turn-state"));
     row.append(top);
     if (!held) {
       const words = node("p", turn.transcript, "words");
-      if (turn.language) words.lang = turn.language;
+      if (language) words.lang = language;
       row.append(words);
     }
     let observationCaption;
@@ -480,6 +497,7 @@
         s.committed.push(...result.committed);
         s.partial = result.partial;
         s.preview = result.live_preview;
+        s.languagePending = result.live_language_pending;
         s.isolation = result.caller_isolation;
         s.route = result.live_route;
         if (!corrections && result.silence) paintSilence(result.silence);

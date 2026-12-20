@@ -7,7 +7,7 @@ import numpy as np
 
 from acoustic_classifier import decode_path
 from playback.live_caption import LiveCaption
-from playback.turn_routing import HOP, RATE, TurnStream, language_anchors, switch_cut
+from playback.turn_routing import HOP, RATE, TurnStream, language_anchors, preview_supported, switch_cut
 
 
 @patch.dict(os.environ, SRAVAANI_MATCH_TRANSCRIPT_LANGUAGE="on")
@@ -65,6 +65,47 @@ class StreamingSwitchTests(unittest.TestCase):
         self.assertEqual(result["text"], original + " good morning")
         self.assertEqual(len(self.model.asr.emissions.call_args.args[0]), 2*RATE)
         self.assertEqual(caption.missing_onset(len(pcm) + 1), result)
+
+    def test_english_onset_after_hindi_does_not_flash_a_false_hindi_draft(self):
+        stream = TurnStream(self.model, browser_preview=True)
+        stream.previous_turn_language = "hi"
+        span = dict(start=0., end=.48, language="hi", text="हम", alternate="हम")
+        stream.candidates = lambda pcm, regions, final: [span]
+        stream.cells = [(1., [2.4, -2.4, -7.6], {})]
+        # One high-scoring crop cannot gain confidence by polling it.
+        for packet in (RATE, RATE//6):
+            result = stream.feed(bytes(2*packet))
+            self.assertTrue(result["live_language_pending"])
+            self.assertIsNone(result["live_preview"])
+        self.model.asr.emissions.assert_not_called()
+        stream.cells.append((1., [-.2, .2, 6.1], {}))
+        span.update(language="en", text="good", alternate="good", end=.96)
+        result = stream.feed(bytes(2*HOP))
+        self.assertFalse(result["live_language_pending"])
+        self.assertEqual(result["live_preview"]["language"], "en")
+        self.assertEqual(result["live_preview"]["text"], "good morning")
+        self.assertEqual(stream.previous_turn_language, "hi")
+        self.assertFalse(result["turns"])
+
+    def test_pause_does_not_replace_english_with_unmasked_hindi(self):
+        stream = TurnStream(self.model, browser_preview=True)
+        regions = [dict(start=0, end=RATE)]
+        stream.caption.update(np.ones(RATE, "<i2"), regions, prepared="good morning", fixed="", language="en")
+        stream.pause_key = ((0, RATE, False),)
+        self.assertFalse(stream.caption_ready(dict(language="en"), regions, 0, "आरोबो लायथ"))
+        self.assertFalse(stream.caption_ready(dict(language="hi"), regions, 0, "हम"))
+        self.assertTrue(stream.caption_ready(dict(language="en"), regions, 0, "good morning"))
+
+    def test_evidence_is_local_and_excludes_quiet_crops(self):
+        regions = [dict(start=0, end=HOP), dict(start=2*HOP, end=4*HOP)]
+        for lang, scores in [("hi", [2, -2, -5]), ("bn", [-2, 2, -4])]:
+            cells = [(1., scores, {})]*4
+            self.assertFalse(preview_supported(cells[:2], self.languages, regions, 0, lang))
+            self.assertFalse(preview_supported(cells[:3], self.languages, regions, 2*HOP, lang))
+            self.assertTrue(preview_supported(cells, self.languages, regions, 2*HOP, lang))
+            self.assertTrue(preview_supported(cells[:1], self.languages, regions, 0, lang,
+                                              corroborated=True))
+        self.assertTrue(preview_supported([(1., [0, 0, 6], {})], self.languages, regions, 0, "en"))
 
     def test_third_language_does_not_erase_supported_middle_phrase(self):
         scores = np.array([[0, 5, -4]]*4 + [[0, 1, 5]]*3 + [[5, 0, -4]]*4)

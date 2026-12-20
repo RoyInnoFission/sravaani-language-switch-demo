@@ -114,6 +114,8 @@ English is now supported in the file decoder, acoustic routing, and live microph
 
 A local, CPU-only player for Hindi, Bengali and English speech. The microphone shows the detected language, a changing transcript in the corresponding script, and estimated switch times. Recording mode lets you listen to 18 public Hindi/Bengali evaluation clips and compare three saved historical detector outputs. SraVaani 1.0 supplies the speech encoder, CTC head and tokenizer.
 
+In the microphone test, **Detecting…** means speech has started and the caption language is still uncertain. With script matching enabled, the preview checks distinct audio windows before changing scripts. A strong English reading can appear immediately. An ambiguous start may need another 480 ms window or the final reading for a short reply. This check reuses the existing audio scores and does not extend the end-of-turn timer. For a one-word answer, the caption badge can show the spoken language while the assistant keeps its conversational language.
+
 ## Open the microphone player
 
 On a new Windows checkout, first install the Python environment below. Download and extract the official SraVaani ONNX files for microphone inference. Recording replay needs only the Python environment and the files in this repository. [Model download](https://huggingface.co/ARTPARK-IISc/SraVaani-1.0#onnx-export)

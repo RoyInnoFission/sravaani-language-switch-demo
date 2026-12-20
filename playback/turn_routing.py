@@ -142,6 +142,30 @@ def word_languages(text):
         yield scripts.pop() if len(scripts) == 1 else "unknown"
 
 
+def preview_supported(cells, languages, regions, start, language, *, corroborated=False):
+    """Check distinct, speech-bearing crops in the open span, never packet count."""
+    if language not in languages or len(languages) < 3:
+        return True
+    index = languages.index(language)
+    margins = []
+    first = (start + HOP//2)//HOP
+    for i in range(len(cells)-1, first-1, -1):
+        if not any(r["start"] < (i+1)*HOP and r["end"] > i*HOP for r in regions):
+            continue
+        scores = cells[i][1]
+        margins.append(scores[index] - max(v for j, v in enumerate(scores) if j != index))
+        if len(margins) == 4:
+            break
+    # The English probe is independent. The Hindi/Bengali pair always
+    # picks a side, even on English audio, so confirm it on another crop.
+    if not margins or margins[0] < 1:
+        return False
+    if (language == "en" or corroborated) and margins[0] >= 3:
+        return True
+    return ((max(margins) >= 3 and sum(m >= 2 for m in margins) >= 2)
+            or sum(m >= 1 for m in margins) >= 3)
+
+
 def language_anchors(cells, active, languages, scripts):
     """Keep locally supported language runs even when later speech wins the turn."""
     anchors = {}
@@ -747,6 +771,9 @@ class TurnStream(Stream):
             return scores[idx] - max(v for j, v in enumerate(scores) if j != idx)
 
         peak = max((margin(scores, en) for scores in speech), default=0.)
+        if (decision["words"] == 1 and decision.get("leader") in self.model.languages
+                and row["language"] != decision["leader"] and end-start <= 2*RATE):
+            return row["language"] == "en" and peak >= 3
         # Short calls can be assigned a script from a single strong window.
         # Check those too, even when the English probe missed the onset.
         if row["language"] != "en" and peak < 1.25:
@@ -763,12 +790,16 @@ class TurnStream(Stream):
         probe = self.english_probe(regions, rows, decision)
         if probe is not None:
             start, end = regions[0]["start"], regions[-1]["end"]
-            heard = verify_english(pcm[max(0, start-RATE//2):end+RATE//2], strong_probe=probe)
+            fragment = decision["words"] == 1 and rows[0]["language"] != decision.get("leader")
+            pad = RATE//8 if fragment and not probe else RATE//2
+            heard = verify_english(pcm[max(0, start-pad):end+pad], strong_probe=probe, fragment=fragment)
             if heard and not polarity(heard):
                 revised = dict(rows[0], language="en", text=heard, decoder="en_verified", roman_bangla=None)
                 revised.pop("edits", None)
-                return [revised], dict(span_decision([revised]), language_detection_enabled=True,
-                                       conditioned_spans=0)
+                updated = span_decision([revised])
+                if not updated["decisive"] and self.previous_turn_language:
+                    updated["language"] = self.previous_turn_language
+                return [revised], dict(updated, language_detection_enabled=True, conditioned_spans=0)
 
         reading = self.final_bengali_reading(pcm, regions, rows, decision, use_prepared=reason == "pause")
         rows, decision = reading or self.bengali_reading(pcm, regions, rows, decision)
@@ -909,6 +940,27 @@ class TurnStream(Stream):
         if self.early_reading is not None:
             self.early_reading.cancel()
             self.early_reading = None
+
+    def caption_ready(self, tail, regions, start, draft):
+        if not self.detect_language or os.getenv("SRAVAANI_MATCH_TRANSCRIPT_LANGUAGE") != "on":
+            return True
+        if not tail:
+            return False
+        language = tail["language"]
+        # A pause can return multilingual text when the requested mask
+        # produced no tokens. Check only the open span for a conflict.
+        if set(word_languages(draft)) - {language, "unknown"}:
+            return False
+        if self.caption.text and self.caption.language == language and self.caption.segment_start == start:
+            return True
+        if self.field or (not self.cells and not self.pause_key):
+            return True
+        # Short answers may end before a second crop. At a pause the raw
+        # unmasked reading can independently confirm a strong first crop.
+        raw = (tail.get("raw_ctc") or {}).get("text", "").strip()
+        confirmed = bool(draft and draft.strip() == raw and set(word_languages(raw)) == {language})
+        return preview_supported(self.cells, self.model.languages, regions, start, language,
+                                 corroborated=confirmed)
 
     def advance(self, n):
         self.discard_early_reading()
@@ -1175,13 +1227,13 @@ class TurnStream(Stream):
                     # Use the open span's own start and mask, never the
                     # majority language chosen for the assistant's reply.
                     tail = current[-1] if current else None
-                    if (not tail and self.detect_language and not self.pause_key
-                            and os.getenv("SRAVAANI_MATCH_TRANSCRIPT_LANGUAGE") == "on"):
-                        preview = self.caption.snapshot()
-                        break
                     origin = round(tail["start"] * RATE) if tail else self.base
                     fixed = " ".join(row["text"] for row in partial if round(row["end"] * RATE) <= origin)
                     language = tail["language"] if tail else None
+                    draft = prepared[len(fixed):] if prepared else ""
+                    if not self.caption_ready(tail, observed, origin-self.base, draft):
+                        preview = self.caption.snapshot()
+                        break
                     preview = self.caption.update(pcm[:n], observed, prepared=prepared,
                                                   fixed=fixed, language=language, segment_start=origin-self.base,
                                                   catching_up=self.preview_backlog >= .32)
@@ -1210,6 +1262,7 @@ class TurnStream(Stream):
                 "processed": (self.base + min(len(self.pcm), len(self.cells)*HOP))/RATE}
         if self.caption:
             result["live_preview"] = preview
+            result["live_language_pending"] = bool(self.open_turn and self.detect_language and not preview)
             # Guarded previews may show a listening indicator, never the
             # unverified transcript's timing features or completion score.
             result["waiting_for_more"] = bool(preview and samples_to_endpoint and self.pause_policy

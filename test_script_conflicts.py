@@ -109,6 +109,17 @@ class ScriptConflictTests(unittest.TestCase):
             self.assertIs(backend.generate.call_args.args[0], backend.detect_language.call_args.args[0])
             tokenizer.return_value.decode.return_value = "Coffee shop. Coffee shop."
             self.assertIsNone(verify_english(self.audio))
+            tokenizer.return_value.decode.return_value = "Hello."
+            self.assertIsNone(verify_english(self.audio))
+            self.assertEqual(verify_english(self.audio, fragment=True), "hello")
+            tokenizer.return_value.decode.return_value = "Cancel."
+            self.assertIsNone(verify_english(self.audio, fragment=True))
+            backend.detect_language.return_value = [[("<|en|>", .50)]]
+            tokenizer.return_value.decode.return_value = "Greek restaurant."
+            self.assertIsNone(verify_english(self.audio, fragment=True))
+            self.assertEqual(verify_english(self.audio, fragment=True, strong_probe=True), "greek restaurant")
+            segment.no_speech_prob = .3
+            self.assertIsNone(verify_english(self.audio, fragment=True, strong_probe=True))
             exists.return_value = False
             self.assertIsNone(verify_english(self.audio))
 
@@ -138,3 +149,15 @@ class ScriptConflictTests(unittest.TestCase):
     def test_laughter_is_not_a_decisive_change(self):
         for text in ("हा हा हा", "হা হা হা", "ha ha ha"):
             self.assertFalse(decide([{"text": text}])["decisive"])
+
+    @patch("playback.turn_routing.verify_english", return_value="hello")
+    def test_conflicting_one_word_is_checked_without_forcing_reply_language(self, verify):
+        stream = self.stream(dict(self.row, text="बबर", alternate=""), [[-2, 2, 1.9]])
+        stream.previous_turn_language = "hi"
+        result = stream.feed(self.audio.tobytes(), final=True)
+        self.assertTrue(verify.call_args.kwargs["fragment"])
+        self.assertEqual(result["committed"][0]["language"], "en")
+        turn, = result["turns"]
+        self.assertEqual((turn["transcript"], turn["leader"]), ("hello", "en"))
+        self.assertFalse(turn["decisive"])
+        self.assertEqual(turn["language"], "hi")

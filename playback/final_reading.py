@@ -54,7 +54,7 @@ def english_verifier_available():
             (ROOT / "models" / "whisper-base" / "model.bin").is_file())
 
 
-def verify_english(pcm, *, strong_probe=False):
+def verify_english(pcm, *, strong_probe=False, fragment=False):
     """Independently check a disputed script. Forcing language=en would bias this test."""
     if not 0 < len(pcm) <= 9*16000 or not english_verifier_available():
         return None
@@ -72,7 +72,11 @@ def verify_english(pcm, *, strong_probe=False):
             features = model.feature_extractor(pcm.astype(np.float32) / 32768, padding=160000)
             encoded = model.encode(pad_or_trim(features, 1000))
             language, confidence = model.model.detect_language(encoded)[0][0]
-            if language != "<|en|>" or confidence < (.65 if strong_probe else .85):
+            # A strong English crop plus a failed script mask sometimes
+            # yields just one stray character. Require a cleaner decode
+            # below when resolving that specific conflict.
+            threshold = (.45 if fragment else .65) if strong_probe else .85
+            if language != "<|en|>" or confidence < threshold:
                 return None
             tokenizer = Tokenizer(model.hf_tokenizer, True, task="transcribe", language="en")
             prompt = tokenizer.sot_sequence + [tokenizer.no_timestamps]
@@ -81,11 +85,16 @@ def verify_english(pcm, *, strong_probe=False):
                 return_no_speech_prob=True, suppress_blank=True,
                 suppress_tokens=get_suppressed_tokens(tokenizer, [-1]))[0]
         tokens = result.sequences_ids[0]
-        if (not tokens or len(tokens) + len(prompt) >= 64 or result.no_speech_prob >= .45
-                or result.scores[0] * len(tokens) / (len(tokens)+1) < -.8):
+        if not tokens or len(tokens) + len(prompt) >= 64 or result.no_speech_prob >= .45:
             return None
+        score = result.scores[0] * len(tokens) / (len(tokens)+1)
         words = [w.strip(".,!?") for w in tokenizer.decode(tokens).lower().split()]
         text = " ".join(words).strip()
+        if (fragment and len(words) == 1 and confidence >= .90 and result.no_speech_prob < .15
+                and score >= -1 and text.isascii() and text.isalpha() and not polarity(text)):
+            return text
+        if score < -.8 or (confidence < .65 and (score < -.6 or result.no_speech_prob >= .25)):
+            return None
         halfway = len(words) // 2
         if (single_script(text, "en") and len(set(text.split())) >= 2
                 and get_compression_ratio(text) <= 2.2 and words[:halfway] != words[halfway:]
