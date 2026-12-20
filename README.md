@@ -1,5 +1,7 @@
 # Hindi, Bengali and English call-language switching
 
+See [wrong-script recognition and reply-language tests](docs/SCRIPT-CONFLICTS.md) for the English, Hindi and Bengali replay results, the optional local English check and the remaining errors.
+
 ## Testing conversational pauses
 
 Start **Open microphone test.cmd** and speak two clear sentences with a pause between them. The test starts in **Filter other voices** mode. For the strict test profile, a short reply can be held if the filter cannot verify it. **Direct microphone** lets you check timing without requiring a speaker match.

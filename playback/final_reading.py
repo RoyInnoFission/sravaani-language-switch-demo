@@ -48,6 +48,54 @@ def english_model():
                         cpu_threads=3, local_files_only=True)
 
 
+def english_verifier_available():
+    from acoustic_classifier import ROOT
+    return (os.getenv("SRAVAANI_VERIFY_ENGLISH", "1") != "0" and
+            (ROOT / "models" / "whisper-base" / "model.bin").is_file())
+
+
+def verify_english(pcm, *, strong_probe=False):
+    """Independently check a disputed script. Forcing language=en would bias this test."""
+    if not 0 < len(pcm) <= 9*16000 or not english_verifier_available():
+        return None
+    try:
+        from faster_whisper.audio import pad_or_trim
+        from faster_whisper.tokenizer import Tokenizer
+        from faster_whisper.transcribe import get_compression_ratio, get_suppressed_tokens
+
+        with _lock:
+            model = english_model()
+            if not model.model.is_multilingual:
+                return None
+            # At most eight seconds of speech and one second of context.
+            # Share one ten-second encoder pass between detection and decoding.
+            features = model.feature_extractor(pcm.astype(np.float32) / 32768, padding=160000)
+            encoded = model.encode(pad_or_trim(features, 1000))
+            language, confidence = model.model.detect_language(encoded)[0][0]
+            if language != "<|en|>" or confidence < (.65 if strong_probe else .85):
+                return None
+            tokenizer = Tokenizer(model.hf_tokenizer, True, task="transcribe", language="en")
+            prompt = tokenizer.sot_sequence + [tokenizer.no_timestamps]
+            result = model.model.generate(
+                encoded, [prompt], beam_size=3, max_length=64, return_scores=True,
+                return_no_speech_prob=True, suppress_blank=True,
+                suppress_tokens=get_suppressed_tokens(tokenizer, [-1]))[0]
+        tokens = result.sequences_ids[0]
+        if (not tokens or len(tokens) + len(prompt) >= 64 or result.no_speech_prob >= .45
+                or result.scores[0] * len(tokens) / (len(tokens)+1) < -.8):
+            return None
+        words = [w.strip(".,!?") for w in tokenizer.decode(tokens).lower().split()]
+        text = " ".join(words).strip()
+        halfway = len(words) // 2
+        if (single_script(text, "en") and len(set(text.split())) >= 2
+                and get_compression_ratio(text) <= 2.2 and words[:halfway] != words[halfway:]
+                and len(words) <= 1 + 5 * len(pcm) / 16000):
+            return text
+    except Exception:
+        logging.getLogger(__name__).exception("English verification unavailable")
+    return None
+
+
 def english_reading(pcm, text):
     with _lock:
         segments, _ = english_model().transcribe(

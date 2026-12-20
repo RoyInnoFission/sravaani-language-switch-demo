@@ -10,7 +10,8 @@ from threadpoolctl import ThreadpoolController
 
 from acoustic_classifier import decode_path
 from playback.english_spellings import ENGLISH_SPELLINGS, mixed_orthography
-from playback.final_reading import prepare_reading, rescore, submit_early
+from playback.final_reading import (english_verifier_available, polarity, prepare_reading,
+                                    rescore, submit_early, verify_english)
 from playback.ctc_search import compact_frames, english_word_weight, mixed_transcript
 from playback.roman_bangla import join_roman_bangla, roman_bangla
 from playback.raw_ctc import combine_raw_ctc, decode_raw_ctc
@@ -141,6 +142,30 @@ def word_languages(text):
         yield scripts.pop() if len(scripts) == 1 else "unknown"
 
 
+def smooth_indic_path(path, languages, cells, active):
+    """Rejoin brief, weak Hindi/Bengali islands before applying a script mask."""
+    if not {"hi", "bn"}.issubset(languages) or len(languages) < 3:
+        return path
+    revised = list(path)
+    for state, group in groupby(range(len(path)), key=path.__getitem__):
+        run = list(group)
+        left, right = run[0], run[-1] + 1
+        if (not left or right == len(path) or len(run) > 2
+                or path[left-1] != path[right] or not all(active[left-1:right+1])):
+            continue
+        outer = path[right]
+        if {languages[state], languages[outer]} != {"hi", "bn"}:
+            continue
+        # Require support on both sides and keep a switch supported by
+        # two consecutive strong windows, even inside a longer sentence.
+        if (left < 2 or right+1 >= len(path) or path[left-2] != outer or path[right+1] != outer):
+            continue
+        margins = [cells[i][1][state] - cells[i][1][outer] for i in run]
+        if min(margins) < 3:
+            revised[left:right] = [outer] * len(run)
+    return revised
+
+
 def decide(rows, incumbent=None):
     counts = dict.fromkeys((*LANGUAGES, "unknown"), 0)
     for row in rows:
@@ -157,6 +182,8 @@ def decide(rows, incumbent=None):
     # Express that count margin as a share of all recognized words.
     needed = (best + second + sqrt(best)) / 2
     clear = bool(best >= 2 and best >= needed)
+    if clear and {w for row in rows for w in row["text"].split()} in ({"हा"}, {"হা"}, {"ha"}):
+        clear = False  # Repeated laughter is not a language change.
     language = leader if clear or incumbent not in ranked else incumbent
     return {"language": language, "leader": leader, "counts": counts, "words": total,
             "percent": {key: round(100 * value / total, 2) if total else 0 for key, value in counts.items()},
@@ -352,6 +379,8 @@ class TurnStream(Stream):
         path = (decode_path([cell[1] for cell in self.cells], active, self.block_prior,
                             self.model.penalty, languages)
                 if self.detect_language else [None] * len(active))
+        if self.detect_language and not self.field:
+            path = smooth_indic_path(path, languages, self.cells, active)
         rows = []
         for state, group in groupby(range(len(path)), key=path.__getitem__):
             indices = list(group)
@@ -555,10 +584,19 @@ class TurnStream(Stream):
     def select(self, rows):
         if self.detect_language and os.getenv("SRAVAANI_MATCH_TRANSCRIPT_LANGUAGE") == "on":
             selected = []
-            for row in rows:
+            for index, row in enumerate(rows):
                 language = row.get("language")
                 result = {k: v for k, v in row.items() if k != "alternate"}
                 candidate = row.get("alternate", row["text"])
+                # An isolated syllable can sound identical in both languages.
+                # Preserve the unmasked reading when both neighbours agree with it.
+                if (0 < index < len(rows)-1 and not self.field and not row.get("context_terms")
+                        and row["end"] - row["start"] <= 2*HOP/RATE + 1e-6):
+                    outer = rows[index-1]["language"]
+                    if (outer == rows[index+1]["language"] and {outer, language} == {"hi", "bn"}
+                            and list(word_languages(row["text"])) == [outer]):
+                        language = result["language"] = outer
+                        candidate = row["text"]
                 labels = list(word_languages(candidate))
                 if language in LANGUAGES and candidate.strip() and all(
                         label in (language, "unknown") for label in labels):
@@ -570,6 +608,8 @@ class TurnStream(Stream):
                     result["roman_bangla"] = roman_bangla(result["text"], readings=self.roman_readings)
                     selected.append(result)
             decision = span_decision(selected, self.route)
+            if decision["words"] == 1 and self.previous_turn_language:
+                decision["language"] = self.previous_turn_language
             decision.update(language_detection_enabled=True,
                             conditioned_spans=sum(r.get("decoder") == "language_conditioned" for r in selected))
             self.route = decision["language"]
@@ -599,6 +639,75 @@ class TurnStream(Stream):
                 selected.append(result)
         decision["conditioned_spans"] = sum(row["decoder"] == "language_conditioned" for row in selected)
         return selected, decision
+
+    def english_probe(self, regions, rows, decision):
+        """Return the strength of an English challenge, or None to skip verification."""
+        if (not self.detect_language or self.fixed or self.field or len(rows) != 1 or
+                not regions or all(r.get("tentative") for r in regions) or
+                "en" not in self.model.languages or decision.get("leader") == "en"):
+            return None
+        row = rows[0]
+        text = row["text"]
+        raw = (row.get("raw_ctc") or {}).get("text", "")
+        start, end = regions[0]["start"], regions[-1]["end"]
+        if (row.get("context_terms") or row.get("decoder") == "ctc-ws" or
+                not RATE // 2 <= end-start <= 8*RATE or
+                any(c.isdecimal() for c in text + raw) or polarity(text) or polarity(raw) or
+                set((text + " " + raw).split()) & {"হ্যাঁ", "না", "নয়", "নেই", "বন্ধ", "বাতিল"} or
+                len(set(word_languages(text))) != 1):
+            return None
+        en = self.model.languages.index("en")
+        # A brief strong English window can be outweighed by the Viterbi
+        # transition cost. Use it only to request an independent audio check.
+        speech = [scores for i, (_, scores, _) in enumerate(self.cells)
+                  if i * HOP < end and (i+1) * HOP > start]
+
+        def margin(scores, idx):
+            return scores[idx] - max(v for j, v in enumerate(scores) if j != idx)
+
+        peak = max((margin(scores, en) for scores in speech), default=0.)
+        # Short calls can be assigned a script from a single strong window.
+        # Check those too, even when the English probe missed the onset.
+        if row["language"] != "en" and peak < 1.25:
+            if (not speech or end-start > 2*RATE or decision["words"] < 2 or
+                    decision.get("leader") not in self.model.languages):
+                return None
+            leader = self.model.languages.index(decision["leader"])
+            if sum(margin(scores, leader) >= 2 for scores in speech) >= 2:
+                return None
+        return row["language"] == "en" and peak >= 3
+
+    def final_reading(self, pcm, regions, rows, decision, reason):
+        """Resolve script conflicts only after accepting the speaker and endpoint."""
+        probe = self.english_probe(regions, rows, decision)
+        if probe is not None:
+            start, end = regions[0]["start"], regions[-1]["end"]
+            heard = verify_english(pcm[max(0, start-RATE//2):end+RATE//2], strong_probe=probe)
+            if heard and not polarity(heard):
+                revised = dict(rows[0], language="en", text=heard, decoder="en_verified", roman_bangla=None)
+                revised.pop("edits", None)
+                return [revised], dict(span_decision([revised]), language_detection_enabled=True,
+                                       conditioned_spans=0)
+
+        reading = self.final_bengali_reading(pcm, regions, rows, decision, use_prepared=reason == "pause")
+        rows, decision = reading or self.bengali_reading(pcm, regions, rows, decision)
+        if (self.early_reading is not None and rows is self.pause_result[0]
+                and decision is self.pause_result[1] and reason != "speaker_change"):
+            rows, decision = self.early_reading.result()
+        else:
+            rows, decision = rescore(self, pcm, regions, rows, decision)
+
+        # A script mask alone cannot establish a switch when the two
+        # classifiers disagree or a disputed turn cannot be verified locally.
+        leader = decision.get("leader")
+        if self.detect_language and len(rows) == 1 and leader:
+            disagreement = (decision["counts"][leader] == decision["words"]
+                            and rows[0]["language"] in LANGUAGES and rows[0]["language"] != leader)
+            if disagreement or (probe is not None and not english_verifier_available()):
+                decision = dict(decision, decisive=False)
+        if self.detect_language and self.previous_turn_language and not decision["decisive"]:
+            decision = dict(decision, language=self.previous_turn_language)
+        return rows, decision
 
     def bengali_snapshot(self, pcm, regions, pause_samples):
         """Prepare privately only when the current speaker check permits a draft."""
@@ -902,14 +1011,7 @@ class TurnStream(Stream):
                                              "speaker": {**speaker, "accepted": False, "status": "no_transcript"},
                                              "reason": reason})
                     if selected:
-                        reading = self.final_bengali_reading(pcm[:n], observed, selected, decision,
-                                                             use_prepared=reason == "pause")
-                        selected, decision = reading or self.bengali_reading(pcm[:n], observed, selected, decision)
-                        if (self.early_reading is not None and selected is self.pause_result[0]
-                                and decision is self.pause_result[1] and reason != "speaker_change"):
-                            selected, decision = self.early_reading.result()
-                        else:
-                            selected, decision = rescore(self, pcm[:n], observed, selected, decision)
+                        selected, decision = self.final_reading(pcm[:n], observed, selected, decision, reason)
                         self.measure_speech(pcm, observed, n)
                         if self.speech_check:
                             start = observed[0]["start"] if observed else n

@@ -352,8 +352,8 @@ def warm_final_models():
             or "precision" in (os.getenv("SRAVAANI_HI_FINAL"), os.getenv("SRAVAANI_EN_FINAL"))):
         from playback.bengali_final import prepare
         prepare()
-    if os.getenv("SRAVAANI_EN_FINAL") == "whisper":
-        from playback.final_reading import english_model
+    from playback.final_reading import english_model, english_verifier_available
+    if os.getenv("SRAVAANI_EN_FINAL") == "whisper" or english_verifier_available():
         try:
             english_model()
         except Exception:
