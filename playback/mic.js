@@ -218,7 +218,7 @@
     const live = s.route;
     const draft = final ? "" : s.preview === undefined
       ? s.partial.map(row => row.text).filter(Boolean).join(" ") : s.preview?.text || "";
-    const lang = live?.language || s.turns.at(-1)?.language || s.committed.at(-1)?.language;
+    const lang = s.preview?.language || live?.language || s.turns.at(-1)?.language || s.committed.at(-1)?.language;
     el("micLang").dataset.lang = lang || "";
     el("micLang").textContent = s.detectLanguage ? names[lang] || "—" : "Tracking off";
     const caption = el("micCaption");

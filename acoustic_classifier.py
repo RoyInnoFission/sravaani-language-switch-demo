@@ -63,7 +63,7 @@ def acoustic_features(model, pcm, max_active=None):
     blocks=[embeddings(model,crops[centers[i:i+24]]) for i in range(0,len(centers),24)]
     return np.concatenate(blocks),active
 
-def decode_path(log_odds, active, initial, penalty, languages=LANGS):
+def decode_path(log_odds, active, initial, penalty, languages=LANGS, *, anchors=None):
     """Viterbi path with a symmetric transition cost; start in the user-selected language."""
     n=len(log_odds)
     if len(languages) != 2 or np.asarray(log_odds).ndim == 2:
@@ -91,6 +91,10 @@ def decode_path(log_odds, active, initial, penalty, languages=LANGS):
                 np.fill_diagonal(candidates, prev)
             back[i] = candidates.argmax(axis=0)
             prev = candidates.max(axis=0) + (row if active[i] else 0)
+            # Once independent, local evidence establishes a language here,
+            # later audio can only refine the boundaries between anchors.
+            if anchors and active[i] and i in anchors and prev.argmax() == anchors[i]:
+                prev[np.arange(len(languages)) != anchors[i]] = -np.inf
         state = int(prev.argmax())
         path = np.empty(n, dtype=np.int8)
         for i in range(n-1, -1, -1):

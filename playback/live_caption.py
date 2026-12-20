@@ -23,6 +23,7 @@ class LiveCaption:
 
     def reset(self):
         self.start = self.left = self.last = None
+        self.segment_start = 0
         self.prefix = np.empty(0, dtype=np.int64)
         self.text = ""
         self.agreed = 0
@@ -87,21 +88,27 @@ class LiveCaption:
             agreed += 1
         # Let one conflicting reading pass before replacing an established
         # prefix. Never splice two different hypotheses into a new sentence.
-        if not prepared and not self.deferred and agreed < self.agreed:
+        collapse = self.text and not agreed and len(words) < len(self.text.split())
+        if not prepared and not self.deferred and (agreed < self.agreed or collapse):
             self.deferred = True
             return
         self.deferred = False
         self.agreed = agreed
         self.text = text
 
-    def update(self, pcm, regions, *, prepared, fixed, language, catching_up=False):
+    def update(self, pcm, regions, *, prepared, fixed, language, catching_up=False, segment_start=0):
         if not regions:
             return None
-        self.seen = len(pcm)
-        if self.language != language and os.getenv("SRAVAANI_MATCH_TRANSCRIPT_LANGUAGE") == "on":
+        # A language-specific mask belongs only to the open audio span.
+        # Earlier spans come from the same completed reads as the final turn.
+        if (segment_start != self.segment_start or
+                (self.language != language and os.getenv("SRAVAANI_MATCH_TRANSCRIPT_LANGUAGE") == "on")):
             self.reset()
+            self.segment_start = segment_start
+            self.text = fixed
+        self.seen = len(pcm)
         self.language = language
-        start = regions[0]["start"]
+        start = max(segment_start, regions[0]["start"])
         end = regions[-1]["end"]
         if prepared is not None:
             # A pause already paid for the full decoder. Preserve that
@@ -121,11 +128,13 @@ class LiveCaption:
                     lookback = RATE // 8
                     if self.language == "bn" and bengali.eligible(self.text):
                         lookback += 4 * RATE // 5
-                    tail = self._decode(pcm, max(0, start - lookback))
+                    tail = self._decode(pcm, max(segment_start, start - lookback))
                 except Exception:
                     # An optional rendering pass must never lose a mic packet.
                     logging.getLogger(__name__).exception("Live caption refresh failed")
                 else:
                     if tail:
                         self._show((fixed + " " + tail).strip())
+        if fixed and self.text.startswith(fixed + " "):
+            self.agreed = max(self.agreed, len(fixed.split()))
         return self.snapshot()

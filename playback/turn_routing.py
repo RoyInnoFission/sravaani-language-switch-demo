@@ -142,6 +142,34 @@ def word_languages(text):
         yield scripts.pop() if len(scripts) == 1 else "unknown"
 
 
+def language_anchors(cells, active, languages, scripts):
+    """Keep locally supported language runs even when later speech wins the turn."""
+    anchors = {}
+    last = {}
+    for i, (_, scores, _) in enumerate(cells):
+        if not active[i]:
+            last.clear()
+            continue
+        for lang in scripts[i]:
+            if lang not in languages:
+                continue
+            index = languages.index(lang)
+            margin = scores[index] - max(v for j, v in enumerate(scores) if j != index)
+            if margin < -1:
+                continue
+            # A single word fragment can be a loanword or a bad recognition.
+            # Require nearby independent script support and a clear acoustic
+            # lead. A blank CTC window between two fragments is allowed.
+            if lang in last:
+                prev, prior_margin = last[lang]
+                # At onset the first window includes leading silence. Once
+                # established, demand a sustained lead for a new language.
+                if i - prev <= 2 and margin >= 3 and (not anchors or prior_margin >= 3):
+                    anchors[i] = index
+            last[lang] = i, margin
+    return anchors
+
+
 def smooth_indic_path(path, languages, cells, active):
     """Rejoin brief, weak Hindi/Bengali islands before applying a script mask."""
     if not {"hi", "bn"}.issubset(languages) or len(languages) < 3:
@@ -164,6 +192,27 @@ def smooth_indic_path(path, languages, cells, active):
         if min(margins) < 3:
             revised[left:right] = [outer] * len(run)
     return revised
+
+
+def switch_cut(pcm, boundary):
+    """Move a coarse routing edge into a nearby dip between syllables."""
+    frame = RATE // 50
+    radius = 3 * HOP // 4
+    if boundary < radius or boundary + radius > len(pcm):
+        return boundary
+    audio = pcm[boundary-radius:boundary+radius].astype(np.float32)
+    power = np.mean(audio.reshape(-1, frame)**2, axis=1)
+    energy = np.convolve(power, [.25, .5, .25], mode="valid")
+    offsets = (np.arange(len(energy)) + 1.5) * frame - radius
+    # Prefer the nearby minimum, but keep the original split if speech
+    # is continuous and there is no distinct drop in energy.
+    level = 10 * np.log10(1 + energy)
+    best = np.argmin(level + 2 * np.abs(offsets) / radius)
+    # A loud syllable before a quiet consonant can be cut off if we move
+    # backwards by nearly a whole cell. Retain at least half that cell.
+    if offsets[best] < -HOP//2:
+        return boundary
+    return boundary + int(offsets[best]) if level[best] < np.median(level) - 7 else boundary
 
 
 def decide(rows, incumbent=None):
@@ -248,6 +297,7 @@ class TurnStream(Stream):
         self.block_prior = None
         self.blas = ThreadpoolController()
         self.refined = {}
+        self.cell_scripts = {}
         self.pause_key = None
         self.pause_rows = []
         self.pause_result = None
@@ -359,6 +409,29 @@ class TurnStream(Stream):
                 words.append(self.model.asr.sp.decode(ids.tolist()))
             return words
 
+    def routing_path(self, active):
+        if not self.detect_language:
+            return [None] * len(active), {}
+        languages = self.model.languages
+        anchors = {}
+        if not self.field and len(languages) >= 3:
+            scripts = []
+            for _, _, tokens in self.cells:
+                # Padded cells at a provisional pause can change when speech
+                # resumes. Cache by token content, never by position alone.
+                ids = tuple(int(v) for v in tokens.get("mixed", ()))
+                if ids not in self.cell_scripts:
+                    pieces = [token for token, _ in groupby(ids) if token != self.model.asr.blank]
+                    text = self.model.asr.sp.decode(pieces) if pieces else ""
+                    self.cell_scripts[ids] = set(word_languages(text))
+                scripts.append(self.cell_scripts[ids])
+            anchors = language_anchors(self.cells, active, languages, scripts)
+        path = decode_path([cell[1] for cell in self.cells], active, self.block_prior,
+                           self.model.penalty, languages, anchors=anchors)
+        if not self.field:
+            path = smooth_indic_path(path, languages, self.cells, active)
+        return path, anchors
+
     def candidates(self, pcm, regions, final):
         if not len(pcm) or not regions:
             return []
@@ -376,23 +449,28 @@ class TurnStream(Stream):
         if not any(active):
             return []
         languages = self.model.languages
-        path = (decode_path([cell[1] for cell in self.cells], active, self.block_prior,
-                            self.model.penalty, languages)
-                if self.detect_language else [None] * len(active))
-        if self.detect_language and not self.field:
-            path = smooth_indic_path(path, languages, self.cells, active)
+        path, anchors = self.routing_path(active)
+        cuts = {}
+        runs = [(state, list(group)) for state, group in groupby(range(len(path)), key=path.__getitem__)]
+        for (prev, before), (state, after) in zip(runs, runs[1:]):
+            if (anchors and len(before) >= 2 and len(after) >= 2 and active[before[-1]] and active[after[0]]
+                    and any(anchors.get(i) == prev for i in before)
+                    and any(anchors.get(i) == state for i in after)):
+                cuts[after[0]] = switch_cut(pcm, after[0]*HOP)
         rows = []
-        for state, group in groupby(range(len(path)), key=path.__getitem__):
-            indices = list(group)
+        for state, indices in runs:
             if not any(active[i] for i in indices):
                 continue
-            left, right = indices[0]*HOP, min((indices[-1]+1)*HOP, covered)
+            left = cuts.get(indices[0], indices[0]*HOP)
+            right = cuts.get(indices[-1]+1, min((indices[-1]+1)*HOP, covered))
             if final and indices[-1] == len(path)-1:
                 right = len(pcm)
             language = languages[state] if state is not None else None
-            stable = final or right + HOP <= covered
+            stable = final or indices[-1] < len(path)-1
             available = len(pcm) if indices[-1] == len(path)-1 else right
             overlaps = [r for r in regions if r["start"] < available and r["end"] > left]
+            if not overlaps:
+                continue
             start = max(left, overlaps[0]["start"] - RATE//8)
             end = min(available, overlaps[-1]["end"] + RATE//8)
             # Search the completed speech span, including terms crossing the
@@ -423,9 +501,12 @@ class TurnStream(Stream):
                 continue
             wording = self.refine_span(pcm, start, end, language, stable)
             if wording is None:
-                mixed = self.partial_words(left, right, "mixed")
-                alternate = self.partial_words(left, right, language) if language is not None else mixed
-                raw_ctc = decode_raw_ctc(self.partial_frames(left, right, "raw_ctc"), self.model.asr)
+                # Provisional crop tokens use grid coordinates. The refined
+                # cut applies to the full audio decode and live tail only.
+                grid = (indices[0]*HOP, (indices[-1]+1)*HOP)
+                mixed = self.partial_words(*grid, "mixed")
+                alternate = self.partial_words(*grid, language) if language is not None else mixed
+                raw_ctc = decode_raw_ctc(self.partial_frames(*grid, "raw_ctc"), self.model.asr)
             else:
                 mixed, alternate = wording
                 raw_ctc = self.refined.get((start, end, language, "raw_ctc"))
@@ -741,7 +822,8 @@ class TurnStream(Stream):
 
     def final_bengali_reading(self, pcm, regions, selected, decision, *, use_prepared=False):
         """Only publish the precision pass after a confirmed boundary."""
-        if (not regions or self.fixed or not getattr(type(self.model), "bengali_precision", None)
+        if (not regions or self.fixed or len({r["language"] for r in selected}) > 1
+                or not getattr(type(self.model), "bengali_precision", None)
                 or os.environ.get("SRAVAANI_BENGALI_PRECISION", "1") == "0"
                 or not bengali_final.eligible(selected) or all(r.get("tentative") for r in regions)):
             return None
@@ -779,6 +861,8 @@ class TurnStream(Stream):
         revised = []
         for row in selected:
             revised.append(row)
+            if row is not selected[-1]:
+                continue
             text = row["text"]
             if row.get("context_terms") or row.get("decoder") == "ctc-ws" or not bengali.eligible(text):
                 continue
@@ -837,6 +921,7 @@ class TurnStream(Stream):
         self.base += n
         self.cells.clear()
         self.crop_cache.clear()
+        self.cell_scripts.clear()
         self.refined.clear()
         self.roman_readings.clear()
         self.completion_scores.clear()
@@ -1087,10 +1172,18 @@ class TurnStream(Stream):
                     if self.pause_key and self.early_bengali is None:
                         partial, live = self.bengali_reading(pcm[:n], observed, selected, decision)
                     prepared = " ".join(row["text"] for row in partial) if self.pause_key else None
-                    fixed = (" ".join(row["text"] for row in selected if row["end"] <= self.base / RATE)
-                             if self.fixed else "")
+                    # Use the open span's own start and mask, never the
+                    # majority language chosen for the assistant's reply.
+                    tail = current[-1] if current else None
+                    if (not tail and self.detect_language and not self.pause_key
+                            and os.getenv("SRAVAANI_MATCH_TRANSCRIPT_LANGUAGE") == "on"):
+                        preview = self.caption.snapshot()
+                        break
+                    origin = round(tail["start"] * RATE) if tail else self.base
+                    fixed = " ".join(row["text"] for row in partial if round(row["end"] * RATE) <= origin)
+                    language = tail["language"] if tail else None
                     preview = self.caption.update(pcm[:n], observed, prepared=prepared,
-                                                  fixed=fixed, language=live["language"],
+                                                  fixed=fixed, language=language, segment_start=origin-self.base,
                                                   catching_up=self.preview_backlog >= .32)
                 break
         interrupt = False

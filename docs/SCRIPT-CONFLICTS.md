@@ -1,5 +1,17 @@
 # Reply language when ASR chooses the wrong script
 
+## Switching languages without a pause
+
+The microphone previously used the reply language to decode the entire live caption. When that choice changed, it could rewrite an earlier Bengali phrase in Hindi or English. A later language could also erase a short middle phrase from the final sequence.
+
+The caption now reads only the open span using its own language. Completed spans supply the earlier text. The live language indicator follows the current span. The assistant still chooses its reply language separately. There is no word-count trigger. The recognizer uses nearby speech windows where both the sound and the unmasked text support the same language. When there is a quiet dip nearby, it can move the split away from a syllable. Words under recognition and the exact switch point can still change as evidence arrives.
+
+In seven local microphone-style replays with 160 ms packets, two Bengali → English → Hindi examples previously lost either the first or middle language in the final text. Both now retained all three, in order. English → Bengali → English and Bengali → Hindi → Bengali also retained their order. One recording contained natural Bengali and English speech. The other six joined trimmed speech clips, so speakers and recording conditions could differ. Two of those six crossed an endpoint, and their later Bengali audio still contained a short incorrect Hindi fragment.
+
+For each detected boundary, we checked whether each subsequent visible preview starting its active span at or beyond that boundary preserved the completed text from the final transcript. All 194 comparisons matched in the uncached replay. The same preview can contribute to more than one boundary check. This measures consistency after a split, not word accuracy or the time needed to detect the split. The test used direct audio input without the speaker filter. Run `python -m unittest test_stream_switches` for the automated cases.
+
+## Recognizing English written in another script
+
 A caller saying “a cheap coffee shop” produced Bengali text. The script vote then counted three Bengali words and authorized a change of reply language. In another recording, English speech produced an empty English candidate and the fallback Hindi text won the vote.
 
 Automatic turns now check whether the detected language and the transcript agree. A conflicting single-script result cannot by itself change an established reply language. The same safeguard applies to repeated laughter. A brief, weak Hindi or Bengali segment surrounded by the other language can be decoded with its neighbours. A sustained switch remains separate.
