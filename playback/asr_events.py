@@ -288,6 +288,8 @@ class AsrEvents:
             "language_detection_enabled": turn.get("language_detection_enabled", True),
             "language_changed": bool(previous_language and self.language != previous_language),
             "language": self.language, "language_mix_pct": turn.get("percent"),
+            **{k: turn[k] for k in ("switch_reason", "switch_candidate", "switch_words", "switch_min_words")
+               if k in turn},
             "detected_age": None, "name_detected": bool(names), "names": names,
             **self.speaker_route_payload(),
             "playback_echo_detected": None,

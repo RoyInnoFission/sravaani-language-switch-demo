@@ -52,8 +52,13 @@ class Engine:
             raise ClientError(400, "Invalid turn language evidence.")
         route = decide([{"text": text}])
         if supplied:
-            # Recompute word votes from the transcript. Only the live acoustic
-            # hint and incumbent come from the completed microphone turn.
+            # A text-only recount cannot undo a duration or audio veto.
+            if supplied.get("decisive") is False:
+                route["decisive"] = False
+                if supplied.get("switch_reason") in ("audio_conflict", "phonetic_conflict", "insufficient_words"):
+                    route["switch_reason"] = supplied["switch_reason"]
+                elif route["switch_reason"] == "supported":
+                    route["switch_reason"] = "audio_conflict"
             for key in ("acoustic_language", "language"):
                 if supplied.get(key) in ("en", "bn", "hi"):
                     route[key] = supplied[key]

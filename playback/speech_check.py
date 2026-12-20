@@ -506,6 +506,7 @@ class CallerIdentity:
 
     def __init__(self, *, isolate_caller=True, verifier=None):
         self.speaking_pace = SpeakingPace()
+        self.turn_language = None
         self.verifier = verifier
         self.reference = self.provisional = None
         self.confirmation = None

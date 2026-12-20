@@ -218,10 +218,9 @@
     const live = s.route;
     const draft = final ? "" : s.preview === undefined
       ? s.partial.map(row => row.text).filter(Boolean).join(" ") : s.preview?.text || "";
-    // A reply can keep the conversation language for a one-word answer.
-    // The microphone badge describes only the speech being captioned.
-    const lang = s.languagePending ? null : s.preview?.language ||
-      (s.preview === undefined && live?.language) || captionLanguage(s.turns.at(-1));
+    const lang = s.languagePending ? null : s.preview && "display_language" in s.preview
+      ? s.preview.display_language : s.preview?.language ||
+        (s.preview === undefined && live?.language) || captionLanguage(s.turns.at(-1));
     el("micLang").dataset.lang = lang || "";
     el("micLang").textContent = !s.detectLanguage ? "Tracking off" :
       s.languagePending ? "Detecting…" : names[lang] || "—";
@@ -295,8 +294,9 @@
     if (follow) history.scrollTop = history.scrollHeight;
     const switches = el("micSwitches");
     switches.replaceChildren();
-    let prior = rows[0]?.language;
+    let prior;
     for (const row of rows) {
+      if (row.switch_supported === false) continue;
       if (names[row.language] && names[prior] && row.language !== prior) {
         const change = node("p",undefined,"mic-change");
         change.append(node("span",row.start.toFixed(2) + " s","stamp"),
@@ -314,8 +314,17 @@
     if (!turn.counts || !turn.percent) return "No language scores for this turn.";
     const parts = ["bn", "hi", "en"].map(lang => names[lang] + " " + turn.percent[lang] + "% (" + turn.counts[lang] + ")");
     if (turn.counts.unknown) parts.push("Unassigned " + turn.percent.unknown + "% (" + turn.counts.unknown + ")");
-    if (names[turn.leader]) parts.push(names[turn.leader] + " scored " + turn.score_pct + "%. The cutoff was " +
-      turn.threshold_pct + "%. " + (turn.decisive ? "Enough evidence to choose a language." : "The result was too close to confirm a change."));
+    const reasons = {
+      neutral: "Acknowledgements, fillers and numbers do not change the language.",
+      insufficient_words: "Waiting for more distinct words.",
+      mixed: "The languages are too close to confirm a change.",
+      audio_conflict: "The audio did not confirm the script.",
+      phonetic_conflict: "The words may be written phonetically in another script.",
+      supported: "Enough evidence to choose the language."
+    };
+    if (turn.switch_candidate) parts.push(names[turn.switch_candidate] + " · " + turn.switch_words +
+      " distinct words (minimum " + turn.switch_min_words + ")");
+    if (reasons[turn.switch_reason]) parts.push(reasons[turn.switch_reason]);
     if (turn.words) parts.push(turn.conditioned_spans ? "Used a language-specific decoder for matching words." : "Used the multilingual decoder.");
     return parts.join(" · ");
   }
@@ -389,9 +398,6 @@
 
   function captionLanguage(turn) {
     if (!turn || turn.language_detection_enabled === false) return null;
-    if (!turn.decisive && turn.leader && turn.counts?.[turn.leader] === turn.words) {
-      return turn.leader;
-    }
     return turn.language;
   }
 

@@ -1,10 +1,40 @@
 # Reply language when ASR chooses the wrong script
 
+## Short replies and phonetic text
+
+“Yes”, “naa”, “हाँ जी”, “হ্যাঁ”, “না” and similar responses remain in the transcript and reach the assistant. Saying them repeatedly gives no extra language evidence. An explicit request such as “speak Hindi” can still set the reply preference immediately. An automatic switch must meet all three conditions.
+
+- Two distinct informative words with matching audio. Require three if there is less than 960 ms of speech (two acoustic steps), competing content in another language, or substantial repetition. Silence adds no evidence.
+- A lead of at least the square root of the leading distinct count over the runner-up.
+- No unresolved audio or phonetic conflict. The accepted language persists across streams with the same call ID. A provisional caption cannot update that preference.
+
+The timeline still shows each span's script. The switch list and the live badge use evidence from the individual span. The complete turn controls the assistant's automatic language. The fields `counts`, `percent`, `leader`, `score_pct` and `threshold_pct` preserve the original script statistics. Use `decisive` for routing. See `switch_candidate`, `switch_words`, `switch_min_words` and `switch_reason` to explain a hold.
+
+If a single script contains at least two characteristic cues from the other Indic language, the decoder checks the native-script reading of the same audio. For instance, “মুঝে পানি চাহিয়ে” can become “मुझे पानी चाहिए” when the Hindi candidate supports it. The check reuses existing CTC scores, checks marker order and consonants in intervening words, and rejects digit or polarity risks. The original model reading stays in `raw_ctc`. An unconfirmed result retains the text and holds the conversation language. The marker list is limited. Shared words, names, incomplete phrases and unexpected spellings can still defeat it.
+
+### Design references
+
+[Amazon Transcribe](https://docs.aws.amazon.com/en_en/transcribe/latest/dg/lang-id-stream.html) requires at least one second of speech for streaming language identification. [Azure Speech](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-identification) distinguishes continuous language changes from foreign words inside a sentence. [Sarvam](https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/streaming-api) provides separate modes for code mixing and transliteration. The word counts and timing above are local choices for this ASR.
+
+### Local replay against b1048e9
+
+| Test with an established language | Before | After |
+| --- | ---: | ---: |
+| Unwanted reply changes on 25 isolated acknowledgements | 0 | 0 |
+| Unwanted changes on the same clips repeated three times | 17 | 0 |
+| Reply matched the source language across 251 full clips | 246 | 244 |
+
+The short set used timestamped English “yes”, “no”, “yeah” and “ok” from NOTSOFAR meetings. Each repeated case reused the same audio three times. One isolated clip had no accepted speech. The full panel used 112 English, 119 Hindi and 20 Bengali clips. Each started with a different established language, Bengali for English and Hindi, Hindi for Bengali. We replayed 16 kHz audio in one final packet with script matching enabled, FAQ timing, cached encoder outputs and optional precision passes disabled. Two additional short Hindi replies of 480 and 580 ms retained the earlier language. This panel guided the settings and does not estimate production accuracy. Script repair has controlled regression cases. These recordings do not establish a phonetic repair rate.
+
+In a separate replay in 160 ms packets with precision passes enabled, the same 50 short inputs and 5 Hindi openings produced 54 completed turns. None changed the established reply language. Only 10 inputs produced a live preview, and all 10 retained the badge. Seven multilingual replays retained earlier text in all 187 sampled prefix comparisons. A short Hindi fragment still appeared in two Bengali continuations.
+
+For a controlled check, three genuine Hindi recordings were paired with deliberately inserted Bengali-script readings. Cached audio scores restored the corresponding Hindi text twice. The third case held because “হ্যাঁ” could be an affirmative answer while the candidate said “हैं”. These are simulated transcription errors.
+
 ## Switching languages without a pause
 
 The microphone previously used the reply language to decode the entire live caption. When that choice changed, it could rewrite an earlier Bengali phrase in Hindi or English. A later language could also erase a short middle phrase from the final sequence.
 
-The caption now reads only the open span using its own language. Completed spans supply the earlier text. The live language indicator follows the current span. The assistant still chooses its reply language separately. There is no word-count trigger. The recognizer uses nearby speech windows where both the sound and the unmasked text support the same language. When there is a quiet dip nearby, it can move the split away from a syllable. Words under recognition and the exact switch point can still change as evidence arrives.
+The caption now reads only the open span using its own language. Completed spans supply the earlier text. The live language indicator follows a supported change in the current span. The assistant still chooses its reply language separately. The word minimum applies to the language decision. Audio boundaries remain independent. The recognizer uses nearby speech windows where both the sound and the unmasked text support the same language. When there is a quiet dip nearby, it can move the split away from a syllable. Words under recognition and the exact switch point can still change as evidence arrives.
 
 In seven local microphone-style replays with 160 ms packets, two Bengali → English → Hindi examples previously lost either the first or middle language in the final text. Both now retained all three, in order. English → Bengali → English and Bengali → Hindi → Bengali also retained their order. One recording contained natural Bengali and English speech. The other six joined trimmed speech clips, so speakers and recording conditions could differ. Two of those six crossed an endpoint, and their later Bengali audio still contained a short incorrect Hindi fragment.
 

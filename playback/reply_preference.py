@@ -27,7 +27,7 @@ def choice(text):
             if re.fullmatch(r"(?:please |in )?" + term +
                             r"(?: please| में| में बोलिए| में जवाब दीजिए| में जवाब दें| में बात करें| তে| বলুন| কথা বলুন| ভাষায় বলুন)?", text):
                 return lang
-            if re.fullmatch(r"(?:please )?(?:answer|reply|respond|speak)(?: to me)? in " + term +
+            if re.fullmatch(r"(?:please )?(?:answer|reply|respond|speak)(?: to me)? (?:in )?" + term +
                             r"(?: please)?", text):
                 return lang
     return None
@@ -83,7 +83,7 @@ class ReplyPreference:
                                "en": "I'll answer in English."}[selected], selected, route
         if self.preferred:
             return "answer", text, self.preferred, route
-        if not route:
+        if not route or route.get("switch_reason") in ("neutral", "insufficient_words", "phonetic_conflict", "audio_conflict"):
             return "answer", text, current, route
         language = route.get("language") or current
         if route.get("words") == 1:

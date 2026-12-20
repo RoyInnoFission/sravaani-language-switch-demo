@@ -43,6 +43,10 @@ def final_result(spans, turns, audio_bytes, started, *, detect_language=True):
         route = turns[0]
     else:
         route = span_decision(spans) if detect_language else {"language": None}
+        if detect_language and turns and "switch_reason" in turns[-1]:
+            # Concatenating several answers must not manufacture a new vote.
+            route.update({k: v for k, v in turns[-1].items()
+                          if k.startswith("switch_") or k in ("language", "decisive")})
     return {"text": " ".join(s["text"] for s in spans), "language": route["language"],
             "turn_route": route, "turns": turns, "spans": spans,
             **({"speaker": route["speaker"]} if "speaker" in route else {}),
@@ -287,6 +291,8 @@ class WorkerStreams:
                                 expecting_short=expecting_short, senior_events=events if detect_language else None,
                                 endpoint_context=endpoint_context, endpoint_target_ms=endpoint_target_ms,
                                 speaker_guard=self.caller_guard(call, during_playback, now) if call else None)
+            if detect_language and stream.previous_turn_language:
+                events.language = stream.previous_turn_language
             self.sessions[key] = dict(stream=stream, events=events, layout=channel_layout, call=call,
                                       next=0, size=0, turns=[], spans=[], ms=0, rejected=[])
         s = self.sessions[key]

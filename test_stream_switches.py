@@ -38,6 +38,7 @@ class StreamingSwitchTests(unittest.TestCase):
                     result = stream.feed(np.full(RATE, n, dtype="<i2").tobytes())
                     caption = result["live_preview"]
                     self.assertEqual(caption["language"], lang)
+                    self.assertEqual(caption["display_language"], lang)
                     self.assertGreaterEqual(caption["agreed_words"], len(previous.split()))
                     previous = (previous + " " + phrase).strip()
                     self.assertEqual(caption["text"], previous)
@@ -50,6 +51,21 @@ class StreamingSwitchTests(unittest.TestCase):
                                  [self.languages[n-1] for n in order])
                 self.assertIsNone(final["live_preview"])
                 self.assertIsNone(stream.caption.snapshot())
+
+    def test_acknowledgement_keeps_live_badge_and_completed_route(self):
+        stream = TurnStream(self.model, browser_preview=True)
+        stream.previous_turn_language = "bn"
+        self.phrases[0] = "हाँ जी नहीं"
+        row = dict(start=0., end=1., language="hi", text=self.phrases[0], alternate=self.phrases[0])
+        stream.candidates = lambda *args: [row]
+        preview = stream.feed(np.ones(RATE, dtype="<i2").tobytes())
+        self.assertEqual(preview["live_preview"]["text"], self.phrases[0])
+        self.assertEqual(preview["live_preview"]["display_language"], "bn")
+        self.assertEqual(preview["live_route"]["language"], "bn")
+        result = stream.feed(b"", final=True)
+        self.assertFalse(result["committed"][0]["switch_supported"])
+        self.assertEqual(result["turns"][0]["language"], "bn")
+        self.assertEqual(stream.previous_turn_language, "bn")
 
     def test_resume_after_prepared_pause_and_late_packet(self):
         caption = LiveCaption(self.model.asr)

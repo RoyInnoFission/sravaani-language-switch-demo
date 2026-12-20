@@ -1,15 +1,14 @@
 """Two CTC decoding paths over a shared encoder, with one decision per speech turn."""
 from itertools import groupby
-from math import sqrt
 import os
 from time import perf_counter
-import unicodedata
 
 import numpy as np
 from threadpoolctl import ThreadpoolController
 
 from acoustic_classifier import decode_path
-from playback.english_spellings import ENGLISH_SPELLINGS, mixed_orthography
+from playback.english_spellings import mixed_orthography
+from playback.switch_evidence import LANGUAGES, decide, word_languages, phonetic_match, confirmed_reading
 from playback.final_reading import (english_verifier_available, polarity, prepare_reading,
                                     rescore, submit_early, verify_english)
 from playback.ctc_search import compact_frames, english_word_weight, mixed_transcript
@@ -24,7 +23,6 @@ from playback.speaking_pace import BN_QUICK_MS, QUICK_END_MS, SpeakingPace, held
 from playback import smart_turn
 from playback.caller_isolation import CallerIsolation
 
-LANGUAGES = ("bn", "hi", "en")
 CORE = 8 * HOP
 CONTEXT = WIDTH // 2
 BLOCK_SAMPLES = ((30 * RATE + HOP - 1) // HOP) * HOP
@@ -118,28 +116,6 @@ class TurnModel(LiveModel):
             return False
         regions = self.speech_regions(pcm, start=start)
         return bool(regions and start + regions[-1]["end"] == speech_end)
-
-
-def word_languages(text):
-    """Classify written words by script. Numbers, mixed-script words and symbols abstain."""
-    separated = "".join(" " if unicodedata.category(c)[0] in ("P", "S") and c not in ("'", "’") else c
-                        for c in text)
-    for token in separated.split():
-        if (os.getenv("SRAVAANI_MATCH_TRANSCRIPT_LANGUAGE") != "on" and
-                unicodedata.normalize("NFC", token) in ENGLISH_SPELLINGS):
-            yield "en"
-            continue
-        letters = [c for c in token if c.isalpha()]
-        if not letters:
-            if any(c.isdecimal() for c in token):
-                yield "unknown"
-            continue
-        scripts = set()
-        for char in letters:
-            name = unicodedata.name(char, "")
-            scripts.add(next((lang for script, lang in (("BENGALI", "bn"), ("DEVANAGARI", "hi"), ("LATIN", "en"))
-                              if script in name), "unknown"))
-        yield scripts.pop() if len(scripts) == 1 else "unknown"
 
 
 def preview_supported(cells, languages, regions, start, language, *, corroborated=False):
@@ -239,39 +215,13 @@ def switch_cut(pcm, boundary):
     return boundary + int(offsets[best]) if level[best] < np.median(level) - 7 else boundary
 
 
-def decide(rows, incumbent=None):
-    counts = dict.fromkeys((*LANGUAGES, "unknown"), 0)
-    for row in rows:
-        for language in word_languages(row["text"]):
-            counts[language] += 1
-    total = sum(counts.values())
-    known = total - counts["unknown"]
-    first_seen = list(dict.fromkeys(lang for row in rows for lang in word_languages(row["text"]) if lang in LANGUAGES))
-    ranked = sorted(first_seen, key=lambda lang: (-counts[lang], lang != incumbent))
-    leader = ranked[0] if ranked else None
-    best = counts[leader] if leader else 0
-    second = counts[ranked[1]] if len(ranked) > 1 else 0
-    # Require a lead of at least sqrt(leading words) over the runner-up.
-    # Express that count margin as a share of all recognized words.
-    needed = (best + second + sqrt(best)) / 2
-    clear = bool(best >= 2 and best >= needed)
-    if clear and {w for row in rows for w in row["text"].split()} in ({"हा"}, {"হা"}, {"ha"}):
-        clear = False  # Repeated laughter is not a language change.
-    language = leader if clear or incumbent not in ranked else incumbent
-    return {"language": language, "leader": leader, "counts": counts, "words": total,
-            "percent": {key: round(100 * value / total, 2) if total else 0 for key, value in counts.items()},
-            "score_pct": round(100 * best / total, 2) if total else 0,
-            "threshold_pct": round(100 * needed / total, 2) if total else None,
-            "decisive": clear}
-
-
 def span_decision(rows, incumbent=None):
     decision = decide(rows, incumbent)
     if not decision["decisive"] and decision["words"] > 1:
         durations = dict.fromkeys(LANGUAGES, 0.0)
         for row in rows:
-            if row["text"].strip() and decision["counts"][row["language"]]:
-                durations[row["language"]] += row["end"] - row["start"]
+            if row["text"].strip() and decision["counts"].get(row["language"]):
+                durations[row["language"]] += row.get("end", 0) - row.get("start", 0)
         if max(durations.values()) > 0:
             decision["acoustic_language"] = max(durations, key=durations.get)
     return decision
@@ -283,7 +233,8 @@ class TurnStream(Stream):
                  endpoint_context=None, endpoint_target_ms=None):
         self.speech_check = speech_check
         self.speaker_guard = speaker_guard
-        history = getattr(getattr(speaker_guard, "identity", None), "speaking_pace", None)
+        self.identity = getattr(speaker_guard, "identity", None)
+        history = getattr(self.identity, "speaking_pace", None)
         self.pace = history if isinstance(history, SpeakingPace) else SpeakingPace()
         self.pause_policy = None
         self.completion_scores = {}
@@ -313,7 +264,8 @@ class TurnStream(Stream):
         self.silence_window_start = 0
         self.fixed = []
         self.route = None
-        self.previous_turn_language = None
+        previous = getattr(self.identity, "turn_language", None)
+        self.previous_turn_language = previous if detect_language and previous in LANGUAGES else None
         self.turn_id = 1
         self.last_voice = None
         self.continued_until = 0
@@ -541,7 +493,32 @@ class TurnStream(Stream):
             edits = self.refined.get((start, end, language, "edits"))
             if edits:
                 rows[-1]["edits"] = edits
+            if stable and self.detect_language and not self.field:
+                self.check_indic_reading(rows[-1], start, end)
         return rows
+
+    def check_indic_reading(self, row, start, end):
+        """Re-read only the disputed span, using existing logits, never a new encoder call."""
+        match = phonetic_match(row["text"])
+        if not match:
+            return
+        target, _ = match
+        candidate = row["alternate"]
+        if row["language"] != target:
+            candidate = ""
+            scores = self.refined.get((start, end, "emissions"))
+            if scores is not None and len(scores) and target in self.model.asr.allowed:
+                allowed = self.model.asr.allowed[target]
+                ids = allowed[scores[:, allowed].argmax(axis=1)]
+                keep = (ids != self.model.asr.blank) & np.r_[True, ids[1:] != ids[:-1]]
+                candidate = self.model.asr.sp.decode(ids[keep].tolist())
+        if confirmed_reading(match, row["text"], candidate):
+            row.update(text=candidate, alternate=candidate, language=target, decoder="indic_verified")
+            row.pop("edits", None)
+        else:
+            # Don't force an unrelated same-script hypothesis through select().
+            row["alternate"] = row["text"]
+            row["phonetic_conflict"] = True
 
     def paused_candidates(self, pcm, regions, *, closing=False):
         # Use the same real 125 ms of trailing context during preparation and
@@ -712,7 +689,8 @@ class TurnStream(Stream):
                 if language in LANGUAGES and candidate.strip() and all(
                         label in (language, "unknown") for label in labels):
                     result["text"] = candidate
-                    result["decoder"] = "language_conditioned"
+                    if result.get("decoder") != "indic_verified":
+                        result["decoder"] = "language_conditioned"
                     if candidate != row["text"]:
                         result.pop("edits", None)
                 if result["text"].strip():
@@ -793,6 +771,8 @@ class TurnStream(Stream):
 
     def final_reading(self, pcm, regions, rows, decision, reason):
         """Resolve script conflicts only after accepting the speaker and endpoint."""
+        if any(r.get("phonetic_conflict") or r.get("decoder") == "indic_verified" for r in rows):
+            return rows, decision
         probe = self.english_probe(regions, rows, decision)
         if probe is not None:
             start, end = regions[0]["start"], regions[-1]["end"]
@@ -822,10 +802,23 @@ class TurnStream(Stream):
             disagreement = (decision["counts"][leader] == decision["words"]
                             and rows[0]["language"] in LANGUAGES and rows[0]["language"] != leader)
             if disagreement or (probe is not None and not english_verifier_available()):
-                decision = dict(decision, decisive=False)
+                decision = dict(decision, decisive=False, switch_reason="audio_conflict")
         if self.detect_language and self.previous_turn_language and not decision["decisive"]:
             decision = dict(decision, language=self.previous_turn_language)
         return rows, decision
+
+    def confirm_language(self, rows, decision, speech_ms):
+        """Apply the duration rule after final rescoring, preserving any audio veto."""
+        vote = decide(rows, self.previous_turn_language, speech_ms=speech_ms)
+        if any(row.get("phonetic_conflict") for row in rows):
+            vote.update(decisive=False, switch_reason="phonetic_conflict", language=self.previous_turn_language)
+        elif vote["decisive"] and (decision.get("switch_reason") == "audio_conflict"
+                                   or not any(row["language"] == vote["language"] for row in rows)):
+            vote.update(decisive=False, switch_reason="audio_conflict",
+                        language=self.previous_turn_language or decision["language"])
+        if not vote["decisive"] and self.previous_turn_language:
+            vote["language"] = self.previous_turn_language
+        return {**decision, **vote}
 
     def bengali_snapshot(self, pcm, regions, pause_samples):
         """Prepare privately only when the current speaker check permits a draft."""
@@ -901,7 +894,8 @@ class TurnStream(Stream):
             if row is not selected[-1]:
                 continue
             text = row["text"]
-            if row.get("context_terms") or row.get("decoder") == "ctc-ws" or not bengali.eligible(text):
+            if (row.get("context_terms") or row.get("decoder") in ("ctc-ws", "indic_verified")
+                    or row.get("phonetic_conflict") or not bengali.eligible(text)):
                 continue
             left = round(row["start"] * RATE) - self.base
             right = min(len(pcm), round(row["end"] * RATE) - self.base)
@@ -1000,6 +994,34 @@ class TurnStream(Stream):
         regions = self.model.speech_regions(np.concatenate((prior, pcm)))
         return [{**r, "start": max(0, r["start"]-len(prior)), "end": r["end"]-len(prior)}
                 for r in regions if r["end"] > len(prior)]
+
+    def preview_language(self, partial, live, preview, observed):
+        """Use the open span for the badge without voting its language onto earlier words."""
+        def voiced_ms(start, end):
+            return round(1000 * sum(max(0, min(end, r["end"]) - max(start, r["start"]))
+                                    for r in observed) / RATE)
+
+        if live and partial:
+            live = self.confirm_language(partial, live, self.measured_speech * 20 + voiced_ms(0, len(self.pcm)))
+        prior = None
+        for index, row in enumerate(partial):
+            duration = voiced_ms(round(row["start"] * RATE) - self.base, round(row["end"] * RATE) - self.base)
+            evidence = live if live and len(partial) == 1 else decide([row], speech_ms=duration)
+            row["switch_supported"] = (evidence["decisive"] and evidence["language"] == row["language"]
+                                       and not row.get("phonetic_conflict"))
+            if row["switch_supported"] and index < len(partial) - 1:
+                prior = row["language"]
+        if preview:
+            # The caption's script still follows the open audio. Only the
+            # badge waits for enough evidence in that particular span.
+            start = self.caption.segment_start
+            prefix = " ".join(r["text"] for r in partial if round(r["end"] * RATE) <= self.base + start)
+            tail_text = preview["text"].removeprefix(prefix).strip()
+            elapsed = voiced_ms(start, len(self.pcm))
+            vote = decide([{"text": tail_text}], speech_ms=elapsed)
+            supported = vote["decisive"] and vote["language"] == preview["language"]
+            preview["display_language"] = preview["language"] if supported else prior or self.previous_turn_language
+        return live
 
     def feed(self, data, final=False):
         started = perf_counter()
@@ -1156,6 +1178,13 @@ class TurnStream(Stream):
                     if selected:
                         selected, decision = self.final_reading(pcm[:n], observed, selected, decision, reason)
                         self.measure_speech(pcm, observed, n)
+                        if self.detect_language:
+                            decision = self.confirm_language(selected, decision, self.measured_speech * 20)
+                            for row in selected:
+                                evidence = decision if len(selected) == 1 else decide(
+                                    [row], speech_ms=round((row["end"] - row["start"]) * 1000))
+                                row["switch_supported"] = (evidence["decisive"] and evidence["language"] == row["language"]
+                                                           and not row.get("phonetic_conflict"))
                         if self.speech_check:
                             start = observed[0]["start"] if observed else n
                             end = min(n, observed[-1]["end"]) if observed else n
@@ -1187,7 +1216,10 @@ class TurnStream(Stream):
                         if speaker:
                             turns[-1]["speaker"] = speaker
                         committed.extend(selected)
-                        self.previous_turn_language = decision["language"]
+                        if decision.get("decisive"):
+                            self.previous_turn_language = decision["language"]
+                            if self.identity is not None:
+                                self.identity.turn_language = decision["language"]
                     if selected or (speaker and (observed or self.last_voice is not None)):
                         self.turn_id += 1
                         self.silence_window_start = self.base+n
@@ -1255,6 +1287,8 @@ class TurnStream(Stream):
                       "हाँ", "हां", "अच्छा", "हम्म", "जी"}
             if len(words) >= 2 or words & {"stop", "wait", "থামুন", "দাঁড়ান", "रुकिए", "रुको"}:
                 interrupt = self.speaker_guard.verified_interruption(self.turn_id)
+        if self.detect_language and (partial or preview):
+            live = self.preview_language(partial, live, preview, observed)
         if self.speaker_guard:
             # Local captions begin before the speaker decision. They stay out
             # of SSE and the accepted transcript until the turn is finalized.
