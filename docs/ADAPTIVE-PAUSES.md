@@ -8,6 +8,21 @@ The microphone used to replace a long thinking pause with a shorter question-spe
 
 During a longer pause the microphone can show “Still listening for the rest of your reply…” even before the first caption appears. No reply is sent on that indicator. Stopping the microphone still finishes the turn immediately. The automatic wait is bounded at four seconds and a verified speaker change can end the turn sooner.
 
+### Preparing final words while listening
+
+The microphone can use part of an existing pause for a final accuracy check. It waits for the same real audio the check would receive at the end of the turn. This includes 250 ms after speech for the English Whisper pass, 500 ms for Hindi precision, and 800 ms for the new long-pause Bengali path. The separate English script check also requires its complete audio window. During longer waits, the new work normally starts within the last 500 ms. The existing shorter Bengali draft path is unchanged.
+
+With voice filtering enabled, the new checks require a corroborated caller and skip playback. One shared background slot limits CPU contention. The draft remains private until the normal speaker and endpoint checks pass. A resumption or revised boundary invalidates the work. If the slot is busy, the existing final pass still runs.
+
+In a paired replay against `7696f18`, 12 recordings (six English, four Hindi, two Bengali) used the same warm models, real-time 160 ms packets shortened near endpoints, and the general-question policy. Each pair alternated which version ran first. A simulated confirmed caller isolated decoding from speaker verification. Timing starts at the detected end of speech and ends when the final packet returns, including the intentional pause. Browser rendering and network time are excluded.
+
+| Time to final transcript | Before | After |
+| --- | ---: | ---: |
+| Median | 1,056 ms | 925 ms |
+| Mean | 1,457 ms | 1,384 ms |
+
+Three clips took longer. First-caption timing changed little. All 12 had identical sampled preview text and language badges, final text, language decisions and turn boundaries. These checks measure consistency on this sample. They cannot establish general recognition accuracy.
+
 ### First-turn hesitations and speaking pace
 
 A spoken “uh” can last less than half a second and be transcribed as a regular word. The microphone now checks completion on firm speech as short as 160 ms when a draft exists. It reuses the score for the same pause. On short sounds and restarts, a small local check also looks for sustained voicing and a stable distribution of energy across frequencies. This can protect a hum even when there is no draft. It cannot create speech or authorize a speaker. Expected, explicit yes/no replies still use the confirmation deadline.

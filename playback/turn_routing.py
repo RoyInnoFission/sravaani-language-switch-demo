@@ -1,4 +1,5 @@
 """Two CTC decoding paths over a shared encoder, with one decision per speech turn."""
+from functools import partial
 from itertools import groupby
 import os
 from time import perf_counter
@@ -239,6 +240,7 @@ class TurnStream(Stream):
         self.pause_policy = None
         self.completion_scores = {}
         self.early_reading = None
+        self.early_verify = None
         self.early_bengali = None
         self.proposal_pcm = None
         caller_audio = getattr(speaker_guard, "caller_audio", None)
@@ -533,7 +535,7 @@ class TurnStream(Stream):
             # sequence. The previous route is only a scheduling hint. The
             # actual draft, decision and pause must independently qualify.
             proposal_ms = self.endpoint_target_ms or CONTEXT_MS.get(self.endpoint_context, BN_QUICK_MS)
-            if (not closing and self.route == "bn" and spotter is None
+            if (not closing and proposal_ms <= 1000 and self.route == "bn" and spotter is None
                     and getattr(type(self.model), "bengali_precision", None) is bengali_final.recognize
                     and end - regions[0]["start"] >= RATE * 5 // 2):
                 audio = self.bengali_snapshot(pcm, regions, proposal_ms * RATE // 1000)
@@ -769,16 +771,51 @@ class TurnStream(Stream):
                 return None
         return row["language"] == "en" and peak >= 3
 
+    @staticmethod
+    def verification_window(regions, rows, decision, probe):
+        fragment = decision["words"] == 1 and rows[0]["language"] != decision.get("leader")
+        pad = RATE//8 if fragment and not probe else RATE//2
+        return max(0, regions[0]["start"]-pad), regions[-1]["end"]+pad, probe, fragment
+
+    def prepare_pause_check(self, pcm, regions, rows, decision, remaining):
+        """Use the end of an existing wait, never shorten it or guess future samples."""
+        if (not rows or not self.detect_language or self.field or self.fixed
+                or self.early_reading is not None or self.early_verify is not None
+                or (not self.pause_terms_prepared and getattr(self.model.asr, "word_spotter", None) is not None)
+                or any(r.get("phonetic_conflict") or r.get("decoder") == "indic_verified" for r in rows)):
+            return
+        # Leave the CPU free for a resumption during the first part of a long pause.
+        if remaining > RATE // 2 and self.pause_policy["cue"] != "likely_complete":
+            return
+        guard = self.speaker_guard
+        if guard and (not self.endpoint_context or guard.during_playback or guard.suppress_preview()
+                      or not guard.evidence or not guard.corroborated(guard.evidence)):
+            return
+        probe = self.english_probe(regions, rows, decision)
+        if probe is not None:
+            window = self.verification_window(regions, rows, decision, probe)
+            start, end, _, fragment = window
+            if end <= len(pcm) and english_verifier_available():
+                verify = partial(verify_english, strong_probe=probe, fragment=fragment)
+                job = submit_early(verify, pcm[start:end].copy())
+                if job is not None:
+                    self.early_verify = window, job
+        elif self.early_bengali is None:
+            self.early_reading = prepare_reading(self, pcm, regions, rows, decision)
+
     def final_reading(self, pcm, regions, rows, decision, reason):
         """Resolve script conflicts only after accepting the speaker and endpoint."""
         if any(r.get("phonetic_conflict") or r.get("decoder") == "indic_verified" for r in rows):
             return rows, decision
         probe = self.english_probe(regions, rows, decision)
         if probe is not None:
-            start, end = regions[0]["start"], regions[-1]["end"]
-            fragment = decision["words"] == 1 and rows[0]["language"] != decision.get("leader")
-            pad = RATE//8 if fragment and not probe else RATE//2
-            heard = verify_english(pcm[max(0, start-pad):end+pad], strong_probe=probe, fragment=fragment)
+            window = self.verification_window(regions, rows, decision, probe)
+            start, end, _, fragment = window
+            if (self.early_verify and self.early_verify[0] == window and end <= len(pcm)
+                    and reason == "pause" and rows is self.pause_result[0] and decision is self.pause_result[1]):
+                heard = self.early_verify[1].result()
+            else:
+                heard = verify_english(pcm[start:end], strong_probe=probe, fragment=fragment)
             if heard and not polarity(heard):
                 revised = dict(rows[0], language="en", text=heard, decoder="en_verified", roman_bangla=None)
                 revised.pop("edits", None)
@@ -823,7 +860,7 @@ class TurnStream(Stream):
     def bengali_snapshot(self, pcm, regions, pause_samples):
         """Prepare privately only when the current speaker check permits a draft."""
         if (self.fixed or self.field or not self.detect_language
-                or not regions or pause_samples > RATE
+                or not regions
                 or not getattr(type(self.model), "bengali_precision", None)
                 or os.environ.get("SRAVAANI_BENGALI_PRECISION", "1") == "0"
                 or any(r.get("tentative") for r in regions)):
@@ -834,6 +871,19 @@ class TurnStream(Stream):
             if self.speaker_guard.during_playback and not self.speaker_guard.verified_interruption(self.turn_id):
                 return None
         start = max(0, regions[0]["start"] - 2 * RATE)
+        if pause_samples > RATE:
+            # Longer pauses already contain the exact 800 ms used by the final
+            # pass. Never substitute padding or schedule during a thinking gap.
+            end = regions[-1]["end"] + RATE * 4 // 5
+            if (end > len(pcm) or regions[-1]["end"] + pause_samples - len(pcm) > RATE // 2
+                    or end - start > 12 * RATE or self.pause_policy is None
+                    or self.pause_policy["cue"] in {"thinking", "hesitation", "unfinished",
+                                                    "word_fragment", "bn_continuation"}):
+                return None
+            if self.speaker_guard and (self.speaker_guard.during_playback
+                                       or not self.speaker_guard.corroborated(self.speaker_guard.evidence)):
+                return None
+            return pcm[start:end].copy()
         end = regions[-1]["end"] + RATE // 8
         padding = min(pause_samples, RATE * 4 // 5) - RATE // 8
         if end > len(pcm) or not RATE // 3 <= end + padding - start <= 12 * RATE:
@@ -934,6 +984,9 @@ class TurnStream(Stream):
 
     def discard_early_reading(self):
         self.proposal_pcm = None
+        if self.early_verify is not None:
+            self.early_verify[1].cancel()
+            self.early_verify = None
         if self.early_bengali is not None:
             self.early_bengali.cancel()
             self.early_bengali = None
@@ -1113,9 +1166,9 @@ class TurnStream(Stream):
                     if (not closing and not capacity and self.early_bengali is None
                             and decision.get("language") == "bn"):
                         self.early_bengali = self.prepare_bengali(pcm[:n], observed, selected, decision)
-                    if (not closing and not capacity and self.early_reading is None and
-                            self.pause_policy["cue"] == "likely_complete"):
-                        self.early_reading = prepare_reading(self, pcm[:n], observed, selected, decision)
+                    if not closing and not capacity and self.pause_policy["cue"] not in {
+                            "thinking", "unfinished", "hesitation", "word_fragment", "bn_continuation"}:
+                        self.prepare_pause_check(pcm[:n], observed, selected, decision, samples_to_endpoint)
                 else:
                     self.discard_early_reading()
                     self.pause_key = None

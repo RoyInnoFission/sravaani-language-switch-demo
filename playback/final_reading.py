@@ -151,14 +151,17 @@ def submit_early(fn, *args):
 def prepare_reading(stream, pcm, regions, rows, decision):
     """Overlap existing final work with silence, never queue work behind another turn."""
     lang = decision.get("language")
-    if (stream.speaker_guard or stream.fixed or stream.field or not stream.detect_language
+    if (stream.fixed or stream.field or not stream.detect_language
             or len(rows) != 1 or not regions or lang not in {"hi", "en"}):
         return None
     mode = os.getenv("SRAVAANI_" + lang.upper() + "_FINAL")
     tail = {("en", "whisper"): 4000, ("hi", "precision"): 8000}.get((lang, mode))
     end = regions[-1]["end"]
-    if (not tail or len(pcm) < end + tail or end > 12*16000 or
-            not single_script(rows[0]["text"], lang)):
+    row = rows[0]
+    if (not tail or len(pcm) < end + tail or end > 12*16000
+            or row.get("decoder") not in ("multilingual", "language_conditioned")
+            or row.get("language") != lang or row.get("context_terms") or row.get("phonetic_conflict")
+            or len(row["text"].split()) < 2 or not single_script(row["text"], lang)):
         return None
     # Only these two rescoring paths use immutable audio and no stream caches.
     # The stream may resume or finish while this worker is still running.

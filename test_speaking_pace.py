@@ -285,6 +285,98 @@ class TimingTests(unittest.TestCase):
         s.feed(audio(-1000))
         read.assert_not_called()
 
+    @patch.dict(os.environ, SRAVAANI_EN_FINAL="whisper")
+    @patch("playback.final_reading.english_reading")
+    def test_verified_caller_can_prepare_but_never_publish_before_acceptance(self, read):
+        read.side_effect = lambda pcm, text: text + " please"
+        for accepted in (True, False):
+            with self.subTest(accepted=accepted):
+                read.reset_mock()
+                guard = Mock(identity=CallerIdentity(isolate_caller=False), during_playback=False,
+                             detect_changes=False, evidence=[object()])
+                guard.suppress_preview.return_value = False
+                guard.corroborated.return_value = True
+                guard.interference.return_value = None
+                guard.decision.return_value = dict(accepted=accepted, status="caller_match" if accepted else "overlap")
+                s = TurnStream(model(.97), speaker_guard=guard, endpoint_context="faq")
+                phrases(s, "open the door", "open the door tomorrow")
+                s.feed(audio(1200, -200))
+                self.assertIsNone(s.early_reading)  # Whisper needs 250 ms of real right context.
+                draft = s.feed(audio(-120))
+                self.assertFalse(draft["turns"] or draft["committed"] or draft["partial"])
+                s.early_reading.result(timeout=2)
+                end = s.feed(audio(-200))
+                read.assert_called_once()
+                self.assertEqual(len(read.call_args.args[0]), 1450 * 16)
+                if accepted:
+                    self.assertEqual(end["turns"][0]["transcript"], "open the door please")
+                    self.assertEqual(end["turns"][0]["endpoint_s"], 1.65)
+                else:
+                    self.assertFalse(end["turns"] or end["committed"])
+                    self.assertEqual(end["rejected_turns"][0]["speaker"]["status"], "overlap")
+
+    @patch.dict(os.environ, SRAVAANI_EN_FINAL="whisper")
+    @patch("playback.final_reading.english_reading")
+    def test_skip_speculation_during_playback_enrollment_and_unconfirmed_voice(self, read):
+        for playback, suppress, evidence, confirmed in (
+                (True, False, [1], True), (False, True, [1], True),
+                (False, False, [], True), (False, False, [1], False)):
+            guard = Mock(identity=CallerIdentity(isolate_caller=False), during_playback=playback,
+                         detect_changes=False, evidence=evidence)
+            guard.suppress_preview.return_value = suppress
+            guard.corroborated.return_value = confirmed
+            s = TurnStream(model(.97), speaker_guard=guard, endpoint_context="faq")
+            phrases(s, "open the door", "open the door tomorrow")
+            s.feed(audio(1200, -320))
+            self.assertIsNone(s.early_reading)
+        read.assert_not_called()
+
+    @patch.dict(os.environ, SRAVAANI_BENGALI_PRECISION="1")
+    def test_long_bengali_wait_reuses_only_real_context(self):
+        m = model(.10)
+        read = Mock(return_value="আমি এখনও অপেক্ষা করছি")
+        type(m).bengali_precision = read
+        s = TurnStream(m, endpoint_context="faq")
+        text = "আমি এখন অপেক্ষা করছি"
+        s.candidates = lambda pcm, regions, final: [dict(text=text, language="bn", alternate=text,
+                                                         start=0., end=len(pcm)/RATE)] if regions else []
+        s.feed(audio(1500, -300))
+        self.assertGreater(s.pause_samples, RATE)
+        self.assertIsNone(s.early_bengali)
+        wait_ms = s.pause_samples // 16
+        # Real background samples distinguish the captured tail from zero padding.
+        tail = np.full((wait_ms - 200) * 16, 3, dtype="<i2")
+        m.speech_regions.side_effect = lambda pcm: [dict(start=0, end=1500*16)]
+        s.feed(tail[300*16:].tobytes())
+        s.early_bengali.result(timeout=2)
+        end = s.feed(audio(-250))
+        self.assertEqual(end["turns"][0]["transcript"], "আমি এখনও অপেক্ষা করছি")
+        read.assert_called_once()
+        samples = read.call_args.args[0]
+        self.assertEqual(len(samples), (1500 + 800)*16)
+        self.assertTrue(np.all(samples[-500*16:] == 3))
+
+    @patch("playback.turn_routing.english_verifier_available", return_value=True)
+    @patch("playback.turn_routing.verify_english", return_value="a coffee shop")
+    def test_conflict_check_needs_same_window_at_commit(self, verify, available):
+        for changed in (False, True):
+            with self.subTest(changed=changed):
+                verify.reset_mock()
+                s = TurnStream(model(.96), endpoint_context="doctor")
+                text = "কফি শপ"
+                s.candidates = lambda pcm, regions, final: [dict(text=text, language="bn", alternate=text,
+                                                                 start=0., end=len(pcm)/RATE)] if regions else []
+                s.english_probe = Mock(return_value=False)
+                result = s.feed(audio(1200, -600))
+                self.assertFalse(result["turns"])
+                s.early_verify[1].result(timeout=2)
+                self.assertEqual(len(verify.call_args.args[0]), 1700*16)
+                s.english_probe.return_value = changed
+                result = s.feed(audio(-800))
+                self.assertEqual(result["turns"][0]["transcript"], "a coffee shop")
+                self.assertEqual(verify.call_count, 2 if changed else 1)
+                self.assertIsNone(s.early_verify)
+
     def test_no_model_and_indefinite_silence(self):
         m = model(None)
         m.completion_model = None
