@@ -1,9 +1,12 @@
 """Bounded, call-local timing estimates. Only accepted speech updates the history."""
+import re
 from dataclasses import dataclass
 from unicodedata import normalize
 
+import numpy as np
+
 from playback.turn_endpoint import (COMPLETE_WAIT_MS, CONTINUATIONS, DANGLING_OBJECTS,
-                                    HESITATIONS, HOLD_FLOOR, UNFINISHED_PHRASES)
+                                    HESITATIONS, HOLD_FLOOR, SHORT_REPLIES, UNFINISHED_PHRASES)
 
 THINKING = HOLD_FLOOR + (
     "let me think", "let me see", "give me a second", "just a moment", "i'm thinking",
@@ -21,6 +24,45 @@ OPEN = UNFINISHED_PHRASES + (
 )
 FILLERS = HESITATIONS | {"umm", "uhh", "er", "ummm", "মানে", "ইয়ে", "উম্ম", "আসলে",
                          "मतलब", "उम", "अं"}
+# A held vowel or hum often changes spelling with the length of the pause.
+# Avoid treating a lone article or the Hindi verb ending "हूँ" as a hum.
+FILLED_PAUSE = re.compile(
+    r"(?:u+h+|u+m+|e+rm*|a+h+|h+m+|m{2,}|হুম(?:্ম)*|উম(?:্ম)*|আহ+|"
+    r"हु?म्(?:म(?:्म)*)?|[अउआ]म्(?:म(?:्म)*)?|म्म(?:्म)*|अह+)"
+)
+ACKNOWLEDGMENTS = SHORT_REPLIES | {"yeah", "yep", "ok", "okay", "right", "sure", "thanks",
+                                   "ঠিক", "আচ্ছা", "ওকে", "ইয়েস", "धन्यवाद", "ठीक", "अच्छा", "ओके", "यस"}
+
+
+def filled_pause(word):
+    return word in FILLERS or bool(FILLED_PAUSE.fullmatch(word))
+
+
+def held_sound(pcm):
+    """Check the last voiced burst at 16 kHz. This cannot establish speech on its own."""
+    if len(pcm) < 2048:
+        return None
+    # 32 ms frames, 16 ms apart. Discard DC and quiet edges before
+    # comparing voicing and the spectral envelope across the syllable.
+    frames = np.lib.stride_tricks.sliding_window_view(pcm[-7680:].astype(float), 512)[::256]
+    frames = frames - frames.mean(axis=1, keepdims=True)
+    power = np.mean(frames**2, axis=1)
+    if power.max() < 32**2:
+        return None
+    active = frames[power >= .02 * power.max()]
+    spectrum = abs(np.fft.rfft(active * np.hanning(512), n=1024))**2
+    corr = np.fft.irfft(spectrum)
+    voiced = corr[:, 40:210].max(axis=1) > .25 * corr[:, 0]
+    if voiced.sum() < max(7, .8 * len(active)):
+        return None
+    bands = np.sqrt(spectrum[voiced, :256].reshape(-1, 16, 16).sum(axis=2))
+    shape = bands / np.maximum(1., np.linalg.norm(bands, axis=1, keepdims=True))
+    # Reject a pure tone and sounds with rapidly changing articulation.
+    if np.mean(shape.max(axis=1)**2) > .99 or np.linalg.norm(shape.mean(axis=0)) < .95:
+        return None
+    return "hum" if np.mean(np.sum(shape[:, :2]**2, axis=1)) >= .80 else "vowel"
+
+
 QUICK_END_MS = 720
 BN_QUICK_MS = 640
 BN_QUESTIONS = frozenset(normalize("NFC", "কি কী কেন কত কখন কে কার কোথায় কিভাবে কীভাবে কোন কবে কেমন").split())
@@ -149,9 +191,11 @@ class SpeakingPace:
         if rate is not None:
             self.wpm = rate if self.wpm is None else .7 * self.wpm + .3 * rate
         longest = max((g for g in gaps if g >= 350), default=0)
-        self.gap_ms = .65 * self.gap_ms + .35 * min(2000, longest)
+        # A single successful resumption is useful on the very next turn.
+        # Fade it when subsequent accepted answers flow without long pauses.
+        self.gap_ms = max(.7 * self.gap_ms, min(3000, longest))
 
-    def policy(self, rows, speech_ms, gaps, wait, score, *, field=None):
+    def policy(self, rows, speech_ms, gaps, wait, score, *, field=None, last_burst_ms=None, sound=None):
         words = [w.strip(".,!?।…:;—-\"“”") for row in rows
                  for w in normalize("NFC", row["text"].casefold()).split()]
         words = [w for w in words if w]
@@ -164,16 +208,28 @@ class SpeakingPace:
         gap = max(self.gap_ms, max(gaps, default=0))
         extra = round(slow + min(440, max(0, gap - 400) * .4))
         draft = " ".join(words[-7:])
+        # Until a stable speech rate exists, use the duration of this burst.
+        # Once known, allow roughly two word intervals for a brief restart.
+        word_ms = min(500, max(250, 60000 / (rate or 150)))
+        brief = last_burst_ms is not None and last_burst_ms <= 2 * word_ms
+        uncertain = score is not None and score < .60
+        acknowledgment = len(words) == 1 and words[0] in ACKNOWLEDGMENTS
+        held = sound == "hum" or (sound == "vowel" and uncertain and
+                                  (not acknowledgment or score < .40))
         label = "standard"
-        if not words or field or wait <= COMPLETE_WAIT_MS:
+        if field or wait <= COMPLETE_WAIT_MS:
+            label = "fixed"
+        elif brief and held and (speech_ms <= 1000 or (gaps and uncertain)):
+            wait, label = 3400 + extra, "hesitation"
+        elif not words:
             label = "fixed"
         elif suffix(draft, THINKING):
             wait, label = 3300 + max(0, extra), "thinking"
-        elif (words[-1] in FILLERS or suffix(draft, ("i mean", "let me", "you know", "মনে হয়", "अच्छा वो"))
+        elif (filled_pause(words[-1]) or suffix(draft, ("i mean", "let me", "you know", "মনে হয়", "अच्छा वो"))
               or (len(words) >= 2 and words[-1] == words[-2] and
                   (words[-1] in CONNECTORS or score is None or score < .8) and
                   words[-1] not in {"yes", "no", "hello", "হ্যাঁ", "না", "हाँ", "नहीं"})):
-            wait, label = 2750 + extra, "hesitation"
+            wait, label = 3400 + extra, "hesitation"
         elif words[-1] in CONNECTORS or suffix(draft, OPEN):
             wait, label = max(wait, 2250 + extra), "unfinished"
         elif len(words) >= 2 and clipped_word(words[-1]):
@@ -188,8 +244,8 @@ class SpeakingPace:
             # Many Bengali clauses finish with a verb that can also connect
             # two clauses. Give a short grace period when the cues disagree.
             wait, label = 1200, "ambiguous_verb"
-        elif score is not None and score < .60:
-            wait, label = max(wait, (2200 if score < .12 else 1750) + extra), "likely_unfinished"
+        elif uncertain:
+            wait, label = max(wait, 1750 + extra), "likely_unfinished"
         elif (score is not None and score >= .90 and len(words) >= 3
               and (wait == 1000 or (gaps and wait in (1350, 2000))
                    or (wait <= 1500 and sum(g >= 640 for g in gaps) >= 2))):
@@ -202,8 +258,21 @@ class SpeakingPace:
         # A caller who resumed after a long pause may need that much room
         # again. Use this turn's gaps immediately, without training on it
         # before speaker acceptance. A clear ending still closes promptly.
-        if label in {"thinking", "hesitation", "unfinished", "word_fragment", "bn_continuation",
-                     "likely_unfinished", "bn_uncertain", "ambiguous_verb", "pace"}:
+        continuing = label in {"thinking", "hesitation", "unfinished", "word_fragment",
+                               "bn_continuation", "likely_unfinished", "bn_uncertain", "pace"}
+        if continuing:
+            # The ASR can absorb a filler into an adjacent word. A strongly
+            # unfinished sound still needs room, even for a fast speaker.
+            # A brief restart after a gap is weaker evidence of the same thing.
+            if score is not None and score < .12:
+                wait = max(wait, 3350 + extra)
+            elif (brief and words and words[-1] not in ACKNOWLEDGMENTS and
+                  ((uncertain and (gaps or last_burst_ms <= word_ms or len(words) > 1))
+                   or (label == "unfinished" and len(words) > 1))):
+                wait = max(wait, (3200 if speech_ms < 900 else 2750) + extra)
+            elif label == "likely_unfinished" and score < .40 and len(words) >= 3:
+                wait = max(wait, 2500 + extra)
+        if continuing or label == "ambiguous_verb":
             wait = max(wait, round(gap + 350))
         return dict(wait_ms=min(4000, wait), cue=label, speech_wpm=current,
                     pace_wpm=round(rate) if rate else None,

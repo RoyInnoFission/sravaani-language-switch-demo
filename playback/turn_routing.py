@@ -20,7 +20,7 @@ from playback.live_decoder import HOP, RATE, WIDTH, LiveModel, Stream
 from playback.live_caption import LiveCaption
 from playback import bengali, bengali_final
 from playback.turn_endpoint import CONTEXT_MS, contextual_policy, endpoint_pause_ms, shared_pause_ms
-from playback.speaking_pace import BN_QUICK_MS, QUICK_END_MS, SpeakingPace, pace_wpm
+from playback.speaking_pace import BN_QUICK_MS, QUICK_END_MS, SpeakingPace, held_sound, pace_wpm
 from playback import smart_turn
 from playback.caller_isolation import CallerIsolation
 
@@ -583,27 +583,33 @@ class TurnStream(Stream):
                                      internal_pauses_ms=gaps)
             evidence = self.endpoint_evidence(end, regions[-1]["end"])
             speech_samples = sum(r["end"] - r["start"] for r in regions)
+            last_burst_ms = (regions[-1]["end"] - regions[-1]["start"]) // 16
             if evidence is not None and self.field is None and not self.expecting_short:
                 trailing_blanks, token_margin = evidence
                 word_count = sum(len(row["text"].split()) for row in self.pause_result[0])
-                last_burst_ms = (regions[-1]["end"] - regions[-1]["start"]) // 16 if gaps else None
                 wait = shared_pause_ms(wait, words=word_count, speech_ms=speech_samples // 16,
                                        trailing_blanks=trailing_blanks, token_margin=token_margin,
-                                       last_burst_ms=last_burst_ms)
+                                       last_burst_ms=last_burst_ms if gaps else None)
             # Score once, early in the silence. Never include a later onset in
             # the audio, even when a packet already contains the next phrase.
             score = None
             model = getattr(self.model, "completion_model", None)
+            # A first "uh" may last less than half a second. Score even a
+            # short firm onset before there are enough words to measure pace.
             if (model is not None and not self.field and wait >= 1000
-                    and speech_samples >= RATE // 2 and self.pause_result[0]
+                    and speech_samples >= 5 * VAD_FRAME and self.pause_result[0]
                     and not regions[-1].get("tentative")):
                 if key not in self.completion_scores and not closing:
                     value = model(pcm[max(regions[0]["start"]-RATE//8, 0, end-8*RATE):end])
                     self.completion_scores[key] = value if isinstance(value, float) else None
                 score = self.completion_scores.get(key)
+            sound = None
+            if (not self.field and wait >= 1000 and last_burst_ms <= 1000
+                    and not regions[-1].get("tentative") and (speech_samples <= RATE or gaps)):
+                sound = held_sound(pcm[regions[-1]["start"]:regions[-1]["end"]])
             self.pause_policy = self.pace.policy(
                 self.pause_result[0], self.measured_speech * 20 + speech_samples // 16,
-                gaps, wait, score, field=self.field)
+                gaps, wait, score, field=self.field, last_burst_ms=last_burst_ms, sound=sound)
             self.pause_policy = contextual_policy(self.pause_policy, self.pause_result[0],
                                                   self.endpoint_context, self.endpoint_target_ms,
                                                   field=self.field, gaps=gaps)
@@ -1265,7 +1271,7 @@ class TurnStream(Stream):
             result["live_language_pending"] = bool(self.open_turn and self.detect_language and not preview)
             # Guarded previews may show a listening indicator, never the
             # unverified transcript's timing features or completion score.
-            result["waiting_for_more"] = bool(preview and samples_to_endpoint and self.pause_policy
+            result["waiting_for_more"] = bool(self.open_turn and samples_to_endpoint and self.pause_policy
                                               and self.pause_policy["wait_ms"] > 1000)
             work = perf_counter() - started
             self.preview_backlog = min(1.5, max(0., self.preview_backlog + work - packet_seconds))

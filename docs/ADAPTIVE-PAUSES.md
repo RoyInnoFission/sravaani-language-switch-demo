@@ -6,7 +6,28 @@ When you stop in the middle of a thought, the live caption can stay open. The we
 
 The microphone used to replace a long thinking pause with a shorter question-specific deadline. It could close “let me think” after 1.5 seconds even when the speech policy had allowed 3.3 seconds. It now keeps the longer allowance for unfinished speech. The decision uses speech completion, word fragments, hesitation phrases in Bengali, English and Hindi, speaking pace and earlier pauses. If you resume within that time, the next pause is evaluated again. A clear ending can still finish quickly.
 
-During a longer pause the microphone shows “Still listening for the rest of your reply…” when a local preview is visible. No reply is sent on that indicator. Stopping the microphone still finishes the turn immediately. The automatic wait is bounded at four seconds and a verified speaker change can end the turn sooner.
+During a longer pause the microphone can show “Still listening for the rest of your reply…” even before the first caption appears. No reply is sent on that indicator. Stopping the microphone still finishes the turn immediately. The automatic wait is bounded at four seconds and a verified speaker change can end the turn sooner.
+
+### First-turn hesitations and speaking pace
+
+A spoken “uh” can last less than half a second and be transcribed as a regular word. The microphone now checks completion on firm speech as short as 160 ms when a draft exists. It reuses the score for the same pause. On short sounds and restarts, a small local check also looks for sustained voicing and a stable distribution of energy across frequencies. This can protect a hum even when there is no draft. It cannot create speech or authorize a speaker. Expected, explicit yes/no replies still use the confirmation deadline.
+
+The first pause uses the sound, wording and timing available so far. Words per minute require at least three words and 900 ms of speech. Once available, the estimated pace determines how long a short restart usually lasts. A resumption within the same answer contributes immediately. An accepted answer can also teach the next turn how much time the speaker uses to think. That influence fades over subsequent answers. No speaker history is saved to disk by this timing policy.
+
+### Recorded hesitation replay against `420f854`
+
+Run `python benchmarks/hesitation_eval.py` with the local NOTSOFAR meeting files in `.local-demo/gold-eval-2026-12-18/notsofar` and the Smart Turn model installed. The script uses the general-question microphone policy, direct audio in 160 ms packets and no optional final rescoring. It prints counts and does not upload audio. This is a development check of turn boundaries. It does not measure word accuracy or wall-clock latency.
+
+| Same speaker continuing after an inserted pause | Before | After |
+| --- | ---: | ---: |
+| Thinking sound at the start of a turn | 0/21 | 18/21 |
+| Phrase ending in a thinking sound | 4/20 | 20/20 |
+
+The test uses real English speech from seven meetings with 2.2, 2.6 or 3 seconds of inserted silence before the same speaker continues. Some clips share audio. A success requires one turn ending after the resumption. Three isolated sounds still split early. With original audio and natural gaps between adjacent same-channel segments after “uh” or “um”, both versions kept 15 of 16 together.
+
+On a separate check of 56 short replies, four waited over three seconds, compared with zero before. One reply had no scored endpoint in either run. The median wait among scored replies stayed at 1.54 seconds. The extra completion check on short speech takes CPU time. The median local model call in the first timing run took about 62 ms on this laptop. The result is cached across packets for the same pause.
+
+On the existing 99-case multilingual panel, the median silence for complete replies remained 450 ms. The number of incomplete replies still open at two seconds rose from 29 to 32 of 36. All nine pause-and-resume tests stayed together, and 17 of 18 pairs stayed separate.
 
 ### Replay comparison with commit `ee2908b`
 

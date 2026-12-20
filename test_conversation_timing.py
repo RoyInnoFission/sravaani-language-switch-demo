@@ -4,6 +4,7 @@ from unittest.mock import Mock
 import numpy as np
 
 from playback.speech_check import CallerIdentity, SpeakerGuard, interference_reason
+from playback.speaking_pace import SpeakingPace, held_sound
 from playback.turn_routing import TurnStream
 from test_speaking_pace import audio, model, phrases
 
@@ -13,6 +14,68 @@ class ConversationTiming(unittest.TestCase):
         stream = TurnStream(model(.98), endpoint_context=context, **options)
         phrases(stream, text, "please change the date")
         return stream
+
+    def test_first_short_sound_can_be_mistranscribed_before_pace_is_known(self):
+        for step in (5120, 999999):
+            stream = self.stream("आज")
+            stream.model.completion_model.side_effect = [.03, .99]
+            data = audio(320, -3000, 1400, -1250)
+            turns = []
+            for i in range(0, len(data), step):
+                result = stream.feed(data[i:i+step])
+                turns.extend(result["turns"])
+                if result.get("live_pause") and i < 3200*32:
+                    self.assertIsNone(result["live_pause"]["speech_wpm"])
+            self.assertEqual([(t["id"], t["transcript"]) for t in turns], [(1, "please change the date")])
+            self.assertEqual(stream.model.completion_model.call_count, 2)
+            self.assertLessEqual(turns[0]["pause_policy"]["wait_ms"], 1000)
+
+    def test_extended_filler_spellings_survive_without_the_completion_model(self):
+        for text in ("uhhhh", "I want ummmm", "hmmmm", "আমি উম্ম্ম", "হুম্ম", "मुझे हम्म्म", "अम्म"):
+            with self.subTest(text=text):
+                stream = self.stream(text)
+                stream.model.completion_model = None
+                result = stream.feed(audio(320, -3100))
+                self.assertFalse(result["turns"])
+                self.assertEqual(result["live_pause"]["cue"], "hesitation")
+                self.assertEqual(len(stream.feed(audio(-1000))["turns"]), 1)
+
+    def test_short_hum_can_hold_an_empty_draft_without_creating_a_word(self):
+        t = np.arange(5120)/16000
+        hum = (2000*np.sin(2*np.pi*170*t) + 800*np.sin(2*np.pi*340*t)
+               + 300*np.sin(2*np.pi*510*t)).astype("<i2")
+        self.assertEqual(held_sound(hum), "hum")
+        stream = self.stream("", browser_preview=True)
+        result = stream.feed((hum + 1).tobytes() + audio(-2700))
+        self.assertTrue(result["waiting_for_more"])
+        self.assertFalse(result["committed"] or result["turns"] or result["live_preview"])
+        self.assertFalse(stream.feed(b"", final=True)["turns"])
+        noise = np.random.default_rng(0).normal(0, 900, 5120)
+        for x in (np.zeros(5120), noise, 2000*np.sin(2*np.pi*170*t)):
+            self.assertIsNone(held_sound(x))
+
+    def test_speed_and_previous_resumption_change_the_next_uncertain_deadline(self):
+        def wait(pace, text="my appointment", score=.5):
+            return pace.policy([{"text": text}], 700, [], 1000, score, last_burst_ms=700)["wait_ms"]
+        slow, fast = SpeakingPace(), SpeakingPace()
+        slow.learn(90, [])
+        fast.learn(210, [])
+        self.assertGreater(wait(slow), wait(fast))
+        initial = wait(fast)
+        fast.learn(None, [2850])
+        self.assertGreaterEqual(wait(fast), 3200)
+        self.assertEqual(wait(fast, "that works for me", .99), 720)
+        for _ in range(8):
+            fast.learn(210, [])
+        self.assertEqual(wait(fast), initial)
+
+    def test_short_confirmation_skips_completion_and_ignores_prior_hesitation(self):
+        for text in ("yes", "না", "हाँ"):
+            stream = self.stream(text, context="confirmation")
+            stream.pace.learn(80, [2950])
+            turn, = stream.feed(audio(320, -200))["turns"]
+            self.assertEqual(turn["pause_policy"]["wait_ms"], 200)
+            stream.model.completion_model.assert_not_called()
 
     def test_exact_targets_on_audio_clock(self):
         for text, context, ms in [
