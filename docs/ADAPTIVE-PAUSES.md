@@ -2,7 +2,28 @@
 
 When you stop in the middle of a thought, the live caption can stay open. The website waits for the rest of the sentence before it sends a completed turn to Conversation preview. A clear ending can close sooner. Once a turn has been sent, later words start a new turn.
 
-## Results on this laptop
+## General-question microphone timing
+
+The microphone used to replace a long thinking pause with a shorter question-specific deadline. It could close “let me think” after 1.5 seconds even when the speech policy had allowed 3.3 seconds. It now keeps the longer allowance for unfinished speech. The decision uses speech completion, word fragments, hesitation phrases in Bengali, English and Hindi, speaking pace and earlier pauses. If you resume within that time, the next pause is evaluated again. A clear ending can still finish quickly.
+
+During a longer pause the microphone shows “Still listening for the rest of your reply…” when a local preview is visible. No reply is sent on that indicator. Stopping the microphone still finishes the turn immediately. The automatic wait is bounded at four seconds and a verified speaker change can end the turn sooner.
+
+### Replay comparison with commit `ee2908b`
+
+| Audio-clock check | Before | After |
+| --- | ---: | ---: |
+| Paused and resumed as a single turn | 5/9 | 9/9 |
+| Unfinished speech still open after 1.5 seconds | 0/36 | 33/36 |
+| Unfinished speech still open after 2 seconds | 0/36 | 29/36 |
+| Finished speech closed within 1.2 seconds | 35/36 | 34/36 |
+| Median silence before closing a finished reply | 450 ms | 450 ms |
+| Separate completed replies kept separate | 18/18 | 17/18 |
+
+This local comparison used the 99 cases from `benchmarks/turn_eval.py` with 160 ms packets, `endpoint_context="faq"`, transcript matching enabled and Smart Turn installed. It used direct input, cached acoustic outputs and no optional final rescoring. The nine continuation examples include one natural pause and eight inserted gaps. English clips were human speech and the labeled Bengali and Hindi clips were synthetic. One pair of Bengali replies merged. The measurements cover silence on the audio clock and exclude processing time and playback. They are development checks, and a complete-sounding phrase can still trigger an early boundary.
+
+Run `python -m unittest test_conversation_timing` to exercise repeated silent pauses, explicit thinking phrases, speaker filtering, fast confirmations and manual stop.
+
+## Earlier results on this laptop
 
 The same 99 replays ran before the change, in an intermediate trial and with the revised pause rules. The improvements are largest on unfinished speech. Three unfinished Bengali examples closed too early and one complete Bengali example took 1.92 seconds to close.
 

@@ -490,7 +490,7 @@
         s.heldCount += held.length;
         if (!corrections) {
           const pause = result.live_pause;
-          s.waitingForMore = pause?.wait_ms > 1000;
+          s.waitingForMore = result.waiting_for_more ?? (pause?.wait_ms > 1000);
           const pace = pause?.pace_wpm || kept.at(-1)?.speech_wpm;
           if (pace) el("micPace").textContent = "About " + pace + " words/min";
           el("micPauseHelp").textContent = s.waitingForMore

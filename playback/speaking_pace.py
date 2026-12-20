@@ -7,15 +7,20 @@ from playback.turn_endpoint import (COMPLETE_WAIT_MS, CONTINUATIONS, DANGLING_OB
 
 THINKING = HOLD_FLOOR + (
     "let me think", "let me see", "give me a second", "just a moment", "i'm thinking",
+    "i am thinking", "im thinking", "i was thinking", "give me a moment", "let me remember",
+    "let me check", "let me recall", "give me a minute", "just a second",
     "একটু ভাবি", "একটু ভাবতে দিন", "একটু সময় দিন", "ভাবছি", "একটু দাঁড়ান",
+    "একটু দেখি", "একটু চিন্তা করি", "মনে করছি", "ভাবতে দাও", "ভাবতে দিন",
     "सोचने दीजिए", "सोचने दो", "एक पल", "सोच रहा हूँ", "सोच रही हूँ", "ज़रा रुकिए",
+    "सोच रहा हूं", "सोच रही हूं", "सोचता हूँ", "सोचती हूँ", "एक मिनट रुकिए",
 )
 OPEN = UNFINISHED_PHRASES + (
     "i was wondering", "what i want", "what i need", "i would", "i'd like", "if i could",
     "আমি চাই", "আমি চাচ্ছি", "আমি ভাবছিলাম", "আমি বলতে", "আমি বলতে চাই",
     "मैं चाहता हूँ कि", "मैं चाहती हूँ कि", "मैं सोच रहा था", "मैं सोच रही थी",
 )
-FILLERS = HESITATIONS | {"umm", "uhh", "er", "ummm", "মানে", "ইয়ে", "मतलब", "उम", "अं"}
+FILLERS = HESITATIONS | {"umm", "uhh", "er", "ummm", "মানে", "ইয়ে", "উম্ম", "আসলে",
+                         "मतलब", "उम", "अं"}
 QUICK_END_MS = 720
 BN_QUICK_MS = 640
 BN_QUESTIONS = frozenset(normalize("NFC", "কি কী কেন কত কখন কে কার কোথায় কিভাবে কীভাবে কোন কবে কেমন").split())
@@ -164,7 +169,7 @@ class SpeakingPace:
             label = "fixed"
         elif suffix(draft, THINKING):
             wait, label = 3300 + max(0, extra), "thinking"
-        elif (words[-1] in FILLERS or suffix(draft, ("i mean", "let me", "you know", "মনে হয়"))
+        elif (words[-1] in FILLERS or suffix(draft, ("i mean", "let me", "you know", "মনে হয়", "अच्छा वो"))
               or (len(words) >= 2 and words[-1] == words[-2] and
                   (words[-1] in CONNECTORS or score is None or score < .8) and
                   words[-1] not in {"yes", "no", "hello", "হ্যাঁ", "না", "हाँ", "नहीं"})):
@@ -186,13 +191,20 @@ class SpeakingPace:
         elif score is not None and score < .60:
             wait, label = max(wait, (2200 if score < .12 else 1750) + extra), "likely_unfinished"
         elif (score is not None and score >= .90 and len(words) >= 3
-              and (wait == 1000 or (gaps and wait in (1350, 2000)))):
-            # After resumption an earlier "hold on" or repeated opening
-            # can still be in the transcript. Its pause has already passed.
+              and (wait == 1000 or (gaps and wait in (1350, 2000))
+                   or (wait <= 1500 and sum(g >= 640 for g in gaps) >= 2))):
+            # A repeated pause or an earlier "hold on" should not delay
+            # the completed sentence after the caller resumes.
             wait, label = QUICK_END_MS, "likely_complete"
         elif wait == 1000 and (self.gap_ms >= 500 or (slow >= 140 and (self.wpm or len(words) >= 4)) or
                                 (gap >= 650 and score is not None)) and (score is None or score < .70):
             wait, label = 1250 + max(0, extra), "pace"
+        # A caller who resumed after a long pause may need that much room
+        # again. Use this turn's gaps immediately, without training on it
+        # before speaker acceptance. A clear ending still closes promptly.
+        if label in {"thinking", "hesitation", "unfinished", "word_fragment", "bn_continuation",
+                     "likely_unfinished", "bn_uncertain", "ambiguous_verb", "pace"}:
+            wait = max(wait, round(gap + 350))
         return dict(wait_ms=min(4000, wait), cue=label, speech_wpm=current,
                     pace_wpm=round(rate) if rate else None,
                     completion_score=round(score, 4) if score is not None else None)

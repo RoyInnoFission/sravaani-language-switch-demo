@@ -1210,6 +1210,10 @@ class TurnStream(Stream):
                 "processed": (self.base + min(len(self.pcm), len(self.cells)*HOP))/RATE}
         if self.caption:
             result["live_preview"] = preview
+            # Guarded previews may show a listening indicator, never the
+            # unverified transcript's timing features or completion score.
+            result["waiting_for_more"] = bool(preview and samples_to_endpoint and self.pause_policy
+                                              and self.pause_policy["wait_ms"] > 1000)
             work = perf_counter() - started
             self.preview_backlog = min(1.5, max(0., self.preview_backlog + work - packet_seconds))
         if interrupt:

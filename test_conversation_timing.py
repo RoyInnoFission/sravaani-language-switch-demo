@@ -39,6 +39,79 @@ class ConversationTiming(unittest.TestCase):
             turns = stream.feed(audio(600, -2000))["turns"]
             self.assertEqual([t["transcript"] for t in turns], ["please change the date"])
 
+    def test_microphone_does_not_shorten_thinking_or_incomplete_phrases(self):
+        # Even a high audio completion score should not override an open clause.
+        for text, gap in [("actually I was thinking", 3100), ("একটু ভাবি", 3000),
+                          ("सोच रहा हूं", 3100), ("I need to", 2000), ("আমি যদি কাল", 2000),
+                          ("मुझे", 2000), ("um", 2400), ("মানে", 2400), ("मतलब", 2400)]:
+            for context in ("faq", "symptoms", "confirmation"):
+                with self.subTest(text=text, context=context):
+                    stream = self.stream(text, context)
+                    first = stream.feed(audio(1200, -gap))
+                    self.assertFalse(first["turns"] or first["committed"])
+                    self.assertGreater(first["samples_to_endpoint"], 0)
+                    turn, = stream.feed(audio(1300, -1600))["turns"]
+                    self.assertEqual((turn["id"], turn["transcript"]), (1, "please change the date"))
+
+    def test_repeated_silent_pauses_adapt_without_a_spoken_filler(self):
+        for step in (5120, 999999):
+            stream = TurnStream(model(.03), endpoint_context="faq")
+            drafts = ["we should probably", "we should probably book",
+                      "we should probably book tomorrow"]
+            def read(pcm, regions, final):
+                if not regions:
+                    return []
+                text = drafts[len(regions)-1]
+                return [dict(start=0., end=len(pcm)/16000, language="en", text=text, alternate=text)]
+            stream.candidates = read
+            # After the first resumption the duration of that pause protects
+            # the second pause even when the completion score is ambiguous.
+            stream.model.completion_model.side_effect = [.03, .78, .99]
+            data = audio(1400, -2050, 900, -2250, 800, -1900)
+            turns = []
+            for offset in range(0, len(data), step):
+                result = stream.feed(data[offset:offset+step])
+                turns.extend(result["turns"])
+            self.assertEqual([(t["id"], t["transcript"]) for t in turns], [(1, drafts[-1])])
+            self.assertEqual(stream.model.completion_model.call_count, 3)
+
+    def test_guarded_preview_shows_wait_without_publishing_private_evidence(self):
+        guard = Mock(during_playback=False, detect_changes=False)
+        guard.interference.return_value = None
+        guard.decision.return_value = dict(accepted=True, status="caller_match", voice_match=True)
+        stream = self.stream("let me think", speaker_guard=guard, browser_preview=True)
+        draft = stream.feed(audio(1400, -2200))
+        self.assertTrue(draft["waiting_for_more"])
+        self.assertNotIn("live_pause", draft)
+        self.assertFalse(draft["partial"] or draft["turns"] or draft["committed"])
+        guard.decision.assert_not_called()
+        final = stream.feed(audio(1000, -1600))
+        self.assertFalse(final["waiting_for_more"])
+        self.assertEqual([t["id"] for t in final["turns"]], [1])
+        guard.decision.assert_called_once()
+
+    def test_thinking_has_a_bound_and_stop_still_finishes_immediately(self):
+        stream = self.stream("let me think")
+        draft = stream.feed(audio(1000, -3200))
+        self.assertFalse(draft["turns"])
+        self.assertLessEqual(draft["live_pause"]["wait_ms"], 4000)
+        turn, = stream.feed(audio(-900))["turns"]
+        self.assertEqual(turn["reason"], "pause")
+        stream = self.stream("let me think")
+        self.assertFalse(stream.feed(audio(1000, -600))["turns"])
+        turn, = stream.feed(b"", final=True)["turns"]
+        self.assertEqual(turn["reason"], "stop")
+
+    def test_bengali_uncertainty_depends_on_audio_and_previous_pauses(self):
+        from playback.turn_endpoint import contextual_policy
+        def wait(score, gaps):
+            policy = dict(cue="bn_uncertain", pace_wpm=130, completion_score=score, wait_ms=2250)
+            return contextual_policy(policy, [{"text": "আগামী মাসের প্রথম সপ্তাহ"}],
+                                     "faq", gaps=gaps)["wait_ms"]
+        self.assertEqual(wait(.85, []), 1000)
+        self.assertEqual(wait(.2, []), 2250)
+        self.assertEqual(wait(.85, [1700]), 2250)
+
     def test_custom_target_and_onset_across_packets(self):
         stream = self.stream("yes", "confirmation", endpoint_target_ms=320)
         self.assertEqual(stream.feed(audio(500, -200))["samples_to_endpoint"], 120*16)

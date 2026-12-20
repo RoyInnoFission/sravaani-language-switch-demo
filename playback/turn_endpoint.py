@@ -57,20 +57,31 @@ def contextual_policy(policy, rows, context, target_ms=None, *, field=None, gaps
     gap = max(gaps, default=0)
     if gap >= 400:
         extra = max(extra, min(400, round(gap + 120 - target)))
-    if cue in {"thinking", "unfinished", "word_fragment", "hesitation", "bn_continuation"} or (
-            context == "doctor" and words[-1] in {"doctor", "dr", "ডাক্তার", "ডাঃ", "डॉक्टर"}):
-        wait = max(target, 1500 if cue == "thinking" else 1200) + extra
+    # Fast question targets apply to completed answers. Never shorten the
+    # time the caller needs to finish a thought or repeat a natural pause.
+    if cue in {"thinking", "unfinished", "word_fragment", "hesitation", "bn_continuation"}:
+        wait = max(policy["wait_ms"], target + extra)
+    elif context == "doctor" and words[-1] in {"doctor", "dr", "ডাক্তার", "ডাঃ", "डॉक्टर"}:
+        wait = max(target, 1200) + extra
     elif context == "doctor" and len(words) <= 4:
         # A surname alone isn't a sentence. Ignore sentence-completion scores.
         wait = target + extra
-    elif cue in {"likely_unfinished", "bn_uncertain", "ambiguous_verb", "pace"}:
+    elif cue == "bn_uncertain" and (policy.get("completion_score") or 0) >= .80 and gap < 640:
+        # A missing Bengali predicate alone is weak evidence of hesitation
+        # when the audio sounds complete and the caller hasn't paused before.
         wait = max(target, 1000) + extra
+    elif cue in {"likely_unfinished", "bn_uncertain", "ambiguous_verb", "pace"}:
+        wait = max(policy["wait_ms"], max(target, 1000) + extra)
     elif context == "faq" and cue not in {"question", "likely_complete", "bn_complete", "fixed"}:
         # Without clear completion evidence keep extra room for a restart.
         wait = max(target, 900 if len(words) < 3 else 650) + extra
+        if policy["wait_ms"] > 1000 or policy.get("completion_score") is None:
+            wait = max(wait, policy["wait_ms"])
     else:
         wait = target + extra
-    return dict(policy, context=context, wait_ms=wait)
+    if cue == "standard" and gap >= 640 and context != "doctor":
+        wait = max(wait, round(gap + 350))
+    return dict(policy, context=context, wait_ms=min(4000, wait))
 
 
 def shared_pause_ms(wait, *, words, speech_ms, trailing_blanks, token_margin, last_burst_ms=None):
