@@ -16,4 +16,9 @@ class WordingTests(unittest.TestCase):
             return stream.select([row])[0][0]
 
     def test_short_script_mask(self):
-        self.assertEqual(self.select("we need another appointment today", "ক খ")["text"], "ক খ")
+        phrase = "we need another appointment today"
+        self.assertEqual(self.select(phrase, "ক খ")["text"], phrase)
+        self.assertEqual(self.select(phrase, "ক খ", "off")["text"], "ক খ")
+
+    def test_normal_correction_still_applies(self):
+        self.assertEqual(self.select("এক দুই তিন", "এক দুই চার")["text"], "এক দুই চার")

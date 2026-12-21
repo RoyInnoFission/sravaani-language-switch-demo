@@ -712,11 +712,21 @@ class TurnStream(Stream):
                             and list(word_languages(row["text"])) == [outer]):
                         language = result["language"] = outer
                         candidate = row["text"]
+                # A script-restricted decode can turn a whole phrase into
+                # isolated letters. Compare only readings of the same speaker-
+                # screened PCM, never use a raw microphone draft for routing.
+                if (os.getenv("SRAVAANI_CLASSIC_MIC") == "on" and self.caption and not self.field
+                        and not row.get("context_terms") and not row.get("decoder")
+                        and len(row["text"].split()) >= 3
+                        and len(candidate.split())*2 <= len(row["text"].split())
+                        and len("".join(candidate.split()))*2 <= len("".join(row["text"].split()))):
+                    candidate = row["text"]
+                    result["decoder"] = "multilingual"
                 labels = list(word_languages(candidate))
                 if language in LANGUAGES and candidate.strip() and all(
                         label in (language, "unknown") for label in labels):
                     result["text"] = candidate
-                    if result.get("decoder") != "indic_verified":
+                    if result.get("decoder") not in ("indic_verified", "multilingual"):
                         result["decoder"] = "language_conditioned"
                     if candidate != row["text"]:
                         result.pop("edits", None)

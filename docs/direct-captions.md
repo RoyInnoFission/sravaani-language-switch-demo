@@ -60,3 +60,5 @@
 2. Session totals showed no missing draft samples. The old report lacked draft history. Added metadata-only counts of draft word count decreases and protected revisions and turns. Counts measure changes, not ASR accuracy. Node baseline passed.
 
 3. Preserve time-aligned provisional words if both lexical length and word count halve on a revision. Keep later words and still apply speaker exclusions. Node tests passed including subsequent speech and ordinary same-length revisions.
+
+4. Compare the two decoder readings of the same screened audio. Keep the multilingual reading when the script mask loses half the words and characters. No change to speaker enrollment, identity thresholds or authorization. Two tests passed.
