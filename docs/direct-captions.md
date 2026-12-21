@@ -32,3 +32,5 @@
 6. With SRAVAANI_CALLER_FOCUS off and SRAVAANI_CLASSIC_MIC on, python -m benchmarks.focus_stream reproduced d4415f1 results. Four of five caller turns, one exact first word, 12 errors and five deletions in 30 words, neither bystander admitted or authorized. Identity remained provisional. Packet p50/95/99 3/201/352 ms. python -m benchmarks.malda_eval --stream --stride 400 reproduced 42/150 errors, 15 deletions, no blanks in 12 clips, RTF 0.582. No calibration changes.
 
 7. Prevented draft flicker when a normal preview briefly disappears. Node client regression test passed for delayed responses and preview withdrawal.
+
+8. Launch python run_live_test.py --classic-mic --port 18284 and open http://127.0.0.1:18284/#microphone. Original live words and newest-first replies, simplified direct start and downloadable report. First speakers may include nearby voices. HTTP replay showed a provisional onset, 43 opening preview packets, one finished opening, no bystander text and two later caller turns without authorization while identity remained ambiguous. Node client test and 355 Python tests passed. The independent 18283 build remains available.

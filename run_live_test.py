@@ -62,9 +62,10 @@ el("replayMode").title="Saved recordings are not included in this microphone tes
                       text, count=1, flags=re.S)
         if classic:
             text = text.replace('data-focus="on"', 'data-focus="on" data-classic="on"')
-        text = text.replace("Words appear as you speak and may change. Finished replies appear below, newest first.",
-                            "Live words can include nearby voices. Speaker-checked replies appear separately below.")
-        text = text.replace('id="micDraftStatus">Checking who spoke', 'id="micDraftStatus">Unverified · local only')
+        else:
+            text = text.replace("Words appear as you speak and may change. Finished replies appear below, newest first.",
+                                "Live words can include nearby voices. Speaker-checked replies appear separately below.")
+            text = text.replace('id="micDraftStatus">Checking who spoke', 'id="micDraftStatus">Unverified · local only')
         text = text.replace('<p id="micFileHelp"',
 
                             '<button type="button" id="focusReport" hidden>Download filter report</button>'
