@@ -60,6 +60,8 @@ def main():
     parser.add_argument("--port", type=int, default=18249)
     parser.add_argument("--open", action="store_true")
     parser.add_argument("--target-only", action="store_true")
+    parser.add_argument("--parallel-ctc", action="store_true",
+                        help="Experimentally decode private microphone spans while checking the speaker.")
     parser.add_argument("--checked", action="store_true",
                         help="Require the tested microphone model set and warm the separation stack.")
     args = parser.parse_args()
@@ -83,7 +85,8 @@ def main():
         warm_isolation().result()
     else:
         os.environ.update(SRAVAANI_ADAPTIVE_CALLER="on", SRAVAANI_FIRST_REPLY="on",
-                          SRAVAANI_SEGMENT_GATE="on", SRAVAANI_ATTRIBUTED_ASR="off")
+                          SRAVAANI_SEGMENT_GATE="on",
+                          SRAVAANI_ATTRIBUTED_ASR="on" if args.parallel_ctc else "off")
     os.environ.update(SRAVAANI_HI_FINAL="precision", SRAVAANI_EN_FINAL="whisper",
                       SRAVAANI_REQUIRE_CALLER_MATCH="on", SRAVAANI_CALLER_FUSION=(
                           "wideband" if os.getenv("SRAVAANI_SEGMENT_GATE") == "on" else "trained"),

@@ -43,6 +43,7 @@ class SegmentGate:
         self.pending = None
         self.matches = deque(maxlen=128)
         self.retrying = False
+        self.original_span = None
 
     @staticmethod
     def clean(overlap, voice, details):
@@ -53,7 +54,8 @@ class SegmentGate:
 
     def resolve(self, job, output, wait, deadline):
         future, length, queued, turn, enrolling, reason = job
-        if (self.adaptive and self.wideband and future is None and reason == "busy"
+        if (self.adaptive and self.wideband and future is None and reason in {"busy", "unavailable"}
+                and self.original_span is not None and self.original_span[0] == self.cursor
                 and not self.guard.during_playback and self.cursor >= self.playback_end
                 and monotonic() < min(deadline, queued+.4)):
             # Keep the exact span private until the next packet. A retry cannot
@@ -64,7 +66,7 @@ class SegmentGate:
             self.retrying = True
             try:
                 future = self.guard.checks.inspect_async(
-                    self.buffer[:length].tobytes(), enrolling=enrolling,
+                    self.original_span[1], enrolling=enrolling,
                     check_edges=bool(self.attribution and not enrolling and length >= RATE*4//5),
                     wait=max(0., min(.05, deadline-monotonic())))
             except RuntimeError:
@@ -150,6 +152,14 @@ class SegmentGate:
                 future.cancel()
                 reason = "timeout"
             except Exception:
+                # An early transient worker failure gets one fresh submission
+                # on the next packet, under the original absolute deadline.
+                if (self.adaptive and self.wideband and not wait and not self.retrying
+                        and evidence is None and self.original_span is not None
+                        and not self.guard.during_playback and monotonic()-queued < .4):
+                    self.pending = (None, length, queued, turn, enrolling, "unavailable")
+                    self.retrying = True
+                    return False
                 reason = "unavailable"
                 approved = False
         start, end = self.cursor, self.cursor + length
@@ -210,12 +220,13 @@ class SegmentGate:
         if right < length:
             self.consume(length-right, output)
         self.pending = None
+        self.original_span = None
         return True
 
     def consume(self, length, output, keep=False):
         output.extend(self.buffer[:length].tobytes() if keep else bytes(2*length))
         self.cursor += length
-        self.buffer = self.buffer[length:]
+        self.buffer = self.buffer[length:] if length < len(self.buffer) else np.empty(0, dtype="<i2")
 
     def feed(self, data, vad, turn, final):
         if self.opening and not self.opening_pause:
@@ -276,6 +287,16 @@ class SegmentGate:
             if (self.adaptive and self.wideband and not self.guard.during_playback
                     and (not enrolling or self.guard.identity.provisional is not None)):
                 minimum = RATE//5
+            if (self.adaptive and self.wideband and not final and length < minimum
+                    and len(regions) == 1 and len(self.buffer)-length < HOLD+1600):
+                # One more VAD look with up to 300 ms of right context. Never
+                # concatenate disjoint speech or inherit an adjacent identity.
+                break
+            # One immutable source window, separate from any isolated waveform.
+            # Snapshot starts after VAD pre-roll. No future owns mutable PCM.
+            assert 0 < length <= 2*RATE
+            source = self.buffer[:length].tobytes()
+            self.original_span = (self.cursor, source)
             if length >= minimum:
                 reason = "flush_budget"
                 if not final or queued < deadline:
@@ -286,14 +307,14 @@ class SegmentGate:
                             options["wait"] = .15
                         if self.attribution and not enrolling and length >= RATE * 4 // 5:
                             options["check_edges"] = True
-                        future = self.guard.checks.inspect_async(self.buffer[:length].tobytes(),
+                        future = self.guard.checks.inspect_async(source,
                                                                 enrolling=enrolling, **options)
                     except RuntimeError:
                         reason = "shutdown"
             self.pending = (future, length, queued, turn, enrolling, reason)
             if self.attribution:
                 try:
-                    self.attribution.recognize(self.cursor, self.buffer[:length].tobytes())
+                    self.attribution.recognize(self.cursor, source)
                 except Exception:
                     # An optional hypothesis must never authorize a span.
                     # Fall back to verified audio for the normal ASR pass.

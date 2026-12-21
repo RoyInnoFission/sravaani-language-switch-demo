@@ -47,6 +47,20 @@ class RetryTests(unittest.TestCase):
             self.assertEqual(gate.timing()["recovered_ms"], 1500 if score == 1 else 0)
             self.assertEqual(gate.cursor, 25600)
 
+    def test_transient_error_preserves_only_pending_source(self):
+        gate = self.gate()
+        failed, recovered = Future(), Future()
+        failed.set_exception(RuntimeError("transient"))
+        recovered.set_result((gate.guard.identity.reference, 0., .98, 0., False, None))
+        gate.guard.checks.inspect_async.side_effect = [failed, recovered]
+        pcm = np.arange(24000, dtype="<i2").tobytes()
+        vad = lambda x: [dict(start=0, end=len(x))]
+        self.assertEqual(gate.feed(pcm, vad, 1, False), b"")
+        self.assertEqual(gate.original_span, (0, pcm))
+        self.assertEqual(gate.feed(b"", vad, 1, True), pcm)
+        self.assertIsNone(gate.original_span)
+        self.assertIsNone(gate.buffer.base)
+
     def test_still_busy_fails_closed_without_stale_score(self):
         gate = self.gate()
         gate.latest_comparison = {"combined": .99}
