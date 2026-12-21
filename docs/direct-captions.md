@@ -10,3 +10,5 @@
 4. Isolated provisional decoding from the speaker lock and reference updates. Only a guarded focus browser session creates a draft. No draft can seed a reference, enter events or receive a receipt. Three tests passed including a locked verifier and replay.
 
 5. Added sample-aligned exclusions for confident other, competing voice and playback decisions. Unknown overlap stays provisional. Quiet packets seal short replies and Stop flushes partial packets. Five direct tests passed.
+
+6. Set MEASURE_DRAFT=1 and DRAFT_MALDA=1 then run python -m benchmarks.direct_caption. Same 12 Malda clips (stride 400) gave 28/150 word errors, 5 deletions, 0 blanks and 9/12 correct first words in isolated drafts versus 50/150, 25 and 1 blank in guarded streaming. First nonempty draft estimated p50/95/99 536/557/559 ms in offline replay, excluding network and contention. English isolated caller drafts had 8/21 errors, 4 deletions, 0/2 exact first words but both returned text. Raw bystander draft visible in 1/1 trial before exclusions. Guarded results unchanged including zero bystander permission. Mixed clip has no gold. No identity threshold changes from these small samples.

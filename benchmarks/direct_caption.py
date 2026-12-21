@@ -11,7 +11,7 @@ from playback.speech_check import SpeechChecks
 from pathlib import Path
 
 
-def measure(model, audio, gold):
+def measure(model, audio, gold, tokenize=words):
     from playback.direct_caption import Draft
     draft = Draft(model.asr)
     timings, first, rows = [], None, {}
@@ -25,8 +25,8 @@ def measure(model, audio, gold):
             rows[row["start"]] = row
         if first is None and any(row["text"] for row in rows.values()):
             first = round((i+len(packet)//2)/16+timings[-1])
-    hyp = words(" ".join(r["text"] for r in rows.values()))
-    ref = words(gold)
+    hyp = tokenize(" ".join(r["text"] for r in rows.values()))
+    ref = tokenize(gold)
     errors, deleted = edits(ref, hyp)
     return dict(words=len(ref), errors=errors, deleted=deleted, blank=int(not hyp),
                 first=int(bool(ref and hyp and ref[0] == hyp[0])), first_ms=first,
@@ -48,6 +48,18 @@ def main():
     if os.getenv("MEASURE_DRAFT"):
         for name, (audio, gold) in playlist:
             print(name, measure(model, audio, gold), flush=True)
+    if os.getenv("DRAFT_MALDA"):
+        from benchmarks.malda_eval import rows, tokens
+        from collections import Counter
+        totals, delays = Counter(), []
+        for audio, gold in rows(400):
+            stats = measure(model, audio, " ".join(gold), tokens)
+            delay = stats.pop("first_ms")
+            stats.pop("packet_ms")
+            if delay:
+                delays.append(delay)
+            totals.update(stats)
+        print("Malda", dict(totals), "first draft ms", np.percentile(delays, [50, 95, 99]))
 
 
 if __name__ == "__main__":
