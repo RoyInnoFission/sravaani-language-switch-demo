@@ -1,0 +1,27 @@
+// Run with node benchmarks/test_direct_client.js from the repository root.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const js = fs.readFileSync("playback/mic.js","utf8");
+const audio = [], ui = {micDraft:{}, micCaption:{}, micEmpty:{}};
+const current = {draftQueue:[], draftSamples:0, draftSeq:0, draftWords:[], exclusions:[]};
+const sandbox = {current, focus:true, rate:16000, el:id=>ui[id], message:assert.fail,
+  request:async (s, action, buffer)=>{
+    audio.push([action,buffer.byteLength,s.draftSeq]);
+    return {replace_from:0,rows:[{start:0,text:"first"},{start:1900,text:"other"}]};
+  }};
+vm.runInNewContext(js.slice(js.indexOf("  function queueDraft"),js.indexOf("  async function pump(")),sandbox);
+(async ()=>{
+  for(let i=0;i<26;i++) sandbox.queueDraft(current,new Int16Array(320));
+  current.flushed=true;
+  sandbox.queueDraft(current);
+  await current.draftWork;
+  assert.deepEqual(audio,[["draft",15360,0],["draft-end",1280,1]]);
+  assert.equal(ui.micCaption.textContent,"first other");
+  current.exclusions=[[1800,2100]];
+  sandbox.paintDraft(current);
+  current.exclusions=[];
+  sandbox.paintDraft(current);
+  assert.equal(ui.micCaption.textContent,"first");
+  assert.equal(ui.micDraft.hidden,false);
+})().catch(e=>{console.error(e);process.exitCode=1;});

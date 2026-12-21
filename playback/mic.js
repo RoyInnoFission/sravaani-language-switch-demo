@@ -167,6 +167,10 @@
       "Content-Type":"application/octet-stream", "X-Speech-Check":s.speechMode || "off",
       "X-Language-Detection":s.detectLanguage === false ? "off" : "on"},
       body,signal:AbortSignal.timeout(action === "start" || action === "prepare" ? 120000 : 60000)};
+    if (action === "draft" || action === "draft-end") {
+      options.headers["X-Sequence"] = String(s.draftSeq);
+      options.signal = AbortSignal.timeout(10000);
+    }
     if (action === "start" && !corrections) options.headers["X-Live-Preview"] = "on";
     if (!corrections) options.headers["X-Endpoint-Context"] = el("micReplyType").value;
     if (action === "start" && s.isolatedTrial) options.headers["X-Caller-Isolation"] = "on";
@@ -249,7 +253,7 @@
     // Highlight agreement without treating it as a final transcript. Keep
     // the two text runs in place so refreshing the tail preserves selection.
     const count = s.preview?.agreed_words || 0;
-    if (caption.textContent !== draft || caption.dataset.agreed !== String(count)) {
+    if (!focus && (caption.textContent !== draft || caption.dataset.agreed !== String(count))) {
       const words = draft.split(/\s+/u);
       const prefix = count ? words.slice(0, count).join(" ") + " " : "";
       const suffix = words.slice(count).join(" ");
@@ -264,6 +268,7 @@
     el("micDraftStatus").hidden = s.speechMode !== "guard";
     el("micEmpty").hidden = !!(s.turns.length || s.heldCount || draft || (s.listening && !final));
     el("micEmpty").textContent = final ? "No finished replies in this recording." : "Start the microphone to see your words here.";
+    if (focus) paintDraft(s);
     paintProgress(s, final);
     el("micKeptCount").textContent = s.turns.length;
     el("micHeldCount").textContent = s.heldCount;
@@ -571,6 +576,66 @@
     return labels[speaker.status] || "Voice decision recorded";
   }
 
+  // Separate audio clock and request chain. Never await a speaker decision here.
+  function queueDraft(s, part) {
+    if (!focus || s.draftFailed || s !== current) return;
+    if (part) {
+      s.draftQueue.push(part);
+      s.draftSamples += part.length;
+    }
+    if (s.draftSamples > 12*rate) {
+      s.draftFailed = true;
+      s.draftQueue.length = 0;
+      message("Live draft fell behind. Caller filtering continues.", true);
+      return;
+    }
+    if (!s.draftWork && (s.flushed || s.draftSamples >= 7680)) {
+      s.draftWork = sendDraft(s).finally(()=>{ s.draftWork = null; });
+    }
+  }
+
+  async function sendDraft(s) {
+    const limit = 7680;
+    try {
+      while (s === current && !s.draftFailed && (s.draftSamples >= limit || s.flushed)) {
+        const pcm = new Int16Array(Math.min(limit,s.draftSamples));
+        for (let at = 0; at < pcm.length;) {
+          const block = s.draftQueue[0];
+          const n = Math.min(block.length,pcm.length-at);
+          pcm.set(block.subarray(0,n),at);
+          if (n === block.length) s.draftQueue.shift();
+          else s.draftQueue[0] = block.subarray(n);
+          at += n;
+          s.draftSamples -= n;
+        }
+        const last = s.flushed && !s.draftSamples;
+        const result = await request(s,last ? "draft-end" : "draft",pcm.buffer);
+        if (s !== current) return;
+        s.draftSeq++;
+        s.draftWords = s.draftWords.filter(w=>w.start < result.replace_from);
+        s.draftWords.push(...result.rows);
+        paintDraft(s);
+        if (last) return;
+      }
+    } catch {
+      s.draftFailed = true;
+      s.draftQueue.length = 0;
+      if (s === current) message("Live draft unavailable. Caller filtering continues.", true);
+    }
+  }
+
+  function paintDraft(s) {
+    // Permanently remove excluded words from older windows even when
+    // the server's bounded history advances. Reapply to revised words.
+    s.draftWords = s.draftWords.filter(w=>!s.exclusions.some(([a,b])=>a<=w.start && w.start<b));
+    const text = s.draftWords.map(w=>w.text).join(" ");
+    s.draftText = text;
+    const caption = el("micCaption");
+    if (caption.textContent !== text) caption.textContent = text;
+    el("micDraft").hidden = !text;
+    if (text) el("micEmpty").hidden = true;
+  }
+
   async function pump(s) {
     if (s.busy || s !== current || (s.queued < (s.nextBatch || batch) && !s.flushed)) return;
     s.busy = true;
@@ -611,6 +676,7 @@
         if ("voice_comparison" in result) s.voiceComparison = result.voice_comparison;
         if (result.speaker_timing) s.speakerTiming = result.speaker_timing;
         if (focus && s.speakerTiming) {
+          s.exclusions = result.draft_exclusions || [];
           const t = s.speakerTiming;
           if (!t.focus_error && !t.learning && !s.focusStarted) {
             s.focusStarted = true;
@@ -675,6 +741,8 @@
         paint(s,final);
         lag(s);
         if (final) {
+          if (focus) await s.draftWork;
+          if (s !== current) return;
           s.finished = true;
           if (!s.checkRows.size) release(s);
           current = null;
@@ -762,6 +830,7 @@
     if (s.captureStartMs === undefined) s.captureStartMs = performance.now() - part.length / rate * 1000;
     s.queue.push({pcm:part, duringPlayback:!!((targetOnly || s.conversation) && window.speechSynthesis?.speaking)});
     s.queued += part.length;s.samples += part.length;
+    queueDraft(s, part);
     if (event.data.peak >= .018) s.lastSound = s.samples;
     el("micLevel").value = Math.min(1,event.data.peak * 3);
     el("micClock").textContent = (s.samples / rate).toFixed(1);
@@ -775,6 +844,7 @@
   function finishCapture(s) {
     if (s !== current || s.flushed) return;
     s.flushed = true;
+    queueDraft(s);
     freeDevice(s);
     pump(s);
   }
@@ -799,6 +869,7 @@
       detectLanguage, isolatedTrial, speechMode:detectLanguage ? (mode === "original" || isolatedTrial ? "guard" : mode) : "off",
       observe:detectLanguage && mode === "observe",
       conversation:detectLanguage && mode === "original",
+      draftSeq:0,draftWords:[],draftQueue:[],draftSamples:0,exclusions:[],
       samples:0,acknowledged:0,lastSound:-Infinity,processed:0,committed:[],partial:[],turns:[],
       heldCount:0,callerReady:false,route:null,preview:undefined};
     if (s.conversation && (targetOnly || el("dialogueForm")?.dataset.firstReply === "on")) {
