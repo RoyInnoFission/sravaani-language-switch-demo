@@ -140,7 +140,8 @@ function intervals(){
 }
 function refresh(){
   if(endpoint){
-    $("plan").textContent="6A · "+$("trial").selectedOptions[0].textContent+" · speaker processing off";
+    endpoint.explain();
+    $("plan").textContent="6B · "+$("trial").selectedOptions[0].textContent+" · speaker processing off";
     $("models").textContent="SraVaani 1.0 · Silero v6"+($("trial").value==="6B"?"":" · Smart Turn 3.2");
     return;
   }
@@ -280,6 +281,7 @@ function card(s,t){
     button.disabled=true;
     try{
       await send(s,"rate",JSON.stringify({id:t.id,tags,expected:text.value,marks:s.marks,delivery_ms:t.delivery,queue_ms:t.queuedDelay}));
+      endpoint?.review(s,t.id,tags);
       dirty.delete(form);summary.textContent="Saved locally · edit rating";form.open=false;
       note.textContent=" Saved";
     }catch(e){note.textContent=" "+e.message;}finally{button.disabled=false;}

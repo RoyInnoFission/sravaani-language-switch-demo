@@ -387,7 +387,7 @@ class LabEngine(server.Engine):
                     value=payload.get(field)
                     if type(value) in (float,int) and 0<=value<=600000:
                         record[field]=round(value,2)
-                path=ROOT/".local-demo/phase6a/observations.jsonl"
+                path=ROOT/".local-demo/phase6b/observations.jsonl"
                 path.parent.mkdir(parents=True,exist_ok=True)
             elif "realtime" in s.config:
                 path = ROOT/".local-demo/phase5b/observations.jsonl"

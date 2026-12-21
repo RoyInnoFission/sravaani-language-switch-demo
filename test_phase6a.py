@@ -123,7 +123,7 @@ class TestClock(TestCase):
                 live_lab,"LOG",Path(root)/"legacy"):
             data=dict(id=1,marks=[22000,18000],tags=["merged"],expected="")
             engine.rate("one",data)
-            path=Path(root)/".local-demo/phase6a/observations.jsonl"
+            path=Path(root)/".local-demo/phase6b/observations.jsonl"
             self.assertEqual(json.loads(path.read_text())["expected_samples"],[18000,22000])
             with self.assertRaises(ValueError):
                 engine.rate("one",dict(data,marks=[32001]))
@@ -144,6 +144,6 @@ class TestClock(TestCase):
 
     def test_activation_rejects_injected_options(self):
         with patch.dict(os.environ,SRAVAANI_EN_FINAL="off",SRAVAANI_VERIFY_ENGLISH="0"):
-            for endpoint in (None,["G","doctor"],["F",{}],["A","unknown"]):
+            for endpoint in (None,["Z","doctor"],["F",{}],["A","unknown"]):
                 with self.assertRaises(ValueError):
                     Session(None,dict(endpoint=endpoint))

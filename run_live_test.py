@@ -48,7 +48,7 @@ def main():
     parser.add_argument("--port", type=int, default=18249)
     parser.add_argument("--open", action="store_true")
     parser.add_argument("--lab", action="store_true", help="Local experimental microphone laboratory")
-    parser.add_argument("--endpoint",action="store_true",help="Phase 6A endpoint-only lab")
+    parser.add_argument("--endpoint",action="store_true",help="Phase 6B endpoint-only lab")
     args = parser.parse_args()
     if args.endpoint:
         args.lab=True
