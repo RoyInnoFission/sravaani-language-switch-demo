@@ -20,3 +20,29 @@ class Review(unittest.TestCase):
         d=Designation()
         with self.assertRaises(ValueError):
             d.confirm(None)
+
+    def test_private_dialogue(self):
+        from playback.rehearsal import Rehearsal
+        sim=Rehearsal()
+        for slot,old,new in (("doctor","Dr A","Dr B"),("datetime","Monday","Tuesday")):
+            self.assertEqual(sim.ask("Confirm?",slot),slot)
+            sim.hear(old)
+            self.assertTrue(sim.interrupted)
+            self.assertFalse(sim.playing)
+            self.assertIn("confirm",sim.observe(old,"complete"))
+            self.assertIn("confirm",sim.observe(new,"complete"))
+            self.assertEqual(sim.revisions[-2:],[(slot,old),(slot,new)])
+        for state in ("conflict","uncertain","empty","unassigned"):
+            self.assertIn("repeat",sim.observe("yes",state))
+        self.assertEqual(len(sim.revisions),4)
+        sim.ask("Please confirm")
+        for _ in range(2):
+            sim.observe("yes","complete")
+        self.assertEqual(len(sim.revisions),6)
+        self.assertFalse(Rehearsal().revisions)
+
+    def test_telephone_clock(self):
+        import numpy as np
+        from benchmarks.telephone_stress import compand
+        for n in (15999,16000):
+            self.assertTrue(np.array_equal(compand(np.zeros(n,dtype="<i2")),np.zeros(n)))
