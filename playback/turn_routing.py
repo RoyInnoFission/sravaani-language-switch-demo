@@ -1376,5 +1376,7 @@ class TurnStream(Stream):
         if isinstance(isolation_status, str):
             result["caller_isolation"] = isolation_status
         if gate is not None and getattr(type(gate), "log_output", None):
+            if gate.wideband and gate.feedback:
+                result["voice_hold_reason"] = gate.feedback
             gate.log_output(self.turn_id, self.base, result)
         return result

@@ -43,7 +43,8 @@ def main():
     parser.add_argument("--open", action="store_true")
     args = parser.parse_args()
     os.environ.update(SRAVAANI_HI_FINAL="precision", SRAVAANI_EN_FINAL="whisper",
-                      SRAVAANI_REQUIRE_CALLER_MATCH="on", SRAVAANI_CALLER_FUSION="trained",
+                      SRAVAANI_REQUIRE_CALLER_MATCH="on", SRAVAANI_CALLER_FUSION=(
+                          "wideband" if os.getenv("SRAVAANI_SEGMENT_GATE") == "on" else "trained"),
                       SRAVAANI_MATCH_TRANSCRIPT_LANGUAGE="on", SRAVAANI_CALLER_ISOLATION="off")
     from playback import live_server as ls
     from playback.turn_routing import TurnModel

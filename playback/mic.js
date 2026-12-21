@@ -112,7 +112,7 @@
     el("micSpeechCheck").disabled = current !== null || !detector.checked;
     const speechMode = el("micSpeechCheck").value;
     const modeHelp = {
-      guard: "Say two clear sentences with a pause between them to help the voice filter learn your voice.",
+      guard: "Speak naturally, one person at a time. The first reply helps identify your voice. Pause briefly before the next reply.",
       isolate: "Say two clear replies, with a pause between them. The trial separates your voice from the background after it learns your voice.",
       observe: "Speak directly to the microphone. Speech detection finds your replies, and voice checks appear as diagnostics. Enrollment does not block your words. Other audible speech can also be transcribed.",
       off: "Keep every transcript with the voice filter turned off.",
@@ -256,7 +256,7 @@
   function updateVoiceStatus(s) {
     const checkOn = ["guard", "observe"].includes(s.speechMode);
     el("micVoiceStatus").textContent = s.speechMode === "observe" ? "Direct microphone · diagnostic check" : !checkOn ? "Voice check off" :
-      s.callerReady ? "Voice learned" : "Waiting to learn your voice";
+      s.voiceHint || (s.callerReady ? "Voice learned" : "Waiting to learn your voice");
     const isolationLabels = {active: "On", learning_voice: "Waiting for a clear voice sample",
       unavailable: "Unavailable"};
     el("micIsolation").textContent = s.isolatedTrial
@@ -355,6 +355,8 @@
   function speakerFacts(list, speaker) {
     if (!speaker) return;
     fact(list, "Voice check", speakerResult(speaker), "The player’s estimate of who spoke.");
+    if (speaker.probe_ms) fact(list, "Checked speech", speaker.probe_ms.join(" + ") + " ms");
+    if (speaker.joint_similarity != null) fact(list, "Combined voice score", String(speaker.joint_similarity));
     if (speaker.caller_isolation === "active") {
       fact(list, "Caller-only audio", "On", "The decoder received the extracted caller audio.");
     }
@@ -405,6 +407,7 @@
     if (corrections) return;
     if (!held && s.conversation) window.dispatchEvent(new CustomEvent("mic-turn-final", {detail:turn}));
     if (turn.speaker?.reference_ready) s.callerReady = true;
+    if (turn.speaker) s.voiceHint = s.callerReady ? "" : speakerResult(turn.speaker);
     const row = node("article", undefined, "live-turn");
     row.dataset.kept = String(!held);
     const top = node("div", undefined, "live-turn-top");
@@ -454,7 +457,10 @@
       verification_pending: "The voice check was not ready when this reply ended.",
       verification_unavailable: "The voice check could not finish. Try Direct microphone mode.",
       insufficient_voice_evidence: "Not enough voice evidence to verify this reply. Try Direct microphone mode.",
-      reference_pending: "Learning your voice. Say another reply after a pause.",
+      reference_pending: "First sample received. Please repeat your answer after a short pause.",
+      reference_brief: "Two brief samples received. Please confirm once more.",
+      reference_mismatch: "The samples sounded different. Please repeat your answer on your own.",
+      reference_ambiguous: "The voice changed during this reply. Please speak one at a time.",
       reference_required: "Say another reply on your own to confirm your voice.",
       unverified_speaker: "I couldn't confirm the voice. Please repeat your reply.",
       reference_ready: "Voice learned", caller_match: "Voice matched",
@@ -505,6 +511,12 @@
         s.preview = result.live_preview;
         s.languagePending = result.live_language_pending;
         s.isolation = result.caller_isolation;
+        if (result.voice_hold_reason) {
+          const hints = {short: "Too brief to check. Please repeat with a few more sounds.",
+            uncertain: "No clear single voice detected. Please try again.",
+            unverified: "Voice did not match. Reply held."};
+          s.voiceHint = hints[result.voice_hold_reason] || "Voice check unavailable. Please try again.";
+        }
         s.route = result.live_route;
         if (!corrections && result.silence) paintSilence(result.silence);
         const captureSeconds = (performance.now() - s.captureStartMs) / 1000;

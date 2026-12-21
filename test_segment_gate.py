@@ -112,3 +112,69 @@ class SegmentTests(unittest.TestCase):
         self.assertFalse(held["live_preview"])
         self.assertFalse(stream.feed((2*a).tobytes())["committed"])
         self.assertEqual(stream.feed(a.tobytes(), final=True)["committed"][0]["text"], "hello")
+
+@patch.dict(os.environ, SRAVAANI_SEGMENT_GATE="on", SRAVAANI_CALLER_FUSION="wideband")
+class MicrophoneTests(unittest.TestCase):
+    @patch.dict(os.environ, SRAVAANI_SEGMENT_GATE="on", SRAVAANI_CALLER_FUSION="wideband")
+    def setUp(self):
+        self.guard = SpeakerGuard(Mock(), CallerIdentity(isolate_caller=False), require_match=True)
+        self.offset = 0
+
+    def reply(self, turn, vector, ms=600):
+        g = self.guard
+        f = Future()
+        f.set_result((vector, 0., 1., 0., False))
+        g.checks.inspect_async.return_value = f
+        a = np.ones(16*ms, dtype="<i2")
+        y = g.gate.feed(a.tobytes(), regions, turn, True)
+        self.offset += len(a)
+        if not any(y):
+            return {"status": "silenced", "accepted": False}
+        g.observe(turn, a, regions(a), self.offset-len(a))
+        return g.decision(turn)
+
+    def test_short_confirmation_and_return(self):
+        from test_caller_fusion import sample
+        a = sample(1., 1., telephone=False)
+        self.assertEqual(self.reply(1, a)["status"], "reference_pending")
+        self.assertTrue(self.reply(2, sample(.15, .55, telephone=False))["accepted"])
+        self.assertFalse(self.reply(3, sample(.1, .1, axis=2, telephone=False))["accepted"])
+        self.assertTrue(self.reply(4, a, 350)["accepted"])
+
+    def test_weak_pair_does_not_unlock(self):
+        from test_caller_fusion import sample
+        self.reply(1, sample(1., 1., telephone=False))
+        r = self.reply(2, sample(.12, .15, telephone=False))
+        self.assertEqual(r["status"], "reference_mismatch")
+        self.assertFalse(r["reference_ready"])
+
+    def test_two_tiny_replies_need_independent_support(self):
+        from test_caller_fusion import sample
+        a = sample(1., 1., telephone=False)
+        self.reply(1, a, 350)
+        r = self.reply(2, a, 450)
+        self.assertEqual(r["status"], "reference_brief")
+        self.assertFalse(r["accepted"])
+        self.assertFalse(self.guard.decision(2)["accepted"])
+        self.assertTrue(self.reply(3, a, 400)["accepted"])
+
+    def test_duplicate_turn_cannot_confirm_itself(self):
+        from test_caller_fusion import sample
+        a = sample(1., 1., telephone=False)
+        self.reply(1, a)
+        self.assertFalse(self.guard.decision(1)["accepted"])
+        self.assertIsNone(self.guard.identity.reference)
+
+    def test_longer_enrollment_phrase_keeps_context(self):
+        from test_caller_fusion import sample
+        a = sample(1., 1., telephone=False)
+        self.assertEqual(self.reply(1, a, 1350)["probe_ms"], [1350])
+        self.assertTrue(self.reply(2, a, 450)["accepted"])
+        self.assertFalse(self.reply(3, sample(.04, .95, telephone=False))["accepted"])
+        self.assertFalse(self.reply(4, sample(.95, .04, telephone=False))["accepted"])
+
+    def test_reports_too_short_without_enrollment(self):
+        from test_caller_fusion import sample
+        self.assertFalse(self.reply(1, sample(1., 1., telephone=False), 200)["accepted"])
+        self.assertEqual(self.guard.gate.feedback, "short")
+        self.assertIsNone(self.guard.identity.provisional)

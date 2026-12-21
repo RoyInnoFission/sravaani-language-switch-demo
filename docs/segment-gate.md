@@ -2,7 +2,30 @@
 
 Keep disabled for production. The replay missed both draft latency targets, lost some genuine speech and exposed a no-gap boundary error. No consented recording of the reported two-person exchange was identified.
 
-## Reproduction and scope
+## Short-reply microphone update
+
+With SRAVAANI_SEGMENT_GATE=on, run_live_test.py now uses uncentered wideband ECAPA and WeSpeaker. The telephone worker retains its trained profile. Restart without the flag to roll back. The original measurements below describe a4f04b6 and do not validate this revision.
+
+A VAD region can be checked from 320 ms. Longer uninterrupted enrollment regions can use up to 1600 ms. A pause ends a sample early. The first clean sample stays private. Every window of a confirming reply must agree with a previous turn. The confirming reply can be kept. Two samples both shorter than 500 ms require another independent confirmation. A clean mismatch replaces the provisional sample and is held. An internally inconsistent turn cannot replace it. Already confirmed anchors stay fixed. The UI distinguishes a pending reference, inconsistent windows, different samples, very short replies and unavailable checks. Pre-decoder discards are shown as voice hints and do not count as transcript turns.
+
+The microphone comparison requires raw cosine at least 0.10, independent WeSpeaker cosine at least 0.25 and weighted cosine at least 0.30 to 0.43 depending on the shorter sample. After enrollment one anchor needs full agreement and the other can support it at 0.05 less weighted cosine. Playback keeps stricter checks. These experimental values require independent evaluation. Do not use voice similarity as patient authentication. If the first reply contains important information, ask for it again after confirmation.
+
+Run python -B -m benchmarks.short_enrollment .local-demo/multispeaker-holdout 16000 and repeat with 32000. These are crop offsets in samples. Use SRAVAANI_CALLER_FUSION=wideband with the gate flag for benchmarks.replay_segments. The first benchmark uses four public readers, three files each and two offsets. Counts below are per-pair comparisons before VAD and any third confirmation. Offsets share speakers, and the first set informed tuning.
+
+| Crop | Same reader passing out of 24 | Different readers passing out of 108 |
+|---|---:|---:|
+|350 ms|4|1|
+|450 ms|8|1|
+|600 ms|14|0|
+|800 ms|16|0|
+|1000 ms|17|0|
+|1500 ms|18|0|
+
+The two short false matches motivated the third confirmation. Synthetic tests cover that rule. Its live accuracy is unknown. Lowering raw ECAPA alone from 0.20 to 0.10 at 450 ms increased cross-reader matches from 14 to 49 of 108. On the local HTTP path, five 600 ms excerpts in 250 ms packets with silence padding produced a held first sample, kept confirmation, kept caller, suppressed other reader and kept returning caller. The last clip repeated the first. No live patient audio, actual yes/no recognition, independent calibration, production telephone or latency certification is implied.
+
+## Original experiment at a4f04b6
+
+### Reproduction and scope
 
 Baseline main 428cfb8fd5d67ef17dd27de426c63111cacbcc28. In test_segment_gate.SegmentTests.test_tail, A ends at 1.000 s, B starts at 1.350 s and stop occurs at 1.800 s. Before the change SpeakerGuard.observe had only checked through 1.000 s. Both suppress_preview and decision allowed the extended turn. The test failed before implementation. With the flag on, the second 450 ms probe fails and the decoder gets A followed by 800 ms of zeros. This is synthetic evidence of a backend release error independent of browser rendering.
 

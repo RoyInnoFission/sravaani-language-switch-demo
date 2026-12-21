@@ -11,7 +11,7 @@ from playback.turn_routing import TurnStream, TurnModel
 
 
 def main(directory):
-    os.environ.update(SRAVAANI_REQUIRE_CALLER_MATCH="on", SRAVAANI_CALLER_FUSION="trained",
+    os.environ.update(SRAVAANI_REQUIRE_CALLER_MATCH="on", SRAVAANI_CALLER_FUSION=os.getenv("SRAVAANI_CALLER_FUSION", "trained"),
                       SRAVAANI_CALLER_ISOLATION="off", SRAVAANI_HI_FINAL="precision",
                       SRAVAANI_EN_FINAL="whisper", SRAVAANI_MATCH_TRANSCRIPT_LANGUAGE="on")
     def read(name):
