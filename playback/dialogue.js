@@ -4,7 +4,8 @@
   const log = document.getElementById("dialogueLog");
   const field = document.getElementById("dialogueText");
   const strict = form.dataset.targetOnly === "on";
-  if (strict) {
+  const adaptive = form.dataset.adaptive === "on";
+  if (strict || adaptive) {
     field.hidden = true;
     form.querySelector("label").hidden = true;
     form.querySelector("button").hidden = true;
@@ -14,6 +15,7 @@
   }
   let chat = conversation();
   function submit(text, route) {
+    if (adaptive && !(route?.receipt && route.speaker?.accepted && route.speaker?.voice_match)) return;
     if (strict && !(route?.receipt && route.speaker?.voice_match && route.speaker.reference_ready && route.speaker.accepted)) return;
     const current = chat;
     current.chain = current.chain.then(async () => {
@@ -31,7 +33,7 @@
       row.lang = data.language;
       row.textContent = data.reply;
       log.querySelectorAll(".replyChoices").forEach(group => group.remove());
-      if (!strict && (data.action === "ask" || data.action === "waiting")) {
+      if (!strict && !adaptive && (data.action === "ask" || data.action === "waiting")) {
         const choices = document.createElement("span");
         for (const [name, value] of [["বাংলা","Bengali"],["हिन्दी","Hindi"],["English","English"]]) {
           const button = document.createElement("button");

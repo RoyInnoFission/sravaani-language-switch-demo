@@ -34,7 +34,13 @@ el("replayMode").title="Saved recordings are not included in this microphone tes
         assert text.count(token) == 1
         text = text.replace(token, value)
     text = text.replace("127.0.0.1:17863", f"127.0.0.1:{port}")
-    if os.getenv("SRAVAANI_TARGET_ONLY") == "on":
+    if os.getenv("SRAVAANI_ADAPTIVE_CALLER") == "on":
+        text = re.sub(r' *<option value="(?:off|observe|isolate)">[^<]*</option>', '', text)
+        text = text.replace('<form id="dialogueForm"', '<form id="dialogueForm" data-first-reply="on" data-adaptive="on"')
+        text = text.replace("Paste text to try a reply.", "Only voice-matched microphone replies can be sent.")
+        text = text.replace("Say two clear sentences with a pause between them to help the voice filter learn your voice.",
+                            "Speak naturally from the first word. Voice learning happens in the background.")
+    elif os.getenv("SRAVAANI_TARGET_ONLY") == "on":
         text = re.sub(r' *<option value="(?:off|observe|isolate)">[^<]*</option>', '', text)
         text = text.replace('<form id="dialogueForm"', '<form id="dialogueForm" data-target-only="on"')
         text = text.replace("Paste text to try a reply.", "Only verified microphone replies can be sent.")
@@ -56,12 +62,15 @@ def main():
     parser.add_argument("--target-only", action="store_true")
     args = parser.parse_args()
     if args.target_only or os.getenv("SRAVAANI_TARGET_ONLY") == "on":
-        os.environ.update(SRAVAANI_TARGET_ONLY="on", SRAVAANI_FIRST_REPLY="off",
+        os.environ.update(SRAVAANI_ADAPTIVE_CALLER="off", SRAVAANI_TARGET_ONLY="on", SRAVAANI_FIRST_REPLY="off",
                           SRAVAANI_ATTRIBUTED_ASR="off", SRAVAANI_SEGMENT_GATE="on")
         from playback.speaker_tracks import networks
         from playback.caller_isolation import warm_isolation
         networks()
         warm_isolation().result()
+    else:
+        os.environ.update(SRAVAANI_ADAPTIVE_CALLER="on", SRAVAANI_FIRST_REPLY="on",
+                          SRAVAANI_SEGMENT_GATE="on", SRAVAANI_ATTRIBUTED_ASR="off")
     os.environ.update(SRAVAANI_HI_FINAL="precision", SRAVAANI_EN_FINAL="whisper",
                       SRAVAANI_REQUIRE_CALLER_MATCH="on", SRAVAANI_CALLER_FUSION=(
                           "wideband" if os.getenv("SRAVAANI_SEGMENT_GATE") == "on" else "trained"),

@@ -1,0 +1,137 @@
+from concurrent.futures import Future
+from pathlib import Path
+from time import monotonic
+import os
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+
+import numpy as np
+
+from playback.live_server import ClientError, Engine
+from playback.render_echo import RenderEcho
+from playback.speaker_tracks import EMPTY, track
+from playback.speech_check import CallerIdentity, SpeakerGuard
+from run_live_test import build_page
+from test_caller_fusion import sample
+from voicebot_worker import verified_output, WorkerStreams
+
+
+@patch.dict(os.environ, SRAVAANI_ADAPTIVE_CALLER="on", SRAVAANI_TARGET_ONLY="off",
+            SRAVAANI_REQUIRE_CALLER_MATCH="on", SRAVAANI_SEGMENT_GATE="on",
+            SRAVAANI_FIRST_REPLY="on", SRAVAANI_CALLER_FUSION="wideband")
+class AdaptiveTests(unittest.TestCase):
+    def guard(self):
+        return SpeakerGuard(Mock(), CallerIdentity(isolate_caller=False))
+
+    def test_first_word_without_setup_or_reply_permission(self):
+        with tempfile.TemporaryDirectory() as directory:
+            page = Path(directory)/"player.html"
+            build_page(page, 18271)
+            html = page.read_text("utf8")
+            self.assertIn('data-adaptive="on"', html)
+            self.assertNotIn('data-target-only="on"', html)
+        g = self.guard()
+        g.checks.inspect_async.return_value = Future()
+        data = np.full(16000, 23, dtype="<i2")
+        self.assertEqual(g.gate.feed(data.tobytes(), None, 1, False), data.tobytes())
+        g.observe(1, data, [{"start": 0, "end": 12000}], 0)
+        result = g.decision(1)
+        self.assertTrue(result["accepted"])
+        self.assertFalse(result["voice_match"])
+        engine = Engine()
+        turn = dict(transcript="hello", speaker=result)
+        engine.authorize(turn)
+        self.assertNotIn("receipt", turn)
+        with self.assertRaises(ClientError):
+            engine.dialogue("a", 0, dict(text="hello", route=turn))
+
+    def test_independent_evidence_and_empty_decode(self):
+        g = self.guard()
+        a = sample(1, 1, telephone=False)
+        e = (a, 0., .9, 16000, 0., False)
+        g.turn = 1
+        self.assertFalse(g.gate.decision([e], True)["voice_match"])
+        self.assertFalse(g.gate.decision([e], True)["reference_ready"])
+        g.turn += 1
+        result = g.gate.decision([e], False)
+        self.assertTrue(result["reference_ready"])
+        self.assertFalse(result["accepted"])
+        self.assertTrue(g.gate.decision([e], True)["voice_match"])
+        other = sample(.02, .01, telephone=False)
+        self.assertFalse(g.gate.decision([e, (other, *e[1:])], True)["accepted"])
+
+    def test_late_completion_and_wrong_time_range(self):
+        g = self.guard()
+        a = sample(1, 1, telephone=False)
+        f = Future()
+        f.set_result((a, 0., 1., 0., False, None))
+        f.finished_at = 100.
+        g.gate.first_job = (f, 0., 12000, 1, 12000)
+        g.gate.collect_opening()
+        self.assertIsNone(g.identity.provisional)
+        g.gate.matches.append((10, 100, (a, 0., 1., 90), False))
+        g.gate.observe(100, [dict(start=0, end=80)])
+        self.assertEqual(g.evidence, [])
+
+    def test_unverified_output_cannot_be_retried_as_raw_text(self):
+        turn = dict(id=1, speaker=dict(accepted=True, voice_match=False), reason="pause",
+                    last_speech_s=1., endpoint_s=1.5, transcript="hello")
+        r = verified_output(dict(turns=[turn], committed=[dict(text="hello")],
+                                 partial=["hello"], live_route={"text": "hello"}, verified_interruption=True))
+        self.assertNotIn("hello", str(r))
+        self.assertFalse(r.get("verified_interruption"))
+        self.assertFalse(r["rejected_turns"][0]["speaker"]["accepted"])
+        with self.assertRaises(ValueError):
+            WorkerStreams().feed(None, "s", 0, b"", True)
+
+    def test_new_stream_collects_previous_turn_without_self_confirmation(self):
+        g = self.guard()
+        job = Future()
+        g.gate.first_job = (job, monotonic(), 16000, 1, 16000)
+        g.gate.finish_opening(True)
+        following = SpeakerGuard(Mock(), g.identity)
+        a = sample(1, 1, telephone=False)
+        job.set_result((a, 0., .95, 0., False, None))
+        following.gate.collect_opening()
+        self.assertEqual(g.identity.provisional_turn, (g.gate.session, 1))
+        following.turn = 1
+        result = following.gate.decision([(a, 0., .9, 16000, 0., False)], True)
+        self.assertTrue(result["voice_match"])
+
+    def test_no_playback_enrollment_and_no_extraction_fallback(self):
+        g = self.guard()
+        g.during_playback = True
+        self.assertEqual(g.gate.feed(bytes([10])*16000, None, 1, False), bytes(16000))
+        self.assertIsNone(g.identity.provisional)
+        g.during_playback = False
+        failed = Future()
+        failed.set_exception(ValueError("failed"))
+        g.identity.extraction = failed
+        self.assertIsNone(g.gate.recover(np.ones(16000, "<i2"), None))
+        self.assertEqual(g.isolation_status, "unavailable")
+
+    def test_gateway_forwards_verified_result_only(self):
+        item = dict(id=2, speaker=dict(accepted=True, reference_ready=True, voice_match=True))
+        r = verified_output(dict(turns=[item], committed=[dict(text="yes")], partial=["draft"]))
+        self.assertEqual(r["committed"], [dict(text="yes")])
+        self.assertEqual(r["partial"], [])
+
+    def test_delayed_echo_and_double_talk(self):
+        rng = np.random.default_rng(23)
+        agent = rng.integers(-4000, 4000, 4096, dtype=np.int16)
+        echo = np.r_[np.zeros(300, dtype=np.int16), agent[:-300]]
+        caller = rng.integers(-2000, 2000, 4096, dtype=np.int16)
+        self.assertEqual(RenderEcho().cancel(echo.tobytes(), agent.tobytes()), bytes(8192))
+        cleaned = RenderEcho().cancel((caller+echo).tobytes(), agent.tobytes())
+        self.assertGreater(np.corrcoef(np.frombuffer(cleaned, "<i2"), caller)[0, 1], .99)
+
+    def test_tracking_cache_is_not_current_audio(self):
+        probs = np.array([[1,0], [1,0], [0,1], [1,0], [0,1]], float)
+        anchors = np.zeros((1, 2, 512))
+        with patch("playback.speaker_tracks.step", return_value=(probs, anchors)):
+            mask, _, _ = track(np.zeros(2560), anchors, anchors[:, :1])
+            self.assertTrue(mask[:1280].all())
+            self.assertFalse(mask[1280:].any())
+            with self.assertRaises(ValueError):
+                track(np.zeros(8000), anchors, EMPTY)

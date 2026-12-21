@@ -32,6 +32,7 @@ class Engine:
     def __init__(self):
         self.lock = threading.Lock()
         self.strict = os.getenv("SRAVAANI_TARGET_ONLY") == "on"
+        self.adaptive = not self.strict and os.getenv("SRAVAANI_ADAPTIVE_CALLER") == "on"
         self.receipts = {}
         self.dialogues = {}
         self.dialogue_lock = threading.Lock()
@@ -44,8 +45,8 @@ class Engine:
 
     def authorize(self, turn):
         decision = turn.get("speaker") or {}
-        if not (decision.get("accepted") and decision.get("voice_match")
-                and decision.get("reference_ready") and turn.get("transcript")):
+        verified = decision.get("voice_match") and decision.get("reference_ready")
+        if not (decision.get("accepted") and verified and turn.get("transcript")):
             return
         if len(self.receipts) >= 32:
             del self.receipts[next(iter(self.receipts))]
@@ -65,12 +66,12 @@ class Engine:
         supplied = payload.get("route")
         if supplied is not None and not isinstance(supplied, dict):
             raise ClientError(400, "Invalid turn language evidence.")
-        if self.strict:
+        if self.strict or self.adaptive:
             token = (supplied or {}).get("receipt")
             with self.lock:
                 entry = self.receipts.get(token) if isinstance(token, str) else None
                 if not entry or time.monotonic()-entry[0] > 120 or entry[1]["transcript"] != text:
-                    raise ClientError(403, "A verified microphone turn is required.")
+                    raise ClientError(403, "An accepted microphone turn is required.")
                 _, supplied = self.receipts.pop(token)
         route = decide([{"text": text}])
         if supplied:
@@ -159,7 +160,7 @@ class Engine:
                     self.model = TurnModel()
                 return {"ready": True}
             if action == "start":
-                if self.strict and (lang not in (None, "auto") or not guard or not detect_language or isolate_caller):
+                if (self.strict or self.adaptive) and (lang not in (None, "auto") or not guard or not detect_language or isolate_caller):
                     raise ClientError(400, "Use caller filtering with language tracking.")
                 if lang not in (None, "auto", "hi", "bn", "en"):
                     raise ClientError(400, "Unsupported microphone language.")
@@ -230,11 +231,11 @@ class Engine:
                     self.stream.set_context(endpoint_context)
                 speaker_guard = getattr(self.stream, "speaker_guard", None)
                 if speaker_guard:
-                    self.playback_seen = during_playback if self.strict else self.playback_seen or during_playback
+                    self.playback_seen = during_playback if (self.strict or self.adaptive) else self.playback_seen or during_playback
                     speaker_guard.during_playback = self.playback_seen
                 started = time.perf_counter()
                 result = self.stream.feed(data, final=action == "finish")
-                if self.strict:
+                if self.strict or self.adaptive:
                     for turn in result.get("turns", []):
                         self.authorize(turn)
                 if not getattr(self.stream, "open_turn", False) or result.get("turns") or result.get("rejected_turns"):
@@ -303,7 +304,8 @@ class Handler(BaseHTTPRequestHandler):
         if not self.valid_host():
             return self.send_json(403, {"error": "Use the local player address."})
         if self.path == "/health":
-            return self.send_json(200, {"app": APP})
+            return self.send_json(200, {"app": APP, "adaptive_caller": self.server.engine.adaptive,
+                                        "setup_required": self.server.engine.strict})
         if urlsplit(self.path).path == "/api/events":
             if self.headers.get("Origin") not in (None, "http://" + self.server.authority):
                 return self.send_json(403, {"error": "Open the microphone in the local player."})

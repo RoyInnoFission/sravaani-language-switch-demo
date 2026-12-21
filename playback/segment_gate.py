@@ -18,6 +18,8 @@ FLUSH_BUDGET = .25
 
 
 class SegmentGate:
+    adaptive = False
+    opening_samples = RATE
     def __init__(self, guard):
         self.guard = guard
         self.wideband = os.getenv("SRAVAANI_CALLER_FUSION") == "wideband"
@@ -66,7 +68,19 @@ class SegmentGate:
                 identity = self.guard.identity
                 reason = "uncertain"
                 clean = self.clean(overlap, voice, details)
-                if enrolling and identity.reference is None:
+                if self.adaptive:
+                    self.collect_opening()
+                    approved, reason = self.evaluate(vector, length, clean, voice)
+                    if not clean and (overlap or (len(details) >= 2 and details[1])):
+                        recovered = self.recover(self.buffer[:length], result)
+                        if recovered is not None:
+                            isolated, verified = recovered
+                            self.buffer = self.buffer.copy()
+                            self.buffer[:length] = isolated
+                            v, o, speech, confirmed, _, _ = verified
+                            evidence = (v, o, speech, length, confirmed, False)
+                            approved, reason = True, "isolated"
+                elif enrolling and identity.reference is None:
                     approved = bool(clean and voice >= .6)
                     if approved:
                         reason = "enrollment_only"
@@ -98,7 +112,7 @@ class SegmentGate:
                 reason = "unavailable"
                 approved = False
         start, end = self.cursor, self.cursor + length
-        if enrolling and self.wideband and start < self.playback_end:
+        if (self.adaptive or (enrolling and self.wideband)) and start < self.playback_end:
             approved, reason = False, "playback"
         if self.attribution:
             if enrolling and approved:
@@ -122,8 +136,10 @@ class SegmentGate:
                     self.attribution.failed += 1
             self.attribution.resolve(start+left, start+right, approved and not enrolling)
         if approved:
+            if self.adaptive and reason == "match" and not enrolling:
+                self.note_clean(evidence, self.buffer[:length])
             self.matches.append((start+left, start+right, evidence, enrolling))
-        if self.wideband:
+        if self.wideband or self.adaptive:
             self.feedback = None if approved else reason
             self.feedback_scores = None
             if (not approved and scores and self.progressive and not self.guard.during_playback
@@ -157,15 +173,18 @@ class SegmentGate:
             self.cursor += len(data)//2
             return data
         self.collect_opening()
-        if self.guard.during_playback:
+        if self.guard.during_playback and not (self.adaptive and getattr(self.guard, "echo_controlled", False)):
             # Buffered PCM may be resolved after playback has already stopped.
             self.playback_end = self.cursor + len(self.buffer) + len(data)//2
         self.buffer = np.concatenate((self.buffer, np.frombuffer(data, dtype="<i2")))
         output = bytearray()
-        deadline = monotonic()+FLUSH_BUDGET
+        deadline = monotonic()+(2 if self.adaptive else FLUSH_BUDGET)
         while len(self.buffer):
             if self.pending:
-                if not self.resolve(self.pending, output, final or len(self.buffer) > 3*RATE, deadline):
+                # Drain a completed speech span before the following reply.
+                # The opening still never waits on speaker work.
+                backlog = self.pending[1] + HOLD if self.adaptive else 3*RATE
+                if not self.resolve(self.pending, output, final or len(self.buffer) > backlog, deadline):
                     break
                 continue
             window = self.buffer[:2*RATE]
@@ -180,19 +199,30 @@ class SegmentGate:
                 self.consume(count, output)
                 continue
             start, end = regions[0]["start"], regions[0]["end"]
+            if self.adaptive:
+                # Keep a small onset margin, bounded by the previous consumed
+                # interval. Re-running VAD on an exact cut can lose a syllable.
+                start = max(0, start - 1280)
+                if len(regions) > 1 or len(window)-end >= 2000 or final:
+                    end = min(len(window), end+960, regions[1]["start"] if len(regions)>1 else len(window))
             if start:
                 self.consume(start, output)
             enrolling = self.guard.identity.reference is None
             # End on a natural pause. Give a continuous enrollment phrase
             # more context without imposing a minimum phrase duration.
             limit = 1600*16 if self.wideband and enrolling else MAX_WINDOW
+            if self.adaptive:
+                limit = self.opening_samples
+                # Avoid stranding a sub-320 ms tail at a known pause.
+                if limit < end-start < limit+self.minimum and (final or len(regions) > 1):
+                    limit = (end-start)//2
             length = min(limit, end-start)
             if length < limit and not final and len(regions) == 1 and len(self.buffer)-length < 2000:
                 break
             queued = monotonic()
             future = None
             reason = "short"
-            minimum = self.minimum if self.wideband else RATE * (.60 if enrolling else .44)
+            minimum = self.minimum if self.wideband or self.adaptive else RATE * (.60 if enrolling else .44)
             if length >= minimum:
                 reason = "flush_budget"
                 if not final or queued < deadline:
@@ -223,7 +253,7 @@ class SegmentGate:
         self.guard.evidence = [e for e, _ in hits]
         self.guard.enrollment_only = any(enrollment for _, enrollment in hits)
         self.guard.status = "checked" if hits else "short"
-        if not self.wideband and self.guard.enrollment_only and len(hits) > 1:
+        if not self.adaptive and not self.wideband and self.guard.enrollment_only and len(hits) > 1:
             # Do not pick a representative from mutually inconsistent windows.
             first = original(hits[0][0][0])
             if any(float(first @ original(e[0])) < .30 for e, _ in hits[1:]):
@@ -376,11 +406,11 @@ class SegmentGate:
         if region is None:
             return
         start = region["start"]
-        end = min(region["end"], len(pcm), start + RATE)
+        end = min(region["end"], len(pcm), start + self.opening_samples)
         length = end - start
         if length < self.minimum:
             return
-        if not final and length < RATE and len(pcm) - end < RATE//8:
+        if not final and length < self.opening_samples and len(pcm) - end < RATE//8:
             return
         try:
             queued = monotonic()
@@ -412,7 +442,7 @@ class SegmentGate:
         if (not self.clean(overlap, voice, details) or voice < .6
                 or not isinstance(vector, VoicePrint) or vector.telephone == self.wideband):
             return
-        if self.wideband:
+        if self.wideband or self.adaptive:
             identity.provisional = vector
             identity.provisional_turn = (self.session, turn)
             identity.anchor_lengths = (length, length)

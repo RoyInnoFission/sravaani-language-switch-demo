@@ -54,9 +54,12 @@ def track(audio, anchors, fifo):
     # Re-identify the caller from the immutable enrollment frames on every
     # invocation. Never equate the loudest current speaker with the caller.
     target = probabilities[:anchors.shape[1]].mean(axis=0)
-    if target.max() < .55:
+    if target.max() < .55 or np.sort(target)[-2] >= .25:
         raise ValueError("Unstable speaker memory")
-    recent = probabilities[-embeddings.shape[1]:]
+    offset = anchors.shape[1] + fifo.shape[1]
+    recent = probabilities[offset:offset+embeddings.shape[1]]
+    if len(recent) != embeddings.shape[1] or abs(1280*len(recent)-len(audio)) > 1280:
+        raise ValueError("Misaligned speaker activity")
     caller = int(target.argmax())
     primary = recent[:, caller] >= .5
     others = np.delete(recent, caller, axis=1).max(axis=1) >= .5

@@ -1,0 +1,218 @@
+# Automatic caller learning • engineering evaluation
+
+Experimental branch only. Keep out of production until the release gates pass.
+
+## Using the ASR service
+
+Run `python run_live_test.py --port 18271` from the ASR checkout with its local
+models. Open [the microphone](http://127.0.0.1:18271/#microphone). Choose
+**Filter other voices**, **General question**, and leave language tracking on.
+There is no setup phrase. Speech recognition starts with the first packet.
+Opening captions and weak matches are provisional. They can include someone
+else and never get a dialogue receipt. **Conversation preview** can answer
+only when the server has a verified final turn. Earlier captions are not sent
+retroactively. The old explicit enrollment experiment requires `--target-only`
+or `SRAVAANI_TARGET_ONLY=on` and is separate from the default player.
+
+The ASR worker is a different process. Set `SRAVAANI_ADAPTIVE_CALLER=on`,
+leave `SRAVAANI_TARGET_ONLY` unset, then run `python voicebot_worker.py --port 18274`.
+For a controlled test, the existing gateway must use its primary speaker guard
+and direct ASR requests to that worker. It must supply a unique call UUID.
+The live gateway settings and code were not changed. Adaptive mode disables
+unfiltered /transcribe retries. It only accepts /stream calls with a call ID.
+Check /health before starting. A call retains its identity for up to ten
+minutes of inactivity, with bounded process-local storage. Use a fresh UUID
+for every call and keep the same channel layout. No profiles are written to disk.
+
+## Implementation and failure analysis
+
+- `run_live_test.main`, `build_page`, `mic.js`, `dialogue.js` and
+  `live_server.Engine` replace mandatory startup enrollment in the default
+  player. Server-issued single-use receipts bind assistant input to verified
+  words. A caller who only says one word can get a caption with no assistant
+  answer. Independent voice evidence is still missing in this case.
+- `AdaptiveGate`, `SegmentGate.feed/resolve`, `SpeakerGuard` and
+  `TurnStream.feed` run the first check asynchronously. They preserve a small
+  onset margin, limit probe spans to 1.5 seconds, drain completed probes once
+  200 ms of subsequent audio arrives and reselect evidence at the endpoint.
+  This addresses lost onsets, fragmented comparisons, timeouts and late turns.
+  A 320 ms minimum still applies to later probes. A clean empty decode can
+  corroborate an anchor without authorizing a transcript. The first consistent
+  pair is frozen. A bystander speaking first can seed the wrong identity.
+  Caller verification here is acoustic consistency, not authentication.
+- `AdaptiveGate.note_clean/recover`, `TargetGate.analyze/extract` and
+  `speaker_tracks.track` avoid waveform extraction for clean matches.
+  Strong, disjoint confirmed clips can initialize a three-second VoxLock
+  reference in the background. Suspected overlap requires an available
+  reference and post-extraction agreement. No original mixture is restored
+  after failed extraction. The mask skips cached and recent context frames,
+  checks frame count and uses 80 ms activity bins. The immutable caller cache
+  and bounded FIFO are a custom adapter. It does not reproduce NeMo's entire
+  streaming cache policy. Very short overlaps, inaccurate slot assignments,
+  unflagged mixtures, missing clean context and model errors can still drop
+  words or let another speaker through. A mask is not word-level attribution.
+- `WorkerStreams.feed`, `verified_output` and `RenderEcho.cancel` retain
+  identity across stream IDs, select the declared caller channel, remove an
+  estimated delayed copy of the render track and gate interruptions. A mono
+  stream needs an aligned /playback-reference during playback. Unreferenced
+  playback is muted. The existing gateway TurnStreamClient sends mono audio,
+  so dual-channel and aligned reference tests also use direct worker requests.
+  The canceller estimates a single delay and gain over up to 200 ms. Real
+  reverberation, clock drift, codecs and nonlinear speaker distortion remain
+  unvalidated. Brief backchannels may not trigger interruption.
+
+## Model comparison and calibration
+
+[Google VoiceFilter-Lite](https://research.google/blog/improving-on-device-speech-recognition-with-voicefilter-lite/)
+uses asymmetric training loss and adaptive suppression. We tested selective
+waveform extraction with VoxLock. We did not train or run Google's model.
+[Teams Voice Isolation](https://support.microsoft.com/en-us/teams/meetings/voice-isolation-in-microsoft-teams-calls-and-meetings)
+uses a prior voice profile. Automatic learning lacks that initial guarantee.
+[NVIDIA Sortformer](https://huggingface.co/nvidia/diar_streaming_sortformer_4spk-v2.1)
+provides multi-speaker activity. See [model setup](target-only.md) for exact ONNX
+files. [Community-1](https://huggingface.co/pyannote/speaker-diarization-community-1)
+offers regular and exclusive diarization. The local pyannote component is
+segmentation only. [Deepgram](https://developers.deepgram.com/docs/diarization)
+labels speakers at word level. A speaker index alone cannot identify the intended
+caller. Teams and Deepgram were not queried, no audio was uploaded, and no
+gated Community-1 model was obtained. There is no vendor performance ranking.
+
+Run `python -m benchmarks.caller_calibration` using the public NOTSOFAR tree
+in `.local-demo/gold-eval-2026-12-18/notsofar`. Split by person and meeting.
+Development used Rachel and Ron from 32003. Evaluation used Linda and Sarah
+from 32005 and John from 32183. Use the first two solo clips as references,
+then score remaining clips against each anchor. Each row picks the lowest
+0.01 step meeting the development false-match constraint. Multiple comparisons
+reuse the same speakers and are correlated. Telephone is a 300–3400 Hz
+bandpass simulation. These are diagnostic score cutoffs, not production settings.
+
+| Profile / score | Cutoff | Dev genuine / 40 | Dev other / 40 | Eval genuine / 34 | Eval other / 68 |
+|---|---:|---:|---:|---:|---:|
+| Microphone ECAPA | .13 | 34 | 0 | 29 | 13 |
+| Microphone WeSpeaker | .16 | 40 | 0 | 30 | 8 |
+| Microphone fusion | .12 | 40 | 0 | 31 | 16 |
+| Telephone ECAPA | .18 | 33 | 0 | 25 | 15 |
+| Telephone WeSpeaker | .33 | 37 | 0 | 29 | 7 |
+| Telephone fusion | .31 | 35 | 0 | 30 | 12 |
+
+The development sample was too small to transfer these thresholds. Retain the
+two encoders, independent corroboration and the trained telephone classifier.
+The replay tests below are regression checks. They are not a new independent
+clinical trial or a basis for population confidence claims.
+
+## Decoder audit
+
+`python -m benchmarks.decoder_audit` measured 10 English clips from the
+prior five-way panel with 51 normalized reference words. The mixed CTC mask
+made 32 errors (62.7% WER), an English-only mask made 30 (58.8%), and the
+existing English final rescorer made 18 (35.3%). Forcing English in this
+diagnostic uses known language. Real automatic routing must still detect it.
+The language mask accounts for only part of the error. The previous comparison
+used raw mixed CTC rather than the final player decoder. These results do not
+justify replacing the multilingual model or attribute every error to isolation.
+
+
+## Local endpoint results
+
+Run `python -m benchmarks.adaptive_replay` with the public cases described
+in [the earlier panel](target-only.md). This injects PCM into the real microphone
+HTTP API, with five seconds of silence between clips to exceed the unfinished
+thought timeout. Assign each returned turn to its last speech timestamp.
+A visible turn is not necessarily verified or correct. A verified turn has an
+assistant receipt. Early unverified turns do not have one.
+
+| Session | Caller visible | Caller verified | Competing visible | First draft, input ms |
+|---|---:|---:|---:|---:|
+| English 32000 | 5/5 | 4/5 | 0/4 | 640 |
+| English 32006 | 2/5 | 0/5 | 0/4 | 960 |
+| Bengali and switches | 3/3 | 2/3 | 0/2 | 1280 |
+| Hindi and switches | 3/3 | 2/3 | 0/2 | 1760 |
+
+Overall, 13/16 caller clips displayed (3 misses), 8/16 eligible for a reply
+(8 withheld), 12/12 competing clips suppressed. Three of four intended speakers
+reached a confirmed state. That is a setup success proxy, not an estimate of
+identity accuracy. The second English speaker's short initial sample did not
+gain enough consistent support. The old explicit-reference panel produced text
+on 5/10 English caller clips, including 2/4 brief. The new HTTP path displayed
+7/10, including 3/4 brief, but verified only 4/10, including 1/4 brief. Different
+decoder stages and enrollment procedures make this a descriptive comparison.
+It does not establish improved production verification. Replaying with a
+two-second gap could join an unfinished Hindi turn to the next speaker.
+That risk remains for short real-world handoffs.
+
+The microphone replay measured median / p95 / p99 HTTP packet time of
+16.7 / 219.4 / 1007.7 ms (1602 requests). Accelerated clip submission through
+a returned final took 2156.5 / 11879.3 / 12093.0 ms (13 observations).
+These are wall-clock replay numbers including buffering, variable clip lengths
+and local CPU load. The draft column is an audio clock. Neither measures
+assistant synthesis or a human's perceived conversational delay.
+
+### Controlled scenes
+
+`python -m benchmarks.caller_scene` uses the same annotated solo source
+intervals from Linda and Sarah in meeting 32005. For each caller use three
+natural openings and three subsequent caller clips. Mix the latter with a
+second speaker matched in RMS or twice the RMS (+6 dB). Repeated secondary
+samples are synthetic. The reference is always the primary speaker. Missing
+transcripts count as deletions. Word counts include substitutions and insertions.
+
+| Condition | Clips with verified output | Errors / reference words | WER |
+|---|---:|---:|---:|
+| Clean | 6/6 | 15/74 | 20.3% |
+| Equal power | 3/6 | 61/74 | 82.4% |
+| Louder secondary | 1/6 | 67/74 | 90.5% |
+
+Opening captions appeared on 5/6 clips, with two verified. No output appeared
+on six secondary-only clips, six recorded noise trials or two synthesized
+chord trials. These are repeated fixtures. A chord is not representative music.
+No word-level source attribution was available to prove absence of leakage.
+The two speakers and scenes overlap the score audit. Closely matched timbres,
+individual names, numbers and yes/no responses require a larger labeled set.
+The old overlap benchmark scored 88.2% WER on a different mixture. Comparing
+it directly with these percentages would be misleading.
+
+An additional controlled check, `python -m benchmarks.extraction_audit`,
+uses the same six pairs, a gold three-second enrollment, no masking or
+post-verification, and identical mixed CTC decoding. Raw versus VoxLock errors
+were 21 vs 20 clean, 60 vs 69 at equal power and 72 vs 79 with louder
+interference, all per 74 reference words. This shows an extraction regression
+under overlap even with a known caller. It does not distinguish distortion
+from residual secondary speech. The service uses conditional extraction and
+an independent verification check. The results do not support always applying
+VoxLock. During a separate 1.5-second Sortformer check, all 24,000 samples
+of an unrelated voice were marked active in the target slot. Verification
+correctly blocked them. Tracking by itself cannot authorize a speaker.
+
+### Gateway
+
+Install httpx 0.28.1 for the integration test. Put the existing voice agent's
+`src` directory on PYTHONPATH and run `python -m benchmarks.gateway_replay`
+against the isolated adaptive worker. The script imports the existing
+TurnStreamClient without writing to that repository. Replay has 160 ms
+packets with a fixed one-second trailing silence.
+
+The initial implementation returned no verified replies in the seven-clip
+mono simulation. After onset padding, learning independent of successful text
+decoding, and preserving the opening probe across stream IDs, 4/5 genuine
+clips reached the client, including both short replies. The first remained
+provisional. Both other-speaker clips were rejected. The previous explicit
+telephone experiment kept 2/5 and rejected 4/4 on a different packet schedule.
+Paced start-to-final times including speech, silence and HTTP were
+2750 / 6393 / 7416 ms (median / p95 / p99, seven trials).
+The separate stereo HTTP test produced a verified interruption on one long
+caller reply and missed one short reply. Neither the competing speaker nor
+the echo-only trial generated an interruption or text. Playback here used an
+artificial agent mix. No live call, real network audio, production gateway
+settings, patient data or physical office microphone were used.
+
+## Release decision
+
+Do not merge or deploy. Primary retention, verified short replies, enrollment,
+overlap recognition and latency remain inadequate. Observing zero false
+outputs in these small sets cannot validate 99% secondary rejection or a
+background false transcript rate below 1%. A live gateway with synchronized
+render tracks, independent multi-speaker calls and human word-source labels
+is needed to evaluate deployment. The ASR CI workflow checks Python syntax,
+JavaScript syntax and model-independent speaker tests. Model-backed replay is
+a separate local step. No recordings, model files or enrollment data belong
+in the commit.

@@ -2,6 +2,13 @@
 
 See [wrong-script recognition and reply-language tests](docs/SCRIPT-CONFLICTS.md) for the English, Hindi and Bengali replay results, the optional local English check and the remaining errors.
 
+## Automatic caller learning
+
+[Implementation, measurements and limitations](docs/adaptive-caller.md) covers automatic
+voice learning, verified assistant delivery and ASR gateway compatibility.
+The default microphone can show provisional captions from the first word.
+Only voice-matched turns are eligible for the assistant. This is an experiment.
+
 ## Caller-only microphone experiment
 
 [Setup, limitations and two-speaker evaluation](docs/target-only.md) covers the opt-in
@@ -9,9 +16,9 @@ See [wrong-script recognition and reply-language tests](docs/SCRIPT-CONFLICTS.md
 
 ## Testing conversational pauses
 
-Start **Open microphone test.cmd** and speak two clear sentences with a pause between them. The test starts in **Filter other voices** mode. For the strict test profile, a short reply can be held if the filter cannot verify it. **Direct microphone** lets you check timing without requiring a speaker match.
+Start **Open microphone test.cmd** and speak normally. The test starts in **Filter other voices** mode. No setup phrase is required.
 
-Change **Expected reply** between turns. General questions target 450 ms of quiet after a clear ending, explicit yes or no answers target 200 ms, doctor names 800 ms and symptom descriptions 1,000 ms. An unfinished phrase, an uncertain ending or a slow speaker can extend these waits. **Turn details** shows the pause used. Conversation preview can stop its read-aloud voice when it detects a verified interruption.
+Change **Expected reply** between turns. General questions target 450 ms of quiet after a clear ending, explicit yes or no answers target 200 ms, doctor names 800 ms and symptom descriptions 1,000 ms. An unfinished phrase, an uncertain ending or a slow speaker can extend these waits. **Turn details** shows the pause used. The browser mutes known playback packets. The adaptive telephone worker requires a separate agent track or aligned render reference for interruption.
 
 The voice gateway selects the reply type from the active question. HTTP clients can pass `endpoint_context` (`faq`, `confirmation`, `doctor`, `symptoms`) and optional `endpoint_target_ms` (200–1,500) on the first `/stream` packet. Omitting the context retains the previous timing policy. For caller checks, use a stable `call` UUID across turns and a new stream ID for each turn. Set `during_playback=1` on captures that start during playback. A `verified_interruption` signal may stop playback. Only an accepted final result may go to the conversation agent.
 

@@ -273,13 +273,22 @@ class SpeakerGuard:
         self.enrollment_only = False
         if self.require_match and not self.caller_audio and os.getenv("SRAVAANI_SEGMENT_GATE") == "on":
             from playback.segment_gate import SegmentGate
-            self.gate = SegmentGate(self)
+            if os.getenv("SRAVAANI_ADAPTIVE_CALLER") == "on":
+                from playback.adaptive_caller import AdaptiveGate
+                self.gate = AdaptiveGate(self)
+            else:
+                self.gate = SegmentGate(self)
         self.isolation_fallback = "unavailable" if identity.isolation_enabled else "off"
 
     @property
     def isolation_status(self):
         if getattr(self.gate, "strict", False):
             return self.gate.status
+        if getattr(self.gate, "adaptive", False) is True:
+            job = getattr(self.identity, "extraction", None)
+            if job is None or not job.done():
+                return "learning_voice"
+            return "unavailable" if job.cancelled() or job.exception() else "ready"
         return self.caller_audio.status if self.caller_audio else self.isolation_fallback
 
     def reset_turn(self):
@@ -448,6 +457,8 @@ class SpeakerGuard:
         self.collect()
         if self.gate and self.gate.opening:
             return self.during_playback
+        if self.gate and self.gate.adaptive:
+            return self.during_playback or not self.evidence
         if self.enrollment_only or not self.evidence:
             return self.require_match
         if self.identity.reference is None and not self.require_match:
@@ -464,6 +475,9 @@ class SpeakerGuard:
         if self.enrollment_only or not self.during_playback or self.turn != turn or self.identity.reference is None:
             return False
         self.collect()
+        if self.gate and self.gate.adaptive:
+            return bool(getattr(self, "echo_controlled", False) and self.evidence
+                        and all(self.gate.matches_caller(e[0], e[3]) for e in self.evidence))
         if not self.evidence or not self.corroborated(self.evidence):
             return False
         if any(overlap is None or overlap >= .18 for _, overlap, *_ in self.evidence):
@@ -491,7 +505,7 @@ class SpeakerGuard:
         if early is not None and early.done():
             evidence = [*evidence, (early.result(), None, None, self.probe_size, None, False)]
         activity = self.caller_activity() if self.turn == turn and self.activity else None
-        if self.gate and (getattr(self.gate, "strict", False) or (self.gate.wideband and not self.during_playback)):
+        if self.gate and (self.gate.adaptive or getattr(self.gate, "strict", False) or (self.gate.wideband and not self.during_playback)):
             return self.gate.decision(evidence, has_transcript)
         result = self.identity.decide(evidence, self.status if self.turn == turn else "short",
                                       during_playback=self.during_playback, enroll=has_transcript,

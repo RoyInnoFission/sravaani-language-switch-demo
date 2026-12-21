@@ -149,13 +149,14 @@ class TargetGate(SegmentGate):
         return (scores[1] >= .23 and (scores[0]+scores[1])/2 >= (.31 if n < RATE else .36)
                 and max(float(a.original @ v.original) for a in self.profile.anchors) >= .16)
 
-    def analyze(self, pcm):
+    def analyze(self, pcm, source=None):
         x = np.frombuffer(pcm, dtype="<i2")
         mask, simultaneous, history = track(x, self.profile.memory, self.fifo)
-        return (*self.extract(pcm, mask, simultaneous), history)
+        return (*self.extract(pcm, mask, simultaneous, source), history)
 
-    def extract(self, pcm, mask, simultaneous):
-        source = self.guard.checks.inspect_guard(pcm)
+    def extract(self, pcm, mask, simultaneous, source=None):
+        if source is None:
+            source = self.guard.checks.inspect_guard(pcm)
         n = len(pcm)//2
         if np.count_nonzero(mask) < self.minimum:
             return None, source[0], "other" if clean(source) else "uncertain"

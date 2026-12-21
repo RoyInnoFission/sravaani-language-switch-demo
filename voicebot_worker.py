@@ -38,6 +38,26 @@ def caller_track(pcm, layout):
     return np.frombuffer(pcm, dtype="<i2")[index::2].tobytes()
 
 
+def verified_output(result):
+    safe = dict(result)
+    safe["partial"] = []
+    if result.get("live_route") is not None:
+        safe["live_route"] = {"pending": True}
+    for turn in result["turns"]:
+        speaker = turn.get("speaker") or {}
+        if not all(speaker.get(k) for k in ("accepted", "reference_ready", "voice_match")):
+            safe["turns"], safe["committed"] = [], []
+            safe["rejected_turns"] = [*result.get("rejected_turns", []), {
+                "id": turn["id"], "speaker": {**speaker, "accepted": False},
+                "last_speech_s": turn["last_speech_s"], "endpoint_s": turn["endpoint_s"],
+                "reason": turn["reason"]}]
+            safe.pop("verified_interruption", None)
+            break
+    if not safe["turns"]:
+        safe["committed"] = []
+    return safe
+
+
 def final_result(spans, turns, audio_bytes, started, *, detect_language=True):
     if len(turns) == 1:
         route = turns[0]
@@ -121,6 +141,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(404, {})
         self.reply(200, {"ready": True, "model": "SraVaani-1.0-ONNX-CTC",
                          "ctc_ws_active": self.server.model.asr.word_spotter is not None,
+                         "adaptive_caller": os.getenv("SRAVAANI_ADAPTIVE_CALLER") == "on",
                          "mode": "utterance", "languages": list(self.server.model.languages),
                          "language_mode": "acoustic_code_switch", "automatic_turns": True,
                          "endpoint_contexts": CONTEXT_MS,
@@ -143,7 +164,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.stream_packet(url)
         if url.path == "/playback-reference":
             return self.playback_reference(url)
-        if getattr(getattr(self.server, "streams", None), "strict", False):
+        if getattr(getattr(self.server, "streams", None), "strict", False) or os.getenv("SRAVAANI_ADAPTIVE_CALLER") == "on":
             return self.reply(403, {"detail": "Use the enrolled caller stream"})
         if url.path != "/transcribe":
             return self.reply(404, {})
@@ -256,6 +277,7 @@ class Handler(BaseHTTPRequestHandler):
 class WorkerStreams:
     def __init__(self):
         self.strict = os.getenv("SRAVAANI_TARGET_ONLY") == "on"
+        self.adaptive = not self.strict and os.getenv("SRAVAANI_ADAPTIVE_CALLER") == "on"
         self.profiles = {}
         self.sessions = {}
         self.callers = {}
@@ -298,7 +320,7 @@ class WorkerStreams:
             expired = min(self.callers, key=lambda key: self.callers[key][1])
             del self.callers[expired]
         identity, _ = self.callers.get(call, (None, None))
-        identity = identity or CallerIdentity(isolate_caller=ENABLE_CALLER_ISOLATION)
+        identity = identity or CallerIdentity(isolate_caller=ENABLE_CALLER_ISOLATION and os.getenv("SRAVAANI_ADAPTIVE_CALLER") != "on")
         self.callers[call] = identity, now
         return SpeakerGuard(self.speech_checks, identity, during_playback=during_playback)
 
@@ -316,10 +338,23 @@ class WorkerStreams:
              channel_layout="mono", endpoint_context=None, endpoint_target_ms=None):
         if channel_layout != "mono" and not call:
             raise ValueError("Dual-channel capture requires a call ID")
+        render = None
+        if self.adaptive:
+            if not call:
+                raise ValueError("Adaptive filtering requires a call ID")
+            if channel_layout != "mono":
+                render = caller_track(pcm, "caller_right" if channel_layout == "caller_left" else "caller_left")
         pcm = caller_track(pcm, channel_layout)
         now = time.monotonic()
         for expired in [k for k, v in self.sessions.items() if now-v["touched"] > 90]:
             self.discard(expired)
+        if self.adaptive:
+            if any(k != key and s["call"] == call and s["stream"] for k, s in self.sessions.items()):
+                raise ValueError("Only one active capture per caller is allowed")
+            if call in self.callers:
+                identity, touched = self.callers[call]
+                if now-touched <= 600 and getattr(identity, "layout", channel_layout) != channel_layout:
+                    raise ValueError("Caller channel changed")
         if self.strict:
             self.expire_profiles(now)
             if not call or call not in self.profiles or self.profiles[call]["layout"] != channel_layout:
@@ -353,9 +388,31 @@ class WorkerStreams:
             raise ValueError("Invalid stream sequence or size")
         if speaker is not None:
             s["events"].set_speaker_route({"1": True, "0": False, "unknown": None}[speaker], "device_route")
-        if self.strict:
-            s["stream"].speaker_guard.during_playback = during_playback
+        if self.strict or self.adaptive:
+            guard = s["stream"].speaker_guard
+            guard.during_playback = during_playback
+        if self.adaptive:
+            from playback.render_echo import RenderEcho
+            guard.identity.layout = channel_layout
+            self.callers[call] = guard.identity, now
+            if "echo" not in s:
+                s["echo"] = RenderEcho()
+            if render is None and pcm:
+                reference = s["events"].playback_reference
+                if reference:
+                    first, audio = reference
+                    offset = s["size"] - first*2
+                    if offset >= 0 and offset+len(pcm) <= len(audio):
+                        render = audio[offset:offset+len(pcm)]
+            if pcm:
+                guard.echo_controlled = render is not None
+                if render is not None:
+                    pcm = s["echo"].cancel(pcm, render)
         r = s["stream"].feed(pcm, final)
+        if self.adaptive:
+            # The gateway consumes text, previews and endpoint_result. Keep
+            # provisional captions local to the microphone, never in this API.
+            r = verified_output(r)
         s["events"].publish(r, round((time.monotonic()-now)*1000), len(pcm)/32)
         s["size"] += len(pcm)
         s["spans"].extend(r["committed"])
@@ -365,7 +422,7 @@ class WorkerStreams:
         if final:
             result = final_result(s["spans"], s["turns"], s["size"], now,
                                   detect_language=r["language_detection_enabled"])
-            result["speech_detected"] = s["stream"].heard_speech
+            result["speech_detected"] = bool(s["turns"]) if self.adaptive else s["stream"].heard_speech
             if s["rejected"] and not s["turns"]:
                 result["speaker"] = s["rejected"][0]["speaker"]
             result["elapsed_ms"] = round(s["ms"])
@@ -422,12 +479,15 @@ def main():
     parser.add_argument("--port", type=int, default=8104)
     args = parser.parse_args()
     if os.getenv("SRAVAANI_TARGET_ONLY") == "on":
-        os.environ.update(SRAVAANI_REQUIRE_CALLER_MATCH="on", SRAVAANI_CALLER_FUSION="trained",
+        os.environ.update(SRAVAANI_ADAPTIVE_CALLER="off", SRAVAANI_REQUIRE_CALLER_MATCH="on", SRAVAANI_CALLER_FUSION="trained",
                           SRAVAANI_SEGMENT_GATE="on", SRAVAANI_ATTRIBUTED_ASR="off", SRAVAANI_FIRST_REPLY="off")
         from playback.speaker_tracks import networks
         from playback.caller_isolation import warm_isolation
         networks()
         warm_isolation().result()
+    elif os.getenv("SRAVAANI_ADAPTIVE_CALLER") == "on":
+        os.environ.update(SRAVAANI_REQUIRE_CALLER_MATCH="on", SRAVAANI_CALLER_FUSION="trained",
+                          SRAVAANI_SEGMENT_GATE="on", SRAVAANI_FIRST_REPLY="on", SRAVAANI_ATTRIBUTED_ASR="off")
     model = TurnModel()
     warm_final_models()
     with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:

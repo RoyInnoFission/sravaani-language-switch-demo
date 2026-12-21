@@ -1209,13 +1209,17 @@ class TurnStream(Stream):
                             self.route = self.previous_turn_language
                             partial, live, samples_to_endpoint = [], None, None
                             continue
+                    if observed and getattr(gate, "adaptive", False) is True and not gate.opening:
+                        # Bind final evidence to this endpoint, even when the packet
+                        # also contained a later reply.
+                        gate.observe(self.base, observed)
                     opening = getattr(gate, "opening", False) is True
                     if opening and observed:
                         gate.observe_opening(source[:n], observed, self.base, final=True)
                         if gate.first_job and gate.first_job[-1] > self.base + n:
                             gate.first_job = None
                     interference = None
-                    if self.endpoint_context and self.speaker_guard and observed:
+                    if self.endpoint_context and self.speaker_guard and observed and not (opening and getattr(gate, "adaptive", False)):
                         interference = self.speaker_guard.interference(source[observed[0]["start"]:observed[-1]["end"]])
                     speaker = (self.speaker_guard.decision(self.turn_id, has_transcript=bool(selected) and interference is None)
                                if self.speaker_guard and (observed or self.last_voice is not None) else None)
@@ -1358,7 +1362,7 @@ class TurnStream(Stream):
                       "हाँ", "हां", "अच्छा", "हम्म", "जी"}
             if len(words) >= 2 or words & {"stop", "wait", "থামুন", "দাঁড়ান", "रुकिए", "रुको"}:
                 interrupt = self.speaker_guard.verified_interruption(self.turn_id)
-        if gate is not None and getattr(self.speaker_guard, "enrollment_only", False) is True:
+        if gate is not None and not getattr(gate, "adaptive", False) and getattr(self.speaker_guard, "enrollment_only", False) is True:
             partial, live, preview = [], None, None
         if self.detect_language and (partial or preview):
             live = self.preview_language(partial, live, preview, observed)
@@ -1394,7 +1398,7 @@ class TurnStream(Stream):
         if gate is not None and getattr(type(gate), "log_output", None):
             if getattr(gate, "strict", False):
                 result["speaker_tracking"] = {"tracks": len(gate.tracks.others)+1, "status": gate.status}
-            if (gate.wideband or getattr(gate, "strict", False)) and gate.feedback:
+            if (gate.wideband or gate.adaptive or getattr(gate, "strict", False)) and gate.feedback:
                 result["voice_hold_reason"] = gate.feedback
                 if gate.feedback_scores:
                     result["voice_hold_scores"] = gate.feedback_scores

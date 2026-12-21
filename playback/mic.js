@@ -107,10 +107,11 @@
     if (!corrections) updateModeControls();
   }
   const targetOnly = el("dialogueForm")?.dataset.targetOnly === "on";
+  const adaptive = el("dialogueForm")?.dataset.adaptive === "on";
   function updateModeControls() {
     const detector = el("micLanguageDetection");
-    if (targetOnly) detector.checked = true;
-    detector.disabled = targetOnly || current !== null;
+    if (targetOnly || adaptive) detector.checked = true;
+    detector.disabled = targetOnly || adaptive || current !== null;
     el("micSpeechCheck").disabled = current !== null || !detector.checked;
     const speechMode = el("micSpeechCheck").value;
     const modeHelp = {
@@ -123,6 +124,10 @@
     if (el("dialogueForm")?.dataset.firstReply === "on") {
       modeHelp.guard = "The first reply is kept while the filter learns the voice. Let the caller speak first.";
       modeHelp.original = "The first reply goes to the local assistant while the filter learns your voice. Let the caller speak first. Replies play automatically when a local voice is available.";
+    }
+    if (adaptive) {
+      modeHelp.guard = "Speak naturally from the first word. Voice learning runs in the background. Early replies may include nearby voices.";
+      modeHelp.original = modeHelp.guard + " Only voice-matched replies go to the local assistant.";
     }
     if (targetOnly) {
       const setup = "Speak alone for the first 7 seconds to set up your voice. Wait for Ready before your first reply. Setup audio is never transcribed.";
@@ -267,10 +272,12 @@
   function updateVoiceStatus(s) {
     const checkOn = ["guard", "observe"].includes(s.speechMode);
     el("micVoiceStatus").textContent = s.speechMode === "observe" ? "Direct microphone · diagnostic check" : !checkOn ? "Voice check off" :
-      s.voiceHint || (s.callerReady ? "Voice learned" : "Waiting to learn your voice");
+      s.voiceHint || (s.callerReady ? "Voice learned" : adaptive ? "Learning during conversation" : "Waiting to learn your voice");
     const isolationLabels = {active: "On", learning_voice: "Waiting for a clear voice sample",
       unavailable: "Unavailable"};
-    el("micIsolation").textContent = targetOnly ? (s.callerReady ? "On" : "Voice setup required") : s.isolatedTrial
+    el("micIsolation").textContent = adaptive
+      ? ({ready:"Ready for overlap", unavailable:"Unavailable", learning_voice:"Learning during conversation"}[s.isolation] || "Learning during conversation")
+      : targetOnly ? (s.callerReady ? "On" : "Voice setup required") : s.isolatedTrial
       ? isolationLabels[s.isolation] || "Waiting for a clear voice sample" : "Off";
   }
 
@@ -419,10 +426,10 @@
 
   function addTurn(s, turn, captureSeconds, held = false) {
     if (corrections) return;
-    if (!held && s.conversation) window.dispatchEvent(new CustomEvent("mic-turn-final", {detail:turn}));
+    if (!held && s.conversation && (!adaptive || turn.receipt)) window.dispatchEvent(new CustomEvent("mic-turn-final", {detail:turn}));
     if (turn.speaker?.reference_ready) s.callerReady = true;
     if (turn.speaker) s.voiceHint = s.callerReady ? "" : speakerResult(turn.speaker);
-    if (turn.speaker?.status === "first_reply") s.voiceHint = "Learning your voice";
+    if (["first_reply", "learning_caller"].includes(turn.speaker?.status)) s.voiceHint = "Learning your voice";
     const row = node("article", undefined, "live-turn");
     row.dataset.kept = String(!held);
     const top = node("div", undefined, "live-turn-top");
@@ -431,7 +438,7 @@
     if (names[language]) {
       header.append(node("span", names[language], "turn-language"));
     }
-    top.append(header, node("span", held ? "Held" : "Kept", "turn-state"));
+    top.append(header, node("span", held ? "Held" : adaptive && !turn.receipt ? "Provisional" : "Kept", "turn-state"));
     row.append(top);
     if (!held) {
       const words = node("p", turn.transcript, "words");
@@ -473,6 +480,7 @@
       verification_unavailable: "The voice check could not finish. Try Direct microphone mode.",
       insufficient_voice_evidence: "Not enough voice evidence to verify this reply. Try Direct microphone mode.",
       reference_pending: "First sample received. Please repeat your answer after a short pause.",
+      learning_caller: "Reply kept while learning your voice. Speaker not yet verified.",
       first_reply: "First reply kept while learning your voice. Speaker not yet verified.",
       reference_brief: "Two brief samples received. Please confirm once more.",
       reference_mismatch: "The samples sounded different. Please repeat your answer on your own.",
@@ -504,7 +512,7 @@
           const blocks = [];
           let length = 0;
           while (s.queue.length && length + s.queue[0].pcm.length <= maxPacket) {
-            if (targetOnly && length && s.packetDuringPlayback !== s.queue[0].duringPlayback) break;
+            if ((targetOnly || adaptive) && length && s.packetDuringPlayback !== s.queue[0].duringPlayback) break;
             const {pcm:part, duringPlayback} = s.queue.shift();
             s.packetDuringPlayback ||= duringPlayback;
             blocks.push(part); length += part.length;
@@ -766,7 +774,7 @@
     }
   }
   if (!corrections) {
-    if (targetOnly) updateModeControls();
+    if (targetOnly || adaptive) updateModeControls();
     el("micMode").onclick = ()=>mode(true);
     el("micLanguageDetection").onchange = updateModeControls;
     el("micSpeechCheck").onchange = updateModeControls;
