@@ -51,7 +51,7 @@ class BufferTests(unittest.TestCase):
         first = dict(start=0, end=16000)
         self.assertFalse(buf.plan(lambda _: [first], False))
         buf.append(bytes(48000))
-        self.assertTrue(buf.plan(lambda _: [first, dict(start=26000, end=46000)], False))
+        self.assertTrue(buf.plan(lambda _: [first, dict(start=26000, end=46000)], True))
         self.assertEqual(buf.ranges, [(0, 16000), (26000, 46000)])
 
     def test_no_bridging_handoff(self):
@@ -133,6 +133,19 @@ class FocusTests(unittest.TestCase):
         gate.guard.identity.reference = self.probe()[0]
         gate.guard.identity.confirmation = self.probe(.01)[0]
         self.assertFalse(gate.evaluate(self.probe()[0], 4000, True, .99)[0])
+
+    def test_paused_first_word_masks_gap_and_blocks_handoff(self):
+        x = np.full(48000, 456, "<i2").tobytes()
+        def paused(_):
+            return [dict(start=0, end=16000), dict(start=26000, end=48000)]
+        for second, allowed in [(self.probe(.8), True), (self.probe(.30), False),
+                                (self.probe(.01), False), (self.probe(.8, .3), False)]:
+            g = self.gate()
+            g.guard.checks.inspect_async.side_effect = [done(self.probe()), done(second)]
+            out = g.feed(x, paused, 1, True)
+            self.assertEqual(out, x[:32000]+bytes(20000)+x[52000:] if allowed else bytes(len(x)))
+            self.assertEqual(g.cursor, 48000)
+            self.assertEqual(g.passed_samples, 38000 if allowed else 0)
 
     def test_brief_overlap_cannot_ride_on_clean_mean(self):
         from playback.speech_check import ProbeActivity

@@ -59,7 +59,8 @@ class OpeningBuffer:
             if b-a >= RATE*.75 and following:
                 c = following[0]["start"]
                 d = following[0]["end"]
-                if c-b <= RATE*1.5 and d-c >= RATE*.75 and d <= 5*RATE:
+                ready = exhausted or d-c >= RATE*1.5 or len(pcm)-d >= RATE*.45
+                if ready and c-b <= RATE*1.5 and d-c >= RATE*.75 and d <= 5*RATE:
                     self.ranges = [(max(0, a-2560), b), (c, min(d, c+RATE*3//2))]
                     self.started = monotonic()
                     self.paused = True

@@ -175,3 +175,5 @@ utterance therefore retained its onset but was not completely preserved.
 3. Deferred short openings within the original five-second analysis window. Paused pairs remain blocked pending verification. All 12 focus tests passed.
 
 4. Only an explicit retry can rearm a rejected opening. Fresh track checks and absolute sample positions are required. Paused crops require strong agreement. All 13 focus tests passed.
+
+5. Wait for a complete second crop or endpoint. Tests cover paused speech, overlap, handoff and weak agreement with gap masking. All 14 focus tests passed.
