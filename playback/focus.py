@@ -26,6 +26,12 @@ class OpeningBuffer:
         self.results.clear()
         self.data.clear()
 
+    def unexamined(self):
+        # Preserve packets that arrived while the two voice checks ran.
+        if not self.ranges:
+            return b""
+        return bytes(self.data[2*self.ranges[-1][1]:])
+
     def append(self, packet):
         if len(packet) % 2 or len(self.data)+len(packet) > 2*self.capacity:
             raise ValueError("Opening buffer limit")

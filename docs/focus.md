@@ -189,3 +189,5 @@ utterance therefore retained its onset but was not completely preserved.
 1. Reproduced manual lockout with test_retry_requires_explicit_selection_and_fresh_checks. The previous client sent silence until a click. All 16 focus tests passed.
 
 2. python -m benchmarks.focus_continuous held all three mixed starts and all three later turns including the caller. This is a synthetic stress test with both initial participants present equally. Later clips reuse some of the same speech.
+
+3. Preserve the exact suffix received during asynchronous inspection. All 17 focus tests passed.

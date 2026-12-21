@@ -46,6 +46,14 @@ class BufferTests(unittest.TestCase):
         self.assertFalse(buf.data)
         self.assertFalse(buf.results)
 
+    def test_unexamined_tail_survives_worker_delay(self):
+        buf = OpeningBuffer()
+        buf.append(bytes(96000))
+        buf.plan(vad, False)
+        tail = b"ab"*8000
+        buf.append(tail)
+        self.assertEqual(buf.unexamined(), tail)
+
     def test_backlog_and_late_future(self):
         buf = OpeningBuffer()
         buf.append(bytes(96000))
