@@ -2,6 +2,24 @@
 
 Keep disabled for production. The replay missed both draft latency targets, lost some genuine speech and exposed a no-gap boundary error. No consented recording of the reported two-person exchange was identified.
 
+## Private streaming recognition and speaker attribution
+
+The optional ASR demo runs with SRAVAANI_SEGMENT_GATE=on, SRAVAANI_FIRST_REPLY=on and SRAVAANI_ATTRIBUTED_ASR=on. Start run_live_test.py --port 18269. Use Filter other voices to test recognition alone or Conversation preview to request local replies. Unset SRAVAANI_ATTRIBUTED_ASR and restart for the previous audio-first filter. No production telephone changes are required.
+
+The first foreground reply keeps the provisional policy described below. After the first detected pause with a submitted opening sample, further speech is checked even if the endpoint policy is still waiting. On subsequent VAD segments the speaker worker and local mixed-script CTC recognizer use the same sample interval. The recognizer estimates a time for each token and keeps the result in one private slot until the decision. A match can supply a caller draft. A mismatch, timeout, busy worker or mismatched interval erases the private result. Only counters are added to the response. Hover over Caller voice to see private decode and discard counts. Discards include enrollment hypotheses, so they are not a count of background speakers.
+
+The private pass has no access to language history, reply selection, word biasing, playback decisions or dialogue. Recognition scores are reused only for exact caller intervals. Caller PCM and equal-duration silence for rejected intervals go to the existing context-aware decoder for final text and endpoint decisions. This costs extra CPU when the final decode needs different context. Marginal provisional windows can still enter a private confirmation turn. Clearly different windows are removed before that turn is scored. No private candidate strings, scores or audio are written to disk by this path.
+
+This provides caller versus non-caller attribution at segment resolution. It cannot identify individual colleagues or separate simultaneous voices. A change without a detected boundary, especially during the provisional opening, can still leak. Token centers are approximate and are never used to excuse a mixed speaker window. The existing overlap checks remain active. The isolation trial is separate.
+
+Run python -B -m unittest test_segment_gate.AttributionTests for synthetic checks. Run python -B -m benchmarks.first_reply .local-demo/multispeaker-holdout --port 18269 for the paced two-reader HTTP check. The benchmark prints status and numeric counters only.
+
+On one six-clip replay, A received four finals and B received zero drafts and zero finals in two appearances. The private path processed five segments after the provisional opening and discarded three private paths, including confirmation. First draft was 844 ms. First final was 2235 ms and the slowest final was 4532 ms from its clip start. The two post-confirmation A drafts arrived at 1516 and 1578 ms. These timings include VAD, ASR, endpointing and buffering, as applicable. They do not include speech synthesis. This is a small development check with repeated excerpts, not a production accuracy or latency guarantee.
+
+Run the same command with --handoffs for back-to-back splices. For confirmed callers, windows of at least 800 ms also receive two 400 ms checks. When one edge is strong (joint similarity at least 0.50 to an anchor) and the other weak (below 0.23 to both), discard the mixed token path and independently verify the stronger edge before decoding it again. These experimental thresholds come from the development replay. This adds CPU work and can truncate genuine speech.
+
+On a 600 ms A, 350 ms silence, 600 ms B, 350 ms silence, 600 ms A splice, both caller portions produced finals and the middle path was discarded. With the same clips and zero silence the initial implementation matched both mixed windows. The edge check erased both mixed paths, but only the first 400 ms of 1200 ms labeled caller audio survived. A returning caller can be lost. No word-level accuracy or reliable suppression guarantee follows from this result.
+
 ## Fragment scoring update for the progressive microphone profile
 
 The first reply stays immediate. Enrollment now skips a too-short onset and looks for the first usable contiguous region. A pending clean opening result may finish while the assistant speaks. The gate tracks playback through buffered audio so that samples captured during playback cannot become new enrollment evidence when a job finishes later. The browser already requests echo cancellation. A replay tagged as playback remained excluded, then the identical public clip confirmed the caller when replayed without the tag. This does not measure actual room echo.
@@ -20,7 +38,7 @@ The first foreground turn goes directly to streaming ASR. The first contiguous s
 
 This assumes the caller speaks first. Another voice at startup or in the same opening turn can reach the assistant. No identity or medical action may rely on this provisional decision. If the opening is too brief for a reliable sample, later speech may still require confirmation. Restart the microphone if the wrong person speaks first. Conversation preview sends completed text to the local reply service and attempts automatic playback only with an installed matching local browser voice.
 
-Run python -B -m benchmarks.first_reply .local-demo/multispeaker-holdout against an idle demo. Six public 600 ms crops separated by 5 seconds of silence exercise A, B, A, A, B, A. The two B clips repeat the same excerpt. The final A repeats the opening. The benchmark prints timing and statuses only. This is paced HTTP replay and does not exercise a physical microphone or browser speech synthesis.
+Run python -B -m benchmarks.first_reply .local-demo/multispeaker-holdout against an idle demo. Six public 600 ms crops separated by 5 seconds of silence exercise A, B, A, A, B, A. The two B clips repeat the same excerpt. The final A repeats the opening. The benchmark prints timing, statuses and aggregate private-pass counters only. This is paced HTTP replay and does not exercise a physical microphone or browser speech synthesis.
 
 ## Short-reply microphone update (without the opening exception)
 

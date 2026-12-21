@@ -534,6 +534,11 @@
               (scores ? " Scores " + scores : "");
           }
         }
+        if (result.attribution) {
+          const {decoded, erased} = result.attribution;
+          el("micVoiceStatus").title = "Private ASR segments: " + decoded +
+            ". Discarded drafts (including enrollment): " + erased + ".";
+        }
         s.route = result.live_route;
         if (!corrections && result.silence) paintSilence(result.silence);
         const captureSeconds = (performance.now() - s.captureStartMs) / 1000;

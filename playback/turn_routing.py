@@ -234,6 +234,12 @@ class TurnStream(Stream):
                  endpoint_context=None, endpoint_target_ms=None):
         self.speech_check = speech_check
         self.speaker_guard = speaker_guard
+        self.attribution = None
+        gate = getattr(speaker_guard, "gate", None)
+        if (os.getenv("SRAVAANI_ATTRIBUTED_ASR") == "on" and getattr(gate, "wideband", False) is True
+                and gate.progressive):
+            from playback.attributed_asr import AttributedASR
+            self.attribution = gate.attribution = AttributedASR(model.asr)
         self.identity = getattr(speaker_guard, "identity", None)
         history = getattr(self.identity, "speaking_pace", None)
         self.pace = history if isinstance(history, SpeakingPace) else SpeakingPace()
@@ -326,7 +332,9 @@ class TurnStream(Stream):
     def frame_scores(self, pcm, start, end):
         key = (start, end, "emissions")
         if key not in self.refined:
-            self.refined[key] = self.model.asr.emissions(pcm[start:end].tobytes())
+            cached = self.attribution.scores(self.base+start, self.base+end) if self.attribution else None
+            self.refined[key] = (cached if cached is not None else
+                                 self.model.asr.emissions(pcm[start:end].tobytes()))
         return self.refined[key]
 
     def refine_span(self, pcm, start, end, language, complete):
@@ -1024,6 +1032,8 @@ class TurnStream(Stream):
         if self.caller_audio:
             self.source_pcm = self.source_pcm[n:]
         self.base += n
+        if self.attribution:
+            self.attribution.advance(self.base)
         self.cells.clear()
         self.crop_cache.clear()
         self.cell_scripts.clear()
@@ -1081,6 +1091,7 @@ class TurnStream(Stream):
         packet_seconds = len(data) / (2 * RATE)
         self.input_samples += len(data) // 2
         gate = getattr(self.speaker_guard, "gate", None)
+        opening_filtered = self.attribution is not None and gate.opening_pause
         if gate is not None and getattr(type(gate), "feed", None):
             with self.blas.limit(limits=1, user_api="blas"):
                 data = gate.feed(data, self.model.speech_regions, self.turn_id, final)
@@ -1288,7 +1299,7 @@ class TurnStream(Stream):
                     self.senior_probe = "insufficient_speech"
                     self.senior_probe_start = None
                     self.advance(n)
-                    if opening and not gate.opening:
+                    if opening and not gate.opening and not opening_filtered:
                         # A packet can contain two turns. Recheck everything
                         # beyond the endpoint before deriving another caption.
                         gate.cursor = self.base
@@ -1338,7 +1349,12 @@ class TurnStream(Stream):
                     language = tail["language"] if tail else None
                     draft = prepared[len(fixed):] if prepared else ""
                     first = getattr(gate, "opening", False) is True
-                    if not first and not self.caption_ready(tail, observed, origin-self.base, draft):
+                    ready = first or self.caption_ready(tail, observed, origin-self.base, draft)
+                    if self.attribution and not first and not self.fixed and (not prepared or not ready):
+                        preview = self.attribution.caption(self.base, self.base+n, language)
+                        if preview:
+                            break
+                    if not ready:
                         preview = self.caption.snapshot()
                         break
                     preview = self.caption.update(pcm[:n], observed, prepared=prepared,
@@ -1371,6 +1387,8 @@ class TurnStream(Stream):
                 "silence": silence, "language_detection_enabled": self.detect_language,
                 "samples_to_endpoint": samples_to_endpoint,
                 "processed": (self.base + min(len(self.pcm), len(self.cells)*HOP))/RATE}
+        if self.attribution:
+            result["attribution"] = self.attribution.summary()
         if self.caption:
             result["live_preview"] = preview
             result["live_language_pending"] = bool(self.open_turn and self.detect_language and not preview)

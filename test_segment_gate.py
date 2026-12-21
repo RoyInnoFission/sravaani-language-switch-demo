@@ -283,3 +283,133 @@ class FirstReplyTests(unittest.TestCase):
         probes = [(sample(.9, .9, telephone=False), 0., 1., 16000) for _ in range(6)]
         self.assertEqual(g.gate.enroll(g.identity, probes, {}), "reference_ready")
         self.assertEqual(len(g.gate.extra_anchors), 2)
+
+
+class AttributionTests(unittest.TestCase):
+    @patch.dict(os.environ, SRAVAANI_SEGMENT_GATE="on", SRAVAANI_FIRST_REPLY="on",
+                SRAVAANI_CALLER_FUSION="wideband", SRAVAANI_ATTRIBUTED_ASR="on")
+    def setUp(self):
+        from test_caller_fusion import sample
+        from playback.turn_routing import LANGUAGES, TurnStream
+        self.a = sample(1., 1., telephone=False)
+        self.b = sample(.02, .02, telephone=False)
+        self.g = SpeakerGuard(Mock(), CallerIdentity(isolate_caller=False), require_match=True)
+        self.heard = []
+        model = Mock(languages=LANGUAGES)
+        model.speech_regions.side_effect = regions
+        model.same_pause.return_value = False
+        model.asr.emissions.side_effect = lambda pcm: np.array([[pcm[0]]])
+        model.asr.sp.decode.side_effect = lambda ids: " ".join("caller" if i == 1 else "other" for i in ids)
+
+        def recognize(pcm, language, scores):
+            self.heard.append(pcm[0])
+            return [(100, pcm[0])]
+
+        model.asr.timed_pieces.side_effect = recognize
+        def verify(pcm, **kwargs):
+            f = Future()
+            f.set_result((self.a if pcm[0] == 1 else self.b, 0., 1., 0., False))
+            return f
+        self.g.checks.inspect_async.side_effect = verify
+        self.stream = TurnStream(model, speaker_guard=self.g, browser_preview=True)
+        self.stream.candidates = lambda pcm, spans, final: [{
+            "text": "other" if np.any(pcm == 2) else "caller", "alternate": "", "language": "en",
+            "start": self.stream.base/16000, "end": (self.stream.base+len(pcm))/16000}] if spans else []
+        self.x = np.ones(16000, dtype="<i2")
+
+    def test_background_decoded_privately_then_dropped(self):
+        g = self.g
+        g.gate.opening = False
+        g.identity.reference = g.identity.confirmation = self.a
+        for label in (1, 2, 1):
+            r = self.stream.feed((label*self.x).tobytes())
+            self.assertNotIn("other", str(r))
+            if label == 1:
+                self.assertEqual(r["live_preview"]["text"], "caller")
+            else:
+                self.assertFalse(r.get("verified_interruption"))
+                self.assertEqual([t["transcript"] for t in r["turns"]], ["caller"])
+        self.assertEqual(self.heard, [1, 2, 1])
+        self.assertEqual(self.stream.feed(b"", final=True)["committed"][0]["text"], "caller")
+
+    def test_handoff_before_confirmation_preserves_caller(self):
+        g = self.g
+        g.gate.opening = False
+        g.identity.provisional = self.a
+        g.identity.anchor_lengths = (16000, 16000)
+        gap = np.zeros(5600, dtype="<i2")
+        r = self.stream.feed(np.r_[self.x, gap, self.x*2, gap, self.x].tobytes(), final=True)
+        self.assertEqual(self.heard, [1, 2, 1])
+        self.assertNotIn("other", str(r))
+        self.assertTrue(r["committed"])
+
+    def test_handoff_in_opening_pause_uses_new_probe(self):
+        self.stream.caption = None
+        self.stream.feed(self.x.tobytes())
+        self.stream.feed(bytes(2*5600))
+        r = self.stream.feed((2*self.x).tobytes(), final=True)
+        self.assertEqual(self.heard, [2])
+        self.assertEqual([t["transcript"] for t in r["turns"]], ["caller"])
+        self.assertIs(self.g.identity.provisional, self.a)
+
+    def test_pending_path_cannot_be_seen_or_released_late(self):
+        g = self.g
+        g.gate.opening = False
+        g.identity.reference = g.identity.confirmation = self.a
+        delayed = Future()
+        delayed.set_running_or_notify_cancel()
+        g.checks.inspect_async.side_effect = None
+        g.checks.inspect_async.return_value = delayed
+        r = self.stream.feed((2*self.x).tobytes())
+        self.assertEqual(self.heard, [2])
+        self.assertIsNone(r["live_preview"])
+        self.assertFalse(r["committed"])
+        self.assertIsNotNone(g.gate.attribution.pending)
+        delayed.set_result((self.b, 0., 1., 0., False))
+        r = self.stream.feed(b"", final=True)
+        self.assertFalse(r["turns"])
+        self.assertIsNone(g.gate.attribution.pending)
+        self.assertIsNone(g.gate.attribution.cached)
+        self.assertEqual(r["attribution"]["erased"], 1)
+
+    def test_wrong_range_and_stale_result_never_publish(self):
+        lane = self.g.gate.attribution
+        lane.recognize(100, self.x.tobytes())
+        lane.resolve(200, 16200, True)
+        self.assertIsNone(lane.caption(0, 16200, "en"))
+        self.assertIsNone(lane.scores(100, 16100))
+        lane.recognize(200, self.x.tobytes())
+        lane.resolve(200, 16200, True)
+        self.assertIsNone(lane.scores(200, 16199))
+        self.assertIsNotNone(lane.scores(200, 16200))
+        self.assertIsNone(lane.caption(201, 16200, "en"))
+        lane.advance(16200)
+        self.assertIsNone(lane.caption(0, 16200, "en"))
+        self.assertIsNone(lane.cached)
+
+    def test_private_asr_error_never_promotes_background(self):
+        self.g.gate.opening = False
+        self.g.identity.reference = self.g.identity.confirmation = self.a
+        self.stream.model.asr.emissions.side_effect = RuntimeError("offline")
+        r = self.stream.feed((2*self.x).tobytes(), final=True)
+        self.assertFalse(r["turns"])
+        self.assertFalse(r["live_preview"])
+        self.assertEqual(r["attribution"]["failed"], 1)
+
+    def test_abrupt_change_discards_mixed_tokens_and_decodes_safe_edge(self):
+        self.g.gate.opening = False
+        self.g.identity.reference = self.g.identity.confirmation = self.a
+        for before, after in ((self.a, self.b), (self.b, self.a)):
+            f = Future()
+            f.set_result((self.a, 0., 1., 0., False, None, (before, after)))
+            self.g.checks.inspect_async.side_effect = None
+            self.g.checks.inspect_async.return_value = f
+            x = np.r_[self.x[:8000], 2*self.x[:8000]]
+            if before is self.b:
+                x = x[::-1]
+            data = self.g.gate.feed(x.tobytes(), regions, 2, True)
+            y = np.frombuffer(data, dtype="<i2")
+            self.assertEqual(np.count_nonzero(y), 6400)
+            self.assertFalse(np.any(y == 2))
+            self.assertEqual(self.heard[-1], 1)
+        self.assertEqual(self.g.gate.attribution.discarded, 2)

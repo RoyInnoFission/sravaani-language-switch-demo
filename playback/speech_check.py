@@ -741,15 +741,27 @@ class SpeechChecks:
         self.models = None
         self.slot = BoundedSemaphore()
 
-    def inspect_async(self, pcm, *, enrolling=False):
+    def inspect_async(self, pcm, *, enrolling=False, check_edges=False):
         if not self.slot.acquire(blocking=False):
             return None
         identity = Future()
-        future = self.work.submit(self.inspect_guard, pcm, on_embedding=identity.set_result, enrolling=enrolling)
+        inspect = self.inspect_with_edges if check_edges else self.inspect_guard
+        future = self.work.submit(inspect, pcm, on_embedding=identity.set_result, enrolling=enrolling)
         future.identity_result = identity
         future.add_done_callback(lambda f: setattr(f, "finished_at", time.monotonic()))
         future.add_done_callback(lambda _: self.slot.release())
         return future
+
+    def inspect_with_edges(self, pcm, **kwargs):
+        models = self.load_models()
+        result = models.inspect_guard(pcm, **kwargs)
+        edge = RATE * 2 // 5
+        if len(pcm) < edge * 4 or models.secondary is None:
+            return result
+        audio = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768
+        edges = tuple(combine(models.embed(x, None), models.secondary(x), models.center)
+                      for x in (audio[:edge], audio[-edge:]))
+        return (*result, edges)
 
     def load_models(self):
         if self.models is None:

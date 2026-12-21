@@ -1,4 +1,4 @@
-"""Optional input gate. Only resolved PCM enters the streaming decoder."""
+"""Resolve speaker ranges before updating any public recognition state."""
 from collections import deque
 import json
 import logging
@@ -25,6 +25,8 @@ class SegmentGate:
         self.opening = bool(self.progressive and not guard.during_playback
                             and not guard.identity.opening_used and guard.identity.reference is None
                             and guard.identity.provisional is None)
+        self.attribution = None
+        self.opening_pause = False
         self.first_job = None
         self.minimum = 320*16
         self.feedback = None
@@ -49,6 +51,7 @@ class SegmentGate:
     def resolve(self, job, output, wait, deadline):
         future, length, queued, turn, enrolling, reason = job
         evidence = scores = raw = overlap = voice = None
+        left, right = 0, length
         approved = False
         if future is not None:
             if not wait and not future.done() and monotonic()-queued < TIMEOUT:
@@ -74,6 +77,20 @@ class SegmentGate:
                     # when neither original ECAPA comparison supports a match.
                     approved = bool(clean and (self.wideband or max(raw) >= .30) and self.guard.corroborated([evidence]))
                     reason = "match" if approved else "unverified"
+                    if approved and self.attribution and len(details) > 3:
+                        # Local speaker slots can stay unchanged through a
+                        # handoff. Compare the edges to both caller anchors.
+                        edges = details[3]
+                        strengths = [max(float(anchor.joint @ p.joint)
+                                         for anchor in (identity.reference, identity.confirmation))
+                                     for p in edges]
+                        if min(strengths) < .23 and max(strengths) >= .50:
+                            side = int(strengths[1] > strengths[0])
+                            size = RATE * 2 // 5
+                            left, right = (length-size, length) if side else (0, size)
+                            evidence = (edges[side], overlap, voice, size, *details[:2])
+                            approved = self.guard.corroborated([evidence])
+                            reason = "caller_edge" if approved else "uncertain_edge"
             except TimeoutError:
                 future.cancel()
                 reason = "timeout"
@@ -83,12 +100,34 @@ class SegmentGate:
         start, end = self.cursor, self.cursor + length
         if enrolling and self.wideband and start < self.playback_end:
             approved, reason = False, "playback"
+        if self.attribution:
+            if enrolling and approved:
+                prior = identity.provisional
+                # Never let a clearly different fragment poison the whole
+                # confirmation turn. Marginal evidence stays private until
+                # the existing multi-fragment decision at the endpoint.
+                if prior is not None and (not isinstance(vector, VoicePrint) or vector.telephone
+                                          or float(prior.joint @ vector.joint) < .22):
+                    approved, reason = False, "unverified"
+                if self.opening and (prior is None or not self.agrees(
+                        prior, vector, min(length, identity.anchor_lengths[0]))):
+                    approved, reason = False, "uncertain"
+            if approved and (left or right != length):
+                # A mixed CTC path cannot be safely trimmed at a token
+                # center. Discard it and decode only the verified edge.
+                self.attribution.resolve(start, end, False)
+                try:
+                    self.attribution.recognize(start+left, self.buffer[left:right].tobytes())
+                except Exception:
+                    self.attribution.failed += 1
+            self.attribution.resolve(start+left, start+right, approved and not enrolling)
         if approved:
-            self.matches.append((start, end, evidence, enrolling))
+            self.matches.append((start+left, start+right, evidence, enrolling))
         if self.wideband:
             self.feedback = None if approved else reason
             self.feedback_scores = None
-            if not approved and scores and self.progressive and not self.guard.during_playback:
+            if (not approved and scores and self.progressive and not self.guard.during_playback
+                    and isinstance(vector, VoicePrint)):
                 self.feedback_scores = [round(float(v.joint @ vector.joint), 3)
                                         for v in (identity.reference, identity.confirmation)]
                 if max(self.feedback_scores) >= .15:
@@ -98,9 +137,13 @@ class SegmentGate:
                 session=self.session, turn=turn, segment=start, speech=[start, end], probe=[start, end] if future is not None else [],
                 queued=queued, completed=getattr(future, "finished_at", None), resolved=monotonic(),
                 similarity=scores, ecapa=raw, confidence=voice, overlap=overlap, enrolling=enrolling,
-                reason=reason, decoder=[start, end] if approved else [],
-                authorized=[start, end] if approved and not enrolling else []), default=float))
-        self.consume(length, output, approved)
+                reason=reason, decoder=[start+left, start+right] if approved else [],
+                authorized=[start+left, start+right] if approved and not enrolling else []), default=float))
+        if left:
+            self.consume(left, output)
+        self.consume(right-left, output, approved)
+        if right < length:
+            self.consume(length-right, output)
         self.pending = None
         return True
 
@@ -110,7 +153,7 @@ class SegmentGate:
         self.buffer = self.buffer[length:]
 
     def feed(self, data, vad, turn, final):
-        if self.opening:
+        if self.opening and not self.opening_pause:
             self.cursor += len(data)//2
             return data
         self.collect_opening()
@@ -155,10 +198,21 @@ class SegmentGate:
                 if not final or queued < deadline:
                     reason = "busy"
                     try:
-                        future = self.guard.checks.inspect_async(self.buffer[:length].tobytes(), enrolling=enrolling)
+                        options = {}
+                        if self.attribution and not enrolling and length >= RATE * 4 // 5:
+                            options["check_edges"] = True
+                        future = self.guard.checks.inspect_async(self.buffer[:length].tobytes(),
+                                                                enrolling=enrolling, **options)
                     except RuntimeError:
                         reason = "shutdown"
             self.pending = (future, length, queued, turn, enrolling, reason)
+            if self.attribution:
+                try:
+                    self.attribution.recognize(self.cursor, self.buffer[:length].tobytes())
+                except Exception:
+                    # An optional hypothesis must never authorize a span.
+                    # Fall back to verified audio for the normal ASR pass.
+                    self.attribution.failed += 1
         return bytes(output)
 
     def observe(self, base, regions):
@@ -313,7 +367,9 @@ class SegmentGate:
 
     def observe_opening(self, pcm, regions, base, final=False):
         """Use the first eligible contiguous region without waiting for it."""
-        if self.first_job or self.guard.during_playback:
+        if self.attribution and self.first_job and len(pcm)-regions[-1]["end"] >= RATE//8:
+            self.opening_pause = True
+        if self.first_job or self.opening_pause or self.guard.during_playback:
             return
         region = next((r for r in regions if not r.get("tentative")
                        and r["end"]-r["start"] >= self.minimum), None)
@@ -331,6 +387,8 @@ class SegmentGate:
             future = self.guard.checks.inspect_async(pcm[start:end].tobytes(), enrolling=True)
             if future is not None:
                 self.first_job = (future, queued, length, self.guard.turn, base + end)
+                if self.attribution and len(pcm)-regions[-1]["end"] >= RATE//8:
+                    self.opening_pause = True
         except RuntimeError:
             pass
 

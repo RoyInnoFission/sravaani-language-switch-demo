@@ -37,6 +37,9 @@ el("replayMode").title="Saved recordings are not included in this microphone tes
         text = text.replace('<option value="original">Conversation preview',
                             '<option value="original" selected>Conversation preview')
         text = text.replace('<form id="dialogueForm"', '<form id="dialogueForm" data-first-reply="on"')
+    if os.getenv("SRAVAANI_ATTRIBUTED_ASR") == "on":
+        text = text.replace('id="micDraftStatus">Checking who spoke',
+                            'id="micDraftStatus">Matching words to the caller')
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(text, encoding="utf8")
 
