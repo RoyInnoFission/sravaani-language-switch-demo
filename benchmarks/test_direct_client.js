@@ -6,7 +6,7 @@ const js = fs.readFileSync("playback/mic.js","utf8");
 const audio = [], ui = {micDraft:{}, micCaption:{}, micEmpty:{}};
 const current = {draftQueue:[], draftSamples:0, draftSeq:0, draftWords:[], exclusions:[]};
 current.captureStartMs = performance.now();
-const sandbox = {current, performance, focus:true, rate:16000, el:id=>ui[id], message:t=>assert.fail(t),
+const sandbox = {current, performance, focus:true, classic:false, rate:16000, el:id=>ui[id], message:t=>assert.fail(t),
   request:async (s, action, buffer)=>{
     audio.push([action,buffer.byteLength,s.draftSeq]);
     return {replace_from:0,rows:[{start:0,text:"first"},{start:1900,text:"other"}]};
@@ -25,4 +25,16 @@ vm.runInNewContext(js.slice(js.indexOf("  function queueDraft"),js.indexOf("  as
   sandbox.paintDraft(current);
   assert.equal(ui.micCaption.textContent,"first");
   assert.equal(ui.micDraft.hidden,false);
+  sandbox.classic=true;
+  current.flushed=false;
+  current.turns=[];
+  current.preview={text:"normal"};
+  ui.micCaption.textContent="normal";
+  sandbox.paintDraft(current);
+  assert.equal(ui.micCaption.textContent,"normal");
+  current.turns.push({id:1});
+  current.preview=null;
+  ui.micCaption.textContent="";
+  sandbox.paintDraft(current);
+  assert.equal(ui.micCaption.textContent,"");
 })().catch(e=>{console.error(e);process.exitCode=1;});

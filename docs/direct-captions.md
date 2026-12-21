@@ -26,3 +26,5 @@
 3. Kept independent raw audio decoding and the filter report available without enabling blocking focus enrollment. Five direct tests passed.
 
 4. The new --classic-mic launch option selects the original AdaptiveGate with the checked model stack. Other launch options remain available. Opening audio is provisional and may include other people. Six tests passed.
+
+5. Original live preview and endpoint controls own the display. The independent decoder covers the first onset until the normal preview arrives and retires on the first completed reply. Node test confirmed a late result cannot overwrite the normal caption or redisplay a completed reply.

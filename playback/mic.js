@@ -109,6 +109,7 @@
   const targetOnly = el("dialogueForm")?.dataset.targetOnly === "on";
   const adaptive = el("dialogueForm")?.dataset.adaptive === "on";
   const focus = el("dialogueForm")?.dataset.focus === "on";
+  const classic = el("dialogueForm")?.dataset.classic === "on";
   function updateModeControls() {
     const detector = el("micLanguageDetection");
     if (targetOnly || adaptive) detector.checked = true;
@@ -253,7 +254,7 @@
     // Highlight agreement without treating it as a final transcript. Keep
     // the two text runs in place so refreshing the tail preserves selection.
     const count = s.preview?.agreed_words || 0;
-    if (!focus && (caption.textContent !== draft || caption.dataset.agreed !== String(count))) {
+    if ((!focus || classic) && (caption.textContent !== draft || caption.dataset.agreed !== String(count))) {
       const words = draft.split(/\s+/u);
       const prefix = count ? words.slice(0, count).join(" ") + " " : "";
       const suffix = words.slice(count).join(" ");
@@ -268,7 +269,8 @@
     el("micDraftStatus").hidden = s.speechMode !== "guard";
     el("micEmpty").hidden = !!(s.turns.length || s.heldCount || draft || (s.listening && !final));
     el("micEmpty").textContent = final ? "No finished replies in this recording." : "Start the microphone to see your words here.";
-    if (focus) paintDraft(s);
+    if (focus && !final) paintDraft(s);
+    if (focus && final && !classic) paintDraft(s);
     paintProgress(s, final);
     el("micKeptCount").textContent = s.turns.length;
     el("micHeldCount").textContent = s.heldCount;
@@ -578,7 +580,13 @@
 
   // Separate audio clock and request chain. Never await a speaker decision here.
   function queueDraft(s, part) {
-    if (!focus || s.draftFailed || s !== current) return;
+    if (!focus || s.draftFailed || s.draftClosed || s !== current) return;
+    if (classic && s.turns.length) {
+      s.draftClosed = true;
+      s.draftQueue.length = 0;
+      s.draftSamples = 0;
+      s.draftWords = [];
+    }
     if (part) {
       s.draftQueue.push(part);
       s.draftSamples += part.length;
@@ -589,7 +597,7 @@
       message("Live draft fell behind. Caller filtering continues.", true);
       return;
     }
-    if (!s.draftWork && (s.flushed || s.draftSamples >= 7680)) {
+    if (!s.draftWork && (s.flushed || s.draftClosed || s.draftSamples >= 7680)) {
       s.draftWork = sendDraft(s).finally(()=>{ s.draftWork = null; });
     }
   }
@@ -597,7 +605,7 @@
   async function sendDraft(s) {
     const limit = 7680;
     try {
-      while (s === current && !s.draftFailed && (s.draftSamples >= limit || s.flushed)) {
+      while (s === current && !s.draftFailed && (s.draftSamples >= limit || s.flushed || s.draftClosed)) {
         const pcm = new Int16Array(Math.min(limit,s.draftSamples));
         for (let at = 0; at < pcm.length;) {
           const block = s.draftQueue[0];
@@ -608,11 +616,15 @@
           at += n;
           s.draftSamples -= n;
         }
-        const last = s.flushed && !s.draftSamples;
+        const last = s.draftClosed || (s.flushed && !s.draftSamples);
         const result = await request(s,last ? "draft-end" : "draft",pcm.buffer);
         if (s !== current) return;
         s.draftSeq++;
         s.draftThrough = result.through;
+        if (s.draftClosed) {
+          if (last) return;
+          continue;
+        }
         if (result.rows.length && s.firstDraftMs == null) {
           s.firstDraftMs = Math.round(performance.now()-s.captureStartMs);
         }
@@ -629,6 +641,9 @@
   }
 
   function paintDraft(s) {
+    // The normal live caption owns the display once available. A late
+    // opening decode must never overwrite a completed or subsequent reply.
+    if (classic && (s.flushed || s.turns.length || s.preview?.text || s.heldCount)) return;
     // Permanently remove excluded words from older windows even when
     // the server's bounded history advances. Reapply to revised words.
     s.draftWords = s.draftWords.filter(w=>!s.exclusions.some(([a,b])=>a<=w.start && w.start<b));
@@ -729,6 +744,7 @@
         const kept = result.turns || [];
         const held = result.rejected_turns || [];
         s.turns.push(...kept);
+        if (classic && kept.length && !s.flushed) queueDraft(s);
         s.heldCount += held.length;
         if (!corrections) {
           const pause = result.live_pause;
