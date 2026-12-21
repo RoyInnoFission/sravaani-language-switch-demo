@@ -168,7 +168,7 @@ class Engine:
                 if offset == expected:
                     active.base = draft.base
                     active.pcm = draft.pcm.copy()
-            result = active.feed(data, final)
+            result = dict(active.feed(data, final), revision=seq)
             with self.draft_state_lock:
                 if self.draft is not draft or self.owner != owner:
                     raise ClientError(409, "Microphone session changed.")

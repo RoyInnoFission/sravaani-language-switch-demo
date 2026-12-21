@@ -658,13 +658,19 @@
         }
         if (s !== current) return;
         s.draftSeq++;
+        if (result.through < s.draftThrough || result.revision <= s.lastRevision) {
+          s.stale = (s.stale || 0)+1;
+          if (last) return;
+          continue;
+        }
+        s.lastRevision = result.revision;
         s.draftThrough = result.through;
         if (result.rows.length) s.lastWordSample = result.rows.at(-1).start;
 
         if (result.rows.length && s.firstDraftMs == null) {
           s.firstDraftMs = Math.round(performance.now()-s.captureStartMs);
         }
-        if (typeof tracePacket === "function") tracePacket(s,"draft",{seq:s.draftSeq-1,
+        tracePacket(s,"draft",{seq:s.draftSeq-1,
           start:s.draftOffset, end:result.through, replace:result.replace_from,
           queued:s.draftSamples, words:result.rows.length});
         reviseDraft(s, result);
@@ -694,12 +700,32 @@
       const cutoff = (prior.at(-1)?.start || 0)+rate*.16;
       const overlap = next.filter(w=>w.start<=cutoff);
       const phrase = rows=>rows.map(w=>w.text).join(" ");
-      if (shortened(phrase(prior), phrase(overlap))) {
+      if (prior.length && (!overlap.length || shortened(phrase(prior), phrase(overlap)))) {
         // Keep the earlier time-stamped words, never the entire live buffer.
         // New speech and later speaker exclusions still have to apply.
-        next = prior.concat(next.filter(w=>w.start>cutoff));
+        // Accept local corrections bounded by matching neighbours. Missing
+        // context alone is insufficient to erase the rest of the phrase.
+        next = prior.slice();
+        for (let i=1;i+1<overlap.length;i++) {
+          const j = prior.findIndex((w,k)=>Math.abs(w.start-overlap[i].start)<rate*.16 &&
+            prior[k-1]?.text===overlap[i-1].text && prior[k+1]?.text===overlap[i+1].text);
+          if (j>=0) next[j] = {...prior[j],text:overlap[i].text};
+        }
+        next.push(...result.rows.filter(w=>w.start>cutoff));
         s.protectedRevisions = (s.protectedRevisions || 0)+1;
       }
+    }
+    const old = s.draftWords.slice(before.length);
+    let cursor = 0;
+    s.wordSeq ||= 0;
+    for (const word of next) {
+      while (cursor<old.length && old[cursor].start<word.start-rate*.12) cursor++;
+      const candidate = old[cursor];
+      if (candidate && Math.abs(candidate.start-word.start)<=rate*.12 && candidate.text===word.text) {
+        word.id = candidate.id;
+        cursor++;
+      }
+      word.id ??= ++s.wordSeq;
     }
     s.draftWords = before.concat(next);
   }
@@ -736,8 +762,11 @@
       if (ranges.some(r=>w.start>=Math.round(r.start*rate) && w.start<Math.round(r.end*rate))) local.push(w);
     }
     const draft = local.map(w=>w.text).join(" ");
-    const raw = turn.raw_ctc?.text || "";
-    const preview = entry.preview || "";
+    // An untimed preview cannot be redacted reliably. Latch the veto
+    // even after the server expires this exclusion from its rolling list.
+    entry.redacted ||= (s.exclusions || []).some(([a,b])=>a<latest && b>earliest);
+    const raw = entry.redacted ? "" : turn.raw_ctc?.text || "";
+    const preview = entry.redacted ? "" : entry.preview || "";
     const alternate = shortened(preview,original) ? preview :
       shortened(draft,original) ? draft : shortened(raw,original) ? raw : "";
     if (alternate && !entry.counted) {
@@ -745,7 +774,11 @@
       s.protectedTurns = (s.protectedTurns || 0)+1;
     }
     if (entry.marker) entry.marker.hidden = !alternate;
-    const shown = alternate || original;
+    const shown = entry.redacted ? draft : alternate || original;
+    if (entry.redacted && entry.marker) {
+      entry.marker.hidden = false;
+      entry.marker.textContent = "Speaker-filtered draft · local only";
+    }
     if (words.textContent !== shown) words.textContent = shown;
     if (alternate) words.title = "Earlier provisional wording · final reading: "+original;
     else words.removeAttribute("title");
@@ -753,29 +786,34 @@
 
   function paintDraft(s) {
     // Reconcile independent clocks by sample position, never by arrival order.
-    if (classic && !s.turns.length && s.preview?.text && !s.finished) return;
+    const count = s.draftWords.length;
     // Permanently remove excluded words from older windows even when
     // the server's bounded history advances. Reapply to revised words.
     s.draftWords = s.draftWords.filter(w=>!s.exclusions.some(([a,b])=>a<=w.start && w.start<b));
+    s.excludedWords = (s.excludedWords || 0)+count-s.draftWords.length;
     let visible = s.draftWords;
     if (classic) {
       for (const entry of s.localReadings || []) reconcileTurn(s,entry);
       visible = remainingWords(s);
-      if (s.turns.length || s.finished) visible = displayProvisional(s, visible);
-      if (s.preview?.text && !s.finished) return;
+      if (s.turns.length || s.finished || !s.preview?.text) visible = displayProvisional(s, visible);
+      if (s.preview?.text && !s.finished && !shortened(visible.map(w=>w.text).join(" "),s.preview.text)) return;
     }
     const text = visible.map(w=>w.text).join(" ");
     s.draftText = text;
     const caption = el("micCaption");
-    if (caption.textContent !== text) caption.textContent = text;
+    if (caption.textContent !== text) {
+      caption.textContent = text;
+      s.renders = (s.renders || 0)+1;
+      tracePacket(s,"render",{revision:s.lastRevision,words:visible.length,
+        first:visible[0]?.id,last:visible.at(-1)?.id});
+    }
     el("micDraft").hidden = !text;
     if (text) el("micEmpty").hidden = true;
   }
 
   function remainingWords(s) {
-    const openingEnd = Math.round((s.turns[0]?.endpoint_s || 0)*rate);
-    return s.draftWords.filter(w=>w.start>=openingEnd && !(s.committed || []).some(r=>
-      w.start >= Math.round(r.start*rate)-1600 && w.start < Math.round(r.end*rate)+1600));
+    return s.draftWords.filter(w=>!(s.committed || []).some(r=>
+      w.start >= Math.round(r.start*rate) && w.start < Math.round(r.end*rate)));
   }
 
   function displayProvisional(s, words) {

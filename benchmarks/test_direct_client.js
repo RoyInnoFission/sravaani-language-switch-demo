@@ -11,7 +11,7 @@ const sandbox = {current, performance, focus:true, classic:false, rate:16000, el
     audio.push([action,buffer.byteLength,s.draftSeq]);
     return {replace_from:0,rows:[{start:0,text:"first"},{start:1900,text:"other"}]};
   }};
-vm.runInNewContext(js.slice(js.indexOf("  function queueDraft"),js.indexOf("  async function pump(")),sandbox);
+vm.runInNewContext(js.slice(js.indexOf("  function tracePacket"),js.indexOf("  async function pump(")),sandbox);
 (async ()=>{
   for(let i=0;i<26;i++) sandbox.queueDraft(current,new Int16Array(320));
   current.flushed=true;
@@ -33,6 +33,7 @@ vm.runInNewContext(js.slice(js.indexOf("  function queueDraft"),js.indexOf("  as
   sandbox.paintDraft(current);
   assert.equal(ui.micCaption.textContent,"normal");
   current.preview=null;
+  current.draftThrough=2000;
   ui.micCaption.textContent="";
   sandbox.paintDraft(current);
   assert.equal(ui.micCaption.textContent,"first");
@@ -64,7 +65,7 @@ vm.runInNewContext(js.slice(js.indexOf("  function queueDraft"),js.indexOf("  as
   assert.equal(example.words.textContent,"verified");
   current.turns.push({id:1,endpoint_s:1});
   current.draftWords=[{start:0,text:"old"},{start:22000,text:"second"},{start:42000,text:"third"}];
-  current.committed=[{start:1.2,end:1.7}];
+  current.committed=[{start:0,end:1},{start:1.2,end:1.7}];
   current.draftThrough=45000;
   sandbox.paintDraft(current);
   assert.equal(ui.micCaption.textContent,"third");
