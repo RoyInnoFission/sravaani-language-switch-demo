@@ -283,13 +283,19 @@
         : "Waiting for another sample";
       const t = s.speakerTiming;
       if (t) {
+        if (t.selection_required) {
+          el("micVoiceStatus").textContent = "Multiple possible callers. Restart with the intended caller alone to confirm.";
+        }
         const p = t.probe;
-        const detail = p ? " · " + p.reason + " (" + Math.round((p.end-p.start)/16) +
+        if (!match && p) el("micMatchScores").textContent = "No comparison at " + (p.end/16000).toFixed(1) + " s";
+        const detail = p ? " · " + (p.retry ? "Retry · " : "") + p.reason + " (" + Math.round((p.end-p.start)/16) +
           " ms, decision " + p.elapsed_ms + " ms" +
           (p.overlap == null ? "" : ", overlap " + Math.round(100*p.overlap) + "%") + ")" : "";
         el("micMatchScores").textContent += detail + " · Anchors " + t.references + " (" + t.anchor_ms +
           " ms) · Provisional " + t.provisional + " · Buffered " + t.buffered_ms +
-          " ms · Uncertain " + t.uncertain_ms + " ms · Recovered " + t.recovered_ms + " ms";
+          " ms · Uncertain " + t.uncertain_ms + " ms · Recovered " + t.recovered_ms + " ms" +
+          " · Passed " + t.passed_ms + " ms · Voice mismatch " + t.other_ms + " ms" +
+          " · Alternate profiles " + t.alternate_profiles;
       }
     }
     const isolationLabels = {active: "On", learning_voice: "Waiting for a clear voice sample",
@@ -401,6 +407,10 @@
       fact(list, "Voice match · fragment " + (i + 1), modelScores(score),
         "Cosine similarity to the opening sample. Higher means closer. These scores are not probabilities.");
     });
+    speaker.confirmation_scores?.forEach((score, i) => {
+      if (score) fact(list, "Confirmation · fragment " + (i + 1), modelScores(score),
+        "Similarity to the second independent reference before this turn.");
+    });
     if (speaker.opening_examples != null) fact(list, "Additional opening samples", String(speaker.opening_examples));
     if (speaker.fragment_scores) fact(list, "Voice scores by fragment", speaker.fragment_scores.join(" / "),
       "Each value compares a fragment against the initial voice sample. These scores are not probabilities.");
@@ -495,13 +505,22 @@
       fact(facts, "Time to " + (held ? "decision" : "text"), delay.toFixed(2) + " s", "From the detected end of speech until the player showed this result.");
     }
     const reasons = {short:"too brief", other:"voice mismatch", uncertain:"uncertain voice",
-      timeout:"check timed out", playback:"playback", busy:"checker busy", overlap:"overlapping voices"};
+      timeout:"check timed out", playback:"playback", busy:"checker busy", overlap:"overlapping voices", competing_voice:"competing voice", shutdown:"worker stopped", flush_budget:"deadline reached"};
     for (const span of turn.speaker?.filtered_spans || []) {
       fact(facts, "Filtered audio", (span.start_ms/1000).toFixed(2) + "–" + (span.end_ms/1000).toFixed(2) +
         " s · " + (reasons[span.reason] || "check unavailable"),
-        "This interval was muted before transcription. Times are from the start of the session.");
+        "This interval was excluded from the final decoder input. Times are from the start of the session.");
     }
     speakerFacts(facts, turn.speaker);
+    if (turn.speaker && adaptive) {
+      const verified = turn.speaker.accepted && turn.speaker.reference_ready && turn.speaker.voice_match;
+      fact(facts, "Speaker permission", verified ? "Verified" : "Withheld");
+      if (Number.isFinite(turn.processed_through_s) && Number.isFinite(turn.last_speech_s)) {
+        fact(facts, "Audio received after speech", Math.round(1000 * Math.max(0,
+          turn.processed_through_s - turn.last_speech_s)) + " ms",
+          "Capture time from detected speech end to the packet containing the decision.");
+      }
+    }
     if (facts.children.length) row.append(details);
     if (s.observe && !held) {
       s.checkRows.set(turn.id, {caption: observationCaption, facts, started: performance.now()});
@@ -512,6 +531,8 @@
 
   function speakerResult(speaker) {
     const labels = {
+      target_selection_required: "Multiple possible callers. Restart with the intended caller alone.",
+      reference_pending_match: "Voice profile ready. Waiting for an independent reply.",
       verification_pending: "The voice check was not ready when this reply ended.",
       verification_unavailable: "The voice check could not finish. Try Direct microphone mode.",
       insufficient_voice_evidence: "Not enough voice evidence to verify this reply. Try Direct microphone mode.",
