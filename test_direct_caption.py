@@ -5,6 +5,26 @@ from playback.speech_check import CallerIdentity
 
 
 class DirectTests(unittest.TestCase):
+    def test_draft_works_during_locked_verification_without_permission(self):
+        from time import monotonic
+        from playback.live_server import Engine, ClientError
+        engine = Engine()
+        engine.owner = "mic"
+        engine.touched = monotonic()
+        engine.draft = Mock()
+        engine.draft.feed.return_value = {"rows": [{"start": 0, "text": "hello"}]}
+        with engine.lock:
+            with self.assertRaises(ClientError):
+                engine.request("draft", "other", 0, b"ab", None)
+            for _ in range(2):
+                result = engine.request("draft", "mic", 0, b"ab", None)
+                self.assertEqual(result["rows"][0]["text"], "hello")
+        engine.draft.feed.assert_called_once()
+        self.assertFalse(engine.receipts)
+        self.assertEqual(engine.sequence, 0)
+        engine.clear()
+        self.assertIsNone(engine.draft)
+
     def test_raw_onset_and_bounded_release(self):
         from playback.direct_caption import Draft, LIMIT, PACKET
         asr = Mock()

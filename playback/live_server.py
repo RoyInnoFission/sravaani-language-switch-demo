@@ -31,6 +31,8 @@ class ClientError(Exception):
 class Engine:
     def __init__(self):
         self.lock = threading.Lock()
+        self.draft_lock = threading.Lock()
+        self.draft_state_lock = threading.Lock()
         self.strict = os.getenv("SRAVAANI_TARGET_ONLY") == "on"
         self.adaptive = not self.strict and os.getenv("SRAVAANI_ADAPTIVE_CALLER") == "on"
         self.receipts = {}
@@ -132,16 +134,40 @@ class Engine:
         if self.voice_check:
             self.voice_check.close()
             self.voice_check = None
-        self.owner = None
+        with self.draft_state_lock:
+            self.draft = self.draft_last = None
+            self.draft_seq = 0
+            self.owner = None
         self.stream = None
         self.sequence = 0
         self.last = None
         self.touched = 0
         self.playback_seen = False
 
+    def draft_request(self, action, owner, seq, data):
+        # Independent of the turn lock, speaker workers, receipts and events.
+        with self.draft_lock:
+            draft = self.draft
+            if not owner or owner != self.owner or draft is None or time.monotonic()-self.touched > 90:
+                raise ClientError(409, "No active microphone draft.")
+            if self.draft_last and self.draft_last[:2] == (seq, action):
+                return self.draft_last[2]
+            if seq != self.draft_seq or seq < 0:
+                raise ClientError(409, "Draft sequence interrupted.")
+            final = action == "draft-end"
+            result = draft.feed(data, final)
+            with self.draft_state_lock:
+                if self.draft is not draft or self.owner != owner:
+                    raise ClientError(409, "Microphone session changed.")
+                self.draft_last = (seq, action, result)
+                self.draft_seq = -1 if final else seq+1
+            return result
+
     def request(self, action, owner, seq, data, lang, observe=False, detect_language=True,
                 speaker_test=None, guard=False, browser_preview=False, during_playback=False,
                 isolate_caller=False, endpoint_context=None):
+        if action in ("draft", "draft-end"):
+            return self.draft_request(action, owner, seq, data)
         if action == "speech-check":
             check = self.voice_check
             return {"checks": check.snapshot() if check and check.owner == owner else []}
@@ -199,6 +225,9 @@ class Engine:
                                                  endpoint_context=endpoint_context)
                     else:
                         self.stream = MicrophoneStream(self.model, lang)
+                    if browser_preview and guard and self.adaptive and os.getenv("SRAVAANI_CALLER_FOCUS") == "on":
+                        from playback.direct_caption import Draft
+                        self.draft = Draft(self.model.asr)
                     self.owner = owner
                 self.touched = time.monotonic()
                 return {"ready": True, "setup_required": self.strict, "events_url": f"/api/events?id={owner}" if self.asr_events else None}
@@ -322,7 +351,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.valid_host() or self.headers.get("Origin") != "http://" + self.server.authority:
             return self.send_json(403, {"error": "Open the microphone in the local player."})
         if self.path not in {"/api/enroll", "/api/prepare", "/api/start", "/api/audio", "/api/finish", "/api/release",
-                             "/api/dialogue", "/api/speech-check"}:
+                             "/api/dialogue", "/api/speech-check", "/api/draft", "/api/draft-end"}:
             return self.send_json(404, {})
         action = self.path.rsplit("/", 1)[-1]
         try:
@@ -337,7 +366,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.connection.settimeout(15)
                 payload = json.loads(self.rfile.read(size))
                 return self.send_json(200, self.server.engine.dialogue(owner, seq, payload))
-            if not 0 <= size <= (256000 if action == "enroll" else 128000) or size % 2 or (action not in ("audio", "enroll") and size):
+            if action in ("draft", "draft-end") and size > 15360:
+                raise ClientError(400, "Draft packet too long.")
+            if not 0 <= size <= (256000 if action == "enroll" else 128000) or size % 2 or (action not in ("audio", "enroll", "draft", "draft-end") and size):
                 raise ClientError(400, "Invalid audio chunk.")
             self.connection.settimeout(15)
             data = self.rfile.read(size)
