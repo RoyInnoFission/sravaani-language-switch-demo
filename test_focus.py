@@ -175,6 +175,15 @@ class FocusTests(unittest.TestCase):
         activity = ProbeActivity(((0, 15000),), ((15000, 16000),))
         self.assertFalse(gate.clean(.04, .95, (0., False, activity)))
 
+    def test_final_flush_checks_later_speech_without_releasing_mixture(self):
+        gate = self.gate()
+        gate.check_track.side_effect = [ValueError("mixed"), None]
+        gate.guard.checks.inspect_async.side_effect = [done(self.probe(s)) for s in (1, .8, 1, .8)]
+        x = np.full(48000, 555, "<i2").tobytes()
+        out = gate.feed(x+x, vad, 1, True)
+        self.assertEqual(out, bytes(len(x))+x)
+        self.assertEqual(gate.cursor, 96000)
+
     def test_live_veto_after_four_seconds(self):
         gate = self.gate()
         job = Future()

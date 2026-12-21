@@ -18,6 +18,7 @@ class OpeningBuffer:
         self.job = self.started = None
         self.rechecked = False
         self.paused = False
+        self.short_end = 0
 
     def clear(self):
         if self.job is not None:
@@ -59,6 +60,7 @@ class OpeningBuffer:
         if b-a < 3*RATE and not (stopped or exhausted):
             return False
         if b-a < RATE*1.5:
+            self.short_end = b
             # Keep the first word while waiting for another independent crop.
             # Never skip an intervening voice or treat the gap as verified.
             following = [r for r in regions if r["start"] >= b]
@@ -193,7 +195,10 @@ class FocusGate(AdaptiveGate):
         from playback.voice_fusion import VoicePrint
         if self.onset_hint is None and buf.results and isinstance(buf.results[0][0], VoicePrint):
             self.onset_hint = buf.results[0][0]
-        tail = buf.unexamined() if stage != "capture" else b""
+        if stage == "speech_duration" and buf.short_end:
+            tail = bytes(buf.data[2*buf.short_end:])
+        else:
+            tail = buf.unexamined() if stage != "capture" else b""
         consumed = total-len(tail)
         self.cursor = self.leading = self.leading+consumed//2
         self.track_checked = False
@@ -224,6 +229,12 @@ class FocusGate(AdaptiveGate):
                 del buf.data[:2*drop]
                 return bytes(2*drop)
             stage = "speech_duration"
+            if final and self.failures and not buf.ranges and not vad(np.frombuffer(bytes(buf.data), "<i2")):
+                self.capture = None
+                self.cursor = self.leading+total//2
+                self.focus_error = "unclear"
+                buf.clear()
+                return bytes(total)
             if not buf.plan(vad, final):
                 return b""
             stage = "voice_analysis"
@@ -248,6 +259,10 @@ class FocusGate(AdaptiveGate):
                                      reason="timeout" if isinstance(exc, TimeoutError) else error)
             if not final:
                 return self.continue_listening(buf, stage, total)
+            if (stage != "capture" and buf.ranges and not buf.rechecked
+                    and len(buf.data)-2*buf.ranges[-1][1] >= 3*RATE):
+                masked = self.continue_listening(buf, stage, total)
+                return masked+self.feed(b"", vad, turn, True)
             self.focus_error = error
             self.capture = None
             buf.clear()

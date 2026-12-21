@@ -193,3 +193,5 @@ utterance therefore retained its onset but was not completely preserved.
 3. Preserve the exact suffix received during asynchronous inspection. All 17 focus tests passed.
 
 4. Replaced click-based reset with continuous analysis. Both clean crops must strongly agree after a hold and match the first available opening embedding. It can veto a mismatch but never seeds a trusted profile. All 16 focus tests passed.
+
+5. Initial flush test exposed reanalysis of an already inspected tail. Excluded refined windows. All 17 focus tests then passed including final mixed-prefix masking.
