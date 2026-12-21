@@ -134,6 +134,28 @@ class RetryTests(unittest.TestCase):
         gate.filtered.append((10000, 16000, "competing_voice"))
         self.assertEqual(gate.revise_endpoint(8000, 24000, 24000), 24000)
 
+    def test_channel_permutations_do_not_change_selected_identity(self):
+        from itertools import permutations
+        from playback.separate import select
+        rows = ((.1, .1), (.36, .4), (.1, .17))
+        for order in permutations(rows):
+            self.assertEqual(order[select(order)], rows[1])
+        self.assertIsNone(select([[.01, .01], [.21, .21], [.05, .05]]))
+
+    def test_capture_silence_ignores_gate_mask(self):
+        from playback.turn_routing import TurnStream
+        from detector import LANGUAGES
+        gate = self.gate()
+        gate.guard.checks.inspect_async.return_value = None
+        model = Mock(languages=LANGUAGES)
+        model.speech_regions.side_effect = lambda x: [dict(start=0, end=len(x))] if np.any(x) else []
+        stream = TurnStream(model, speaker_guard=gate.guard)
+        stream.speech_regions = model.speech_regions
+        result = stream.feed(np.full(16000, 500, "<i2").tobytes(), final=True)
+        self.assertEqual(result["silence"]["total"], 0)
+        self.assertEqual(result["speaker_timing"]["uncertain_ms"], 1000)
+        self.assertFalse(result["turns"])
+
     def test_extracted_speech_cannot_train(self):
         gate = self.gate()
         gate.guard.turn = 4

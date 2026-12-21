@@ -677,6 +677,14 @@ class TurnStream(Stream):
                     RATE <= gap < wait or (
                         protected_tail is not None and 0 < protected_tail - previous <= RATE//2
                         and protected_tail < stop_sample <= protected_until))
+                gate = getattr(self.speaker_guard, "gate", None)
+                if (index < len(regions) and gap >= wait and getattr(gate, "adaptive", False) is True
+                        and gate.wideband and gate.guard.identity.reference is not None
+                        and gate.revise_endpoint(previous, previous+wait, stop_sample) is None):
+                    # Bridge only onto an independently matched caller span.
+                    resumed = any(a <= stop_sample < b and not enrolling and len(e) <= 6
+                                  and gate.matches_caller(e[0], e[3])
+                                  for a, b, e, enrolling in gate.matches)
                 if resumed:
                     self.continued_until = stop_sample + 2 * VAD_FRAME
                 if gap >= wait and not resumed:
@@ -1150,6 +1158,12 @@ class TurnStream(Stream):
                         probe_regions.append(region)
                     self.speaker_guard.observe(self.turn_id, source, probe_regions, self.base)
                 previous, boundary = self.pause_boundary(pcm, regions)
+                if (boundary is not None and not final and len(pcm) < BLOCK_SAMPLES
+                        and getattr(gate, "adaptive", False) is True and gate.wideband
+                        and not any(self.base+r["start"] >= boundary for r in regions)):
+                    # An inconclusive cut is decoder inactivity, not necessarily
+                    # a pause. Allow one bounded revision before finalizing.
+                    boundary = gate.revise_endpoint(previous, boundary, self.base+len(pcm))
                 reason = "pause" if boundary is not None else "stop"
                 if change and (boundary is None or change[1] < boundary):
                     previous, boundary = change
