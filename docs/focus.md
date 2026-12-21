@@ -35,3 +35,31 @@ bystander captions or permission, and no loss in exact first words. The
 matched multilingual controls must not gain errors in ordinary mode.
 A user-selected solo opening is required for the multi-person test. A mono
 microphone cannot tell which unknown person is intended on its own.
+
+## 3–5. Buffering, selection and short speech
+
+OpeningBuffer holds up to 7 seconds of original PCM. Two non-overlapping probes
+share the worker and a two-second deadline. The first 15 buffer/retry tests
+passed. FocusGate requires cross-encoder agreement before returning any
+opening audio. Enrollment crops are caption-only and grant no permission.
+Thirty-six enrollment/adaptive tests passed. Clean opening speech seeds
+existing Sortformer and VoxLock preparation. Confirmed overlap routes away
+from unmodified speech. A short reply cannot pass on opening evidence alone.
+Sixty gate, turn, short reply and overlap tests passed.
+
+## 6. Initial comparative run
+
+The initial focused stream produced 8/30 errors, 1 deletion, 2 exact first
+words, 0 lost caller replies and no bystander output in 2 trials. Two anchors
+were ready before the first bystander. The unchanged, preassigned reference
+panel regressed to 55/153 errors and 21 deletions with strict rejection of
+all supplemental captions. No other clip passed in 34 attempts.
+Malda automatic streaming, every 400th Bengali example, regressed to 52/150
+errors with two empty openings versus 42/150 with zero blank in ordinary
+mode. One pair scored .308, another had 44% estimated overlap in its second
+window. A fixed three-second cut also split continuous phrases.
+These are failed experiments. The 2-speaker development and 3-speaker
+held-out calibration in benchmarks.fusion_ablation again yielded 17/68
+wideband impostor accepts and 3/34 genuine rejects for fixed single-pair
+fusion at the development cutoff, with approximate EER 14.71%. No tested
+alternative met the 1% held-out cap. No deployment cutoffs changed.
