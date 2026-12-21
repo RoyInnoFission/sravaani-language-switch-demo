@@ -17,6 +17,7 @@ class AdaptiveGate(SegmentGate):
         self.filtered = deque(maxlen=96)
         self.last_mismatch = None
         self.supporting_turns = deque(maxlen=3)
+        self.voice_examples = deque(maxlen=6)
         self.vad_tail = np.empty(0, dtype="<i2")
         identity = guard.identity
         self.opening = not identity.opening_used and identity.reference is None and identity.provisional is None
@@ -156,6 +157,8 @@ class AdaptiveGate(SegmentGate):
         identity = self.guard.identity
         prior = identity.provisional
         n = identity.anchor_lengths[0]
+        if self.wideband and length < self.minimum:
+            return self.opening_match(vector, length)
         if self.supports(prior, vector, min(n, length)):
             return True
         if not self.wideband or length < RATE//2 or self.guard.during_playback:
@@ -192,13 +195,53 @@ class AdaptiveGate(SegmentGate):
             self.supporting_turns.append((self.guard.turn, best[0], best[3]))
         return False
 
+    def opening_match(self, vector, length):
+        """Strong agreement with the original voice can recover a local caption."""
+        identity = self.guard.identity
+        first = identity.reference if identity.reference is not None else identity.provisional
+        if (not self.wideband or self.guard.during_playback or first is None
+                or not isinstance(vector, VoicePrint) or vector.telephone or length < RATE//5):
+            return False
+        # A short acknowledgement needs stronger evidence than a full phrase.
+        threshold = .52 if min(length, identity.anchor_lengths[0]) < self.minimum else .45
+        return (float(first.joint @ vector.joint) >= threshold
+                and float(first.original @ vector.original) >= .30
+                and float(first.joint[192:] @ vector.joint[192:]) >= .6 * .35)
+
+    def learn_reply(self, evidence):
+        """Keep at most one trusted voice example per independently verified reply."""
+        identity = self.guard.identity
+        if not self.wideband or self.guard.during_playback or self.guard.turn is None:
+            return
+        if any(turn == self.guard.turn for turn, _ in self.voice_examples):
+            return
+        eligible = [e for e in evidence if e[3] >= RATE//2 and e[1] < .05 and e[2] >= .7
+                    and not any(e[4:6])
+                    and all(self.supports(a, e[0], e[3], strong=True)
+                            for a in (identity.reference, identity.confirmation))]
+        if eligible:
+            self.voice_examples.append((self.guard.turn, max(eligible, key=lambda e: e[3])[0]))
+
+    def caption_match(self, vector, length):
+        if self.opening_match(vector, length):
+            return "opening_match"
+        identity = self.guard.identity
+        if (self.wideband and not self.guard.during_playback and length >= RATE//2
+                and isinstance(vector, VoicePrint) and not vector.telephone
+                and self.supports(identity.reference, vector, length)
+                and sum(self.supports(a, vector, length, strong=True)
+                        for _, a in self.voice_examples) >= 2):
+            return "profile_match"
+        return None
+
     def evaluate(self, vector, length, clean, voice):
         identity = self.guard.identity
         if self.guard.during_playback and (identity.reference is None or not getattr(self.guard, "echo_controlled", False)):
             return False, "playback"
         if not clean or not isinstance(vector, VoicePrint) or vector.telephone == self.wideband:
             return False, "uncertain"
-        if length < self.minimum and (identity.reference is None or voice < .6):
+        if length < self.minimum and (voice < .6 or
+                (identity.reference is None and not self.opening_match(vector, length))):
             return False, "short"
         if identity.reference is None:
             prior = identity.provisional
@@ -207,9 +250,14 @@ class AdaptiveGate(SegmentGate):
             ok = self.provisional_support(vector, length)
         else:
             ok = self.matches_caller(vector, length)
+            # Never carry a bystander's veto across clear opening-speaker evidence.
+            if voice >= .6 and self.opening_match(vector, length):
+                self.last_mismatch = None
+                return True, "match" if ok else "opening_match"
+            recovery = self.caption_match(vector, length) if not ok and voice >= .6 else None
             # A continuous run of a different voice can briefly resemble
             # the caller. Compare this exact probe to its recent neighbor.
-            if self.wideband and self.last_mismatch and ok:
+            if self.wideband and self.last_mismatch and (ok or recovery):
                 end, other = self.last_mismatch
                 if 0 <= self.cursor-end < RATE//5:
                     similarity = float(other.joint @ vector.joint)
@@ -219,6 +267,8 @@ class AdaptiveGate(SegmentGate):
                         return False, "other"
             if self.wideband:
                 self.last_mismatch = None
+                if recovery:
+                    return True, recovery
                 if not ok and length >= RATE//2 and sum(
                         float(a.joint @ vector.joint) for a in (identity.reference, identity.confirmation))/2 < .20:
                     self.last_mismatch = (self.cursor+length, vector)
@@ -261,6 +311,14 @@ class AdaptiveGate(SegmentGate):
         if accepted and ready:
             accepted = all(self.matches_caller(e[0], e[3]) for e in evidence)
             status = "caller_match" if accepted else "unverified_speaker"
+            if accepted and has_transcript:
+                self.learn_reply(evidence)
+            elif not accepted:
+                recovered = [self.caption_match(e[0], e[3]) if e[2] >= .6 else None
+                             for e in evidence if not self.matches_caller(e[0], e[3])]
+                if recovered and all(recovered):
+                    # Local caption only. Never train on a recovered reply.
+                    accepted, ready, status = True, False, recovered[0]
         elif accepted:
             status = "learning_caller"
             self.collect_opening()
@@ -282,6 +340,7 @@ class AdaptiveGate(SegmentGate):
                     status = "unverified_speaker"
                 elif identity.provisional_turn != (self.session, self.guard.turn):
                     candidates = [e for e in evidence if e[2] >= .6 and e[1] < .08
+                                  and min(n, e[3]) >= self.minimum
                                   and max(n, e[3]) >= RATE//2
                                   and self.supports(prior, e[0], min(n, e[3]), strong=True)]
                     if not candidates and self.corroborate_turns(evidence):
@@ -304,4 +363,5 @@ class AdaptiveGate(SegmentGate):
             status, accepted = "no_transcript", False
         return dict(accepted=accepted, status=status, voice_match=accepted and ready,
                     reference_ready=identity.reference is not None, caller_isolation=self.guard.isolation_status,
+                    learned_examples=len(self.voice_examples),
                     probe_ms=[e[3]//16 for e in evidence])

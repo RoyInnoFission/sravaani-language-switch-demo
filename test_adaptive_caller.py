@@ -55,6 +55,52 @@ class AdaptiveTests(unittest.TestCase):
             self.assertIs(g.identity.provisional, first)
         self.assertFalse(self.decide(g, 8, sample(.02, .02, axis=2, telephone=False))["accepted"])
 
+    def test_first_quarter_second_can_anchor_without_waiting(self):
+        g = self.guard()
+        voice = sample(1, 1, telephone=False)
+        job = Future()
+        job.set_result((voice, 0., .95, 0., False, None))
+        g.checks.inspect_async.return_value = job
+        pcm = np.ones(4000, dtype="<i2")
+        g.turn = 1
+        g.gate.observe_opening(pcm, [dict(start=0, end=len(pcm))], 0, final=True)
+        self.assertTrue(g.gate.finish_opening(True)["accepted"])
+        self.assertIs(g.identity.provisional, voice)
+        self.assertTrue(g.gate.evaluate(voice, 4000, True, .95)[0])
+        self.assertFalse(self.decide(g, 2, voice)["voice_match"])
+        self.assertTrue(self.decide(g, 3, voice)["voice_match"])
+
+    def test_return_after_crowd_and_continuous_caller_learning(self):
+        g = self.guard()
+        g.gate.opening = False
+        first = g.identity.reference = sample(1, 1, telephone=False)
+        second = g.identity.confirmation = sample(.45, .45, axis=2, telephone=False)
+        learned = sample(.81, .81, telephone=False)
+        phrase = sample(.30, .30, telephone=False)
+        self.assertFalse(g.gate.evaluate(phrase, 16000, True, .95)[0])
+        for turn in range(3, 12):
+            self.assertTrue(self.decide(g, turn, learned)["voice_match"])
+        self.assertEqual(len(g.gate.voice_examples), 6)
+        for _ in range(12):
+            self.assertFalse(g.gate.evaluate(sample(.01, .01, axis=3, telephone=False),
+                                             16000, True, .95)[0])
+            g.gate.cursor += 16000
+        returning = sample(.49, .49, axis=2, telephone=False)
+        returning.original[2] *= -1
+        returning.joint[2] *= -1
+        returning.joint[194] *= -1
+        for turn, vector, reason in [(12, phrase, "profile_match"),
+                                     (13, returning, "opening_match")]:
+            self.assertEqual(g.gate.evaluate(vector, 16000, True, .95), (True, reason))
+            result = self.decide(g, turn, vector)
+            self.assertTrue(result["accepted"])
+            self.assertFalse(result["voice_match"])
+            self.assertEqual(g.gate.voice_examples[-1][0], 11)
+        self.assertIs(g.identity.reference, first)
+        self.assertIs(g.identity.confirmation, second)
+        self.assertFalse(g.gate.evaluate(first, 16000, False, .95)[0])
+        self.assertTrue(self.decide(g, 14, first)["voice_match"])
+
     def test_confirmed_short_word_still_requires_both_anchors(self):
         g = self.guard()
         a = sample(1, 1, telephone=False)

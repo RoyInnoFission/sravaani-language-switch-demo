@@ -224,7 +224,8 @@ class SegmentGate:
             future = None
             reason = "short"
             minimum = self.minimum if self.wideband or self.adaptive else RATE * (.60 if enrolling else .44)
-            if self.adaptive and self.wideband and not enrolling and not self.guard.during_playback:
+            if (self.adaptive and self.wideband and not self.guard.during_playback
+                    and (not enrolling or self.guard.identity.provisional is not None)):
                 minimum = RATE//5
             if length >= minimum:
                 reason = "flush_budget"
@@ -406,14 +407,15 @@ class SegmentGate:
             self.opening_pause = True
         if self.first_job or self.opening_pause or self.guard.during_playback:
             return
+        minimum = RATE//5 if self.adaptive and self.wideband else self.minimum
         region = next((r for r in regions if not r.get("tentative")
-                       and r["end"]-r["start"] >= self.minimum), None)
+                       and r["end"]-r["start"] >= minimum), None)
         if region is None:
             return
         start = region["start"]
         end = min(region["end"], len(pcm), start + self.opening_samples)
         length = end - start
-        if length < self.minimum:
+        if length < minimum:
             return
         if not final and length < self.opening_samples and len(pcm) - end < RATE//8:
             return

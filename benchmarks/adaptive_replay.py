@@ -15,7 +15,7 @@ def clip(path):
         return f.readframes(f.getnframes())
 
 
-def replay(port, clips, timings, expected=None):
+def replay(port, clips, timings, expected=None, gap_ms=5000):
     origin = f"http://127.0.0.1:{port}"
     owner = str(uuid4())
     seq = 0
@@ -34,10 +34,10 @@ def replay(port, clips, timings, expected=None):
     try:
         assert not post("start").get("setup_required")
         for label, path in clips:
-            pcm = clip(path)
+            pcm = path if isinstance(path, bytes) else clip(path)
             start_time = perf_counter()
             intervals.append((label, sent/32000, (sent+len(pcm))/32000))
-            data = pcm + bytes(160000)  # Exceed the longest unfinished-thought pause.
+            data = pcm + bytes(gap_ms * 32)
             for offset in range(0, len(data), 5120):
                 chunk = data[offset:offset+5120]
                 before = perf_counter()
@@ -70,9 +70,24 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=18271)
     parser.add_argument("--long-bengali", action="store_true")
+    parser.add_argument("--interruptions", action="store_true")
     args = parser.parse_args()
     root = Path(".local-demo/gold-eval-2026-12-18/cases")
     timings = dict(packet=[], replay_to_final=[])
+    if args.interruptions:
+        root = Path(".local-demo/multispeaker-holdout")
+        a, b, c = [[clip(p) for p in sorted(root.glob(f"*-{s}-*.wav"))]
+                   for s in ("647", "834", "725")]
+        x, y = [np.frombuffer(p, "<i2").astype(np.int32) for p in (b[1], c[1])]
+        size = min(len(x), len(y), 48000)
+        crowd = ((x[:size]+y[:size])//2).astype("<i2").tobytes()
+        sequence = [("opening", a[0]), ("other A", b[0]), ("other B", c[0]),
+                    ("crowd", crowd), ("return", a[2]), ("caller", a[1]),
+                    ("crowd again", crowd), ("other A again", b[2]),
+                    ("return again", a[0]), ("last", a[2])]
+        replay(args.port, sequence, timings,
+               expected=[True, False, False, False, True, True, False, False, True, True], gap_ms=1200)
+        return
     if args.long_bengali:
         root = Path(".local-demo/multispeaker-holdout")
         a, b = [sorted(root.glob(f"*-{s}-*.wav")) for s in ("647", "834")]

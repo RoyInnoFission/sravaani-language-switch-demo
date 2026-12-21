@@ -281,3 +281,27 @@ on the second caller reply. Synthetic vector tests separately cover a
 prolonged provisional state and recovery using a third reply. This is a
 continuity regression check with pauses, not an independent office-noise
 accuracy estimate or a word-level Bengali evaluation.
+
+### Opening voice and continuing learning
+
+The adaptive microphone starts decoding immediately. The first usable
+speech region can supply an opening voice sample from 200 ms onward.
+The opening transcript is provisional. A sample shorter than 320 ms
+needs corroboration from two further replies before verification.
+A mixed, missing or unusable first sample cannot reliably identify the
+caller. Language selection does not change the speaker reference.
+
+After confirmation, keep the opening and confirmation vectors fixed.
+Store up to six recent examples, one per verified reply with strong
+support from both references and clean activity. The speaker metadata
+reports the current count as learned_examples. A strong opening match
+or agreement with the opening plus two trusted examples can restore a
+caption when the usual comparison fails. Such replies remain provisional,
+cannot authorize assistant actions and cannot train the voice profile.
+The microphone-only changes use the existing ECAPA and WeSpeaker models.
+
+Run python -m benchmarks.adaptive_replay --port 18272 --interruptions
+with the local Kathbath fixtures. The replay uses two different competing
+speakers and a mixture of their voices, separated by 1.2-second gaps.
+It checks for nonempty caller turns and missing background turns. It
+does not measure word accuracy or simultaneous caller and crowd speech.
