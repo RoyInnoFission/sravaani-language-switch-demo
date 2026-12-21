@@ -24,3 +24,5 @@
 2. A deterministic 160 ms packet reached the older decoder byte for byte. Focus held the same packet for enrollment. One comparison test passed.
 
 3. Kept independent raw audio decoding and the filter report available without enabling blocking focus enrollment. Five direct tests passed.
+
+4. The new --classic-mic launch option selects the original AdaptiveGate with the checked model stack. Other launch options remain available. Opening audio is provisional and may include other people. Six tests passed.

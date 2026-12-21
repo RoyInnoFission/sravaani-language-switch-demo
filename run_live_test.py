@@ -11,6 +11,8 @@ ROOT = Path(__file__).resolve().parent
 
 def build_page(destination, port):
     here = ROOT / "playback"
+    classic = os.getenv("SRAVAANI_CLASSIC_MIC") == "on"
+    direct = classic or os.getenv("SRAVAANI_CALLER_FOCUS") == "on"
     # The replay view is disabled in this microphone-only build.
     helpers = """
 const el=id=>document.getElementById(id);
@@ -27,7 +29,7 @@ el("replayMode").title="Saved recordings are not included in this microphone tes
     for token, value in {
         "__PLAYER_STYLES__": (here / "player.css").read_text("utf8"),
         "__PLAYER_SCRIPT__": helpers,
-        "__DIALOGUE_SCRIPT__": ("" if os.getenv("SRAVAANI_CALLER_FOCUS") == "on"
+        "__DIALOGUE_SCRIPT__": ("" if direct
                                 else (here / "dialogue.js").read_text("utf8")),
         "__MIC_SCRIPT__": (here / "mic.js").read_text("utf8"),
         "__RECORDINGS__": "[]",
@@ -49,7 +51,7 @@ el("replayMode").title="Saved recordings are not included in this microphone tes
         text = text.replace('<option value="original">Conversation preview',
                             '<option value="original" selected>Conversation preview')
         text = text.replace('<form id="dialogueForm"', '<form id="dialogueForm" data-first-reply="on"')
-    if os.getenv("SRAVAANI_CALLER_FOCUS") == "on":
+    if direct:
         text = text.replace('data-adaptive="on"', 'data-adaptive="on" data-focus="on"')
         # Direct start always uses guard. Keep the existing client bindings.
         text = re.sub(r'<label for="micSpeechCheck">.*?</select>\s*<p id="micModeHelp".*?</p>',
@@ -58,6 +60,8 @@ el("replayMode").title="Saved recordings are not included in this microphone tes
         text = re.sub(r'<details class="panel live-disclosure">\s*<summary><span>Conversation preview</span>.*?</details>',
                       '<form id="dialogueForm" data-adaptive="on" data-focus="on" hidden></form>',
                       text, count=1, flags=re.S)
+        if classic:
+            text = text.replace('data-focus="on"', 'data-focus="on" data-classic="on"')
         text = text.replace("Words appear as you speak and may change. Finished replies appear below, newest first.",
                             "Live words can include nearby voices. Speaker-checked replies appear separately below.")
         text = text.replace('id="micDraftStatus">Checking who spoke', 'id="micDraftStatus">Unverified · local only')
@@ -77,17 +81,21 @@ def main():
     parser.add_argument("--port", type=int, default=18249)
     parser.add_argument("--open", action="store_true")
     parser.add_argument("--target-only", action="store_true")
-    parser.add_argument("--caller-focus", action="store_true",
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--classic-mic", action="store_true",
+                       help="Use adaptive first replies with a provisional onset preview.")
+    modes.add_argument("--caller-focus", action="store_true",
                         help="Start directly with continuous caller filtering.")
     parser.add_argument("--parallel-ctc", action="store_true",
                         help="Experimentally decode private microphone spans while checking the speaker.")
     parser.add_argument("--checked", action="store_true",
                         help="Require the tested microphone model set and warm the separation stack.")
     args = parser.parse_args()
-    if args.caller_focus and (args.target_only or os.getenv("SRAVAANI_TARGET_ONLY") == "on"):
+    if (args.caller_focus or args.classic_mic) and (args.target_only or os.getenv("SRAVAANI_TARGET_ONLY") == "on"):
         parser.error("Caller focus requires the adaptive microphone.")
     os.environ["SRAVAANI_CALLER_FOCUS"] = "on" if args.caller_focus else "off"
-    if args.caller_focus:
+    os.environ["SRAVAANI_CLASSIC_MIC"] = "on" if args.classic_mic else "off"
+    if args.caller_focus or args.classic_mic:
         args.checked = True
     if args.checked:
         if (args.target_only or os.getenv("SRAVAANI_TARGET_ONLY") == "on"
