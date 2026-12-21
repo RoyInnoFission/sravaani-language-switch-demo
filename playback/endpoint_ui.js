@@ -47,6 +47,7 @@ function endpointLab($,getSaved,isBusy){
     general:"Balance acoustic completion with open clauses, time expressions and repairs."
   };
   function explain(){
+    if($("integratedPanel"))return;
     const g=$("trial").value==="6G";
     $("epPolicy").hidden=!g;
     $("epPolicy").textContent=g?"G · "+hypotheses[$("expected").value]:"";
@@ -151,6 +152,7 @@ function endpointLab($,getSaved,isBusy){
     $("epPlay").disabled=isBusy()||!session||getSaved()?.id!==session.pair;
     $("epUndo").disabled=!session?.marks.length;
     $("epMark").disabled=!total;
+    session?.plot?.(cursor,total);
   }
   function stop(){
     cancelAnimationFrame(tick);
@@ -162,11 +164,13 @@ function endpointLab($,getSaved,isBusy){
     const take=getSaved();
     if(!take||isBusy()||take.id!==session?.pair)return;
     if(cursor>=take.samples)cursor=0;
+    const extracted=session?.listenExtracted?.();
+    if(extracted)cursor=Math.max(cursor,session.activation);
     const ac=audio=new AudioContext(),offset=cursor;
     try{
       await ac.resume();if(ac!==audio)return;
       const b=ac.createBuffer(1,take.samples,16000),f=b.getChannelData(0);
-      let i=0;for(const block of take.blocks)for(const x of block)f[i++]=x/32768;
+      let i=0;for(const block of (extracted?[session.isolated.subarray(0,take.samples)]:take.blocks))for(const x of block)f[i++]=x/32768;
       const player=ac.createBufferSource();player.buffer=b;player.connect(ac.destination);
       const origin=ac.currentTime;player.start(origin,offset/16000);
       $("epPlay").textContent="Pause";
@@ -195,6 +199,7 @@ function endpointLab($,getSaved,isBusy){
       s.ratings=new Map();s.marks=take?.marks||[];s.speech=[];s.points=[];
       s.kind=$("expected").value;
     }
+    $("integratedPanel")?.dispatchEvent(new Event("resetTake"));
     $("epWhy").textContent="";$("epWhy").classList.remove("epEmpty");explain();
     $("epLog").replaceChildren();$("epStats").replaceChildren();draw();
   }
@@ -211,7 +216,7 @@ function endpointLab($,getSaved,isBusy){
       if(e.type==="end"){
         s.end=e;
         $("epWhy").classList.toggle("epEmpty",!!e.empty);
-        $("epWhy").textContent=s.options.endpoint[0]+" · "+types[e.context]+" · "+
+        $("epWhy").textContent=(s.options.integrated?.[0]||s.options.endpoint[0])+" · "+types[e.context]+" · "+
           (e.forced?"Manual stop":e.reason+" selected "+ms(e.wait))+" · "+
           sec(e.at)+(e.empty?" · EMPTY · "+e.disposition:" · text returned")+
           (e.forced?"":" · "+(e.draft_flags?.join(", ")||"draft unavailable")+" · Smart "+(e.score?.toFixed(3)??"—"));

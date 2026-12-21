@@ -110,6 +110,7 @@ document.querySelector(".live-controls").insertAdjacentHTML("afterend",`
 <p class="labNote">Cosines compare the last completed probe with earlier enrollment anchors. 5A shows raw cosines averaged over two anchors. Expand a turn for both scores. A dash means no evidence. CPU uses 100% per logical core. Timing excludes assistant response.</p>
 </details>`);
 const endpoint=typeof endpointLab==="function"?endpointLab($,()=>saved,()=>!!current):null;
+const integrated=typeof integratedLab==="function"?integratedLab($,endpoint,()=>saved):null;
 const numeric=(x,d=0,unit="")=>Number.isFinite(x)?x.toFixed(d)+unit:"—";
 const status=(text,error=false)=>{$("micStatus").textContent=text;$("micStatus").dataset.error=error;};
 function preset(){
@@ -140,6 +141,7 @@ function intervals(){
 }
 function refresh(){
   if(endpoint){
+    if(integrated)return integrated.explain();
     endpoint.explain();
     $("plan").textContent="6B · "+$("trial").selectedOptions[0].textContent+" · speaker processing off";
     $("models").textContent="SraVaani 1.0 · Silero v6"+($("trial").value==="6B"?"":" · Smart Turn 3.2");
@@ -196,9 +198,9 @@ function lock(on){
 $("forget").onclick=()=>{saved=null;endpoint?.begin(null);$("trusted").value="";lock(false);};
 function config(s){
   if(endpoint){
-    const arm=$("trial").value[1],smart=arm!=="B";
+    const arm=integrated?"G":$("trial").value[1],smart=arm!=="B";
     if(smart&&!inventory.smart)throw Error("Smart Turn unavailable.");
-    return {endpoint:[arm,s.kind],mode:"C",context:"faq",language:true,speaker:"off",noise:"off",
+    return {...(integrated?integrated.config(s,intervals):{}),endpoint:[arm,s.kind],mode:"C",context:"faq",language:true,speaker:"off",noise:"off",
       smart,adaptive:smart,isolate:false,scenario:s.scenario,pair:s.pair,replay:s.replay,retain:s.keep,capture:s.capture};
   }
   if($("trial").value&&!inventory.smart)throw Error("Smart Turn unavailable for this experiment.");
@@ -250,7 +252,7 @@ function card(s,t){
   const held=t.held||!t.text;
   box.dataset.held=held;
   const title=held?"Held · provisional":"Final ASR";
-  box.append(node("strong",title+" · "+(s.options.endpoint?.[0]||s.options.mode)+" · "+t.end.toFixed(2)+" s"),
+  box.append(node("strong",title+" · "+(s.options.integrated?.[0]||s.options.endpoint?.[0]||s.options.mode)+" · "+t.end.toFixed(2)+" s"),
     node("p",t.text||"No final words"),node("small",[t.reason,t.speaker.status,t.language,
       ...(t.decoders||[])].filter(Boolean).join(" · "),"labNote"));
   if(s.options.ablation){
@@ -263,6 +265,7 @@ function card(s,t){
     const paths=t.waveform.map(r=>r.source+" "+r.start+"–"+r.end).join(", ");
     box.append(node("div",paths+(t.restored?" · matched original reread":"")+" · VAD to card "+numeric(t.clientDelay,0," ms"),"labNote"));
   }
+  integrated?.annotate(t,box);
   endpoint?.annotate(t,box);
   const form=node("details",undefined,"labReview labBox");
   const summary=node("summary","Rate this reply");
@@ -333,6 +336,7 @@ function paint(s,result){
         node("b",wall+" ms wall / "+cpu+" ms thread CPU"));$("metrics").append(div);
     }
   }
+  if(integrated)integrated.update(s,result);
   if(endpoint)endpoint.update(s,result);
   if(d.trial)diagnostics(s,result);
   for(const t of result.cards)card(s,t);
@@ -450,7 +454,8 @@ function add(s,data){
   s.queue.push(data);s.queued+=data.length;s.samples+=data.length;
   s.drift=performance.now()-s.origin-s.samples/16;
   $("micClock").textContent=(s.samples/rate).toFixed(2);
-  if(s.queued>rate*30)return cancel(s,"Processing backlog exceeded 30 seconds.");
+  if(integrated&&s.queued>rate*30)status("Processing is behind. All queued audio will drain before review.");
+  else if(s.queued>rate*30)return cancel(s,"Processing backlog exceeded 30 seconds.");
   if(!s.replay&&s.samples>=rate*180)stop(s);
   pump(s);
 }

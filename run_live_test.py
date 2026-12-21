@@ -8,7 +8,7 @@ import webbrowser
 ROOT = Path(__file__).resolve().parent
 
 
-def build_page(destination, port, *, lab=False, endpoint=False):
+def build_page(destination, port, *, lab=False, endpoint=False, integrated=False):
     here = ROOT / "playback"
     # The replay view is disabled in this microphone-only build.
     helpers = """
@@ -29,6 +29,8 @@ el("replayMode").title="Saved recordings are not included in this microphone tes
     if endpoint:
         helpers += (here / "endpoint_ui.js").read_text("utf8")
         text = text.replace("</style>", (here/"endpoint.css").read_text("utf8") + "</style>")
+    if integrated:
+        helpers += (here/"integrated_ui.js").read_text("utf8")
     for token, value in {
         "__PLAYER_STYLES__": (here / "player.css").read_text("utf8"),
         "__PLAYER_SCRIPT__": helpers,
@@ -49,7 +51,10 @@ def main():
     parser.add_argument("--open", action="store_true")
     parser.add_argument("--lab", action="store_true", help="Local experimental microphone laboratory")
     parser.add_argument("--endpoint",action="store_true",help="Phase 6B endpoint-only lab")
+    parser.add_argument("--integrated",action="store_true",help="Phase 7A local speaker and endpoint lab")
     args = parser.parse_args()
+    if args.integrated:
+        args.endpoint=True
     if args.endpoint:
         args.lab=True
     if args.lab:
@@ -71,11 +76,12 @@ def main():
         from playback.live_lab import LabServer, LabHandler, LabEngine
         Server, Handler, Engine = LabServer, LabHandler, LabEngine
         ls.PLAYER = ls.PLAYER.with_name(f"lab-{args.port}.html")
-    build_page(ls.PLAYER, args.port, lab=args.lab, endpoint=args.endpoint)
+    build_page(ls.PLAYER, args.port, lab=args.lab, endpoint=args.endpoint, integrated=args.integrated)
     with Server(("127.0.0.1", args.port), Handler) as server:
         server.authority = f"127.0.0.1:{args.port}"
         server.engine = Engine()
         server.engine.endpoint_only = args.endpoint
+        server.engine.integrated_only = args.integrated
         server.engine.model = TurnModel()
         server.engine.speech_checks = SpeechChecks(ROOT / "models/speech-selection")
         if not args.lab:
