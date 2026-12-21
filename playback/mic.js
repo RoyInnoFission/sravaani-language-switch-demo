@@ -269,8 +269,7 @@
     el("micDraftStatus").hidden = s.speechMode !== "guard";
     el("micEmpty").hidden = !!(s.turns.length || s.heldCount || draft || (s.listening && !final));
     el("micEmpty").textContent = final ? "No finished replies in this recording." : "Start the microphone to see your words here.";
-    if (focus && !final) paintDraft(s);
-    if (focus && final && !classic) paintDraft(s);
+    if (focus && (!final || !classic)) paintDraft(s);
     paintProgress(s, final);
     el("micKeptCount").textContent = s.turns.length;
     el("micHeldCount").textContent = s.heldCount;
@@ -643,7 +642,7 @@
   function paintDraft(s) {
     // The normal live caption owns the display once available. A late
     // opening decode must never overwrite a completed or subsequent reply.
-    if (classic && (s.flushed || s.turns.length || s.preview?.text || s.heldCount)) return;
+    if (classic && (s.flushed || s.turns.length || s.preview?.text || s.heldCount || s.normalCaption)) return;
     // Permanently remove excluded words from older windows even when
     // the server's bounded history advances. Reapply to revised words.
     s.draftWords = s.draftWords.filter(w=>!s.exclusions.some(([a,b])=>a<=w.start && w.start<b));
@@ -690,6 +689,7 @@
         s.committed.push(...result.committed);
         s.partial = result.partial;
         s.preview = result.live_preview;
+        if (classic && s.preview?.text) s.normalCaption = true;
         s.languagePending = result.live_language_pending;
         s.isolation = result.caller_isolation;
         if ("voice_comparison" in result) s.voiceComparison = result.voice_comparison;

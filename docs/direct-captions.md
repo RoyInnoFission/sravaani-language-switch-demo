@@ -30,3 +30,5 @@
 5. Original live preview and endpoint controls own the display. The independent decoder covers the first onset until the normal preview arrives and retires on the first completed reply. Node test confirmed a late result cannot overwrite the normal caption or redisplay a completed reply.
 
 6. With SRAVAANI_CALLER_FOCUS off and SRAVAANI_CLASSIC_MIC on, python -m benchmarks.focus_stream reproduced d4415f1 results. Four of five caller turns, one exact first word, 12 errors and five deletions in 30 words, neither bystander admitted or authorized. Identity remained provisional. Packet p50/95/99 3/201/352 ms. python -m benchmarks.malda_eval --stream --stride 400 reproduced 42/150 errors, 15 deletions, no blanks in 12 clips, RTF 0.582. No calibration changes.
+
+7. Prevented draft flicker when a normal preview briefly disappears. Node client regression test passed for delayed responses and preview withdrawal.
