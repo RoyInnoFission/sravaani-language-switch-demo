@@ -1170,7 +1170,11 @@ class TurnStream(Stream):
                         probe_regions.append(region)
                     self.speaker_guard.observe(self.turn_id, source, probe_regions, self.base)
                 previous, boundary = self.pause_boundary(pcm, regions)
-                if (boundary is not None and not final and len(pcm) < BLOCK_SAMPLES
+                if getattr(gate, "classic_browser", False) is True:
+                    next_onset = boundary is not None and any(self.base+r["start"] >= boundary for r in regions)
+                    boundary = gate.candidate_boundary(previous, boundary, self.base+len(pcm),
+                                                       final or len(pcm) >= BLOCK_SAMPLES or next_onset)
+                elif (boundary is not None and not final and len(pcm) < BLOCK_SAMPLES
                         and getattr(gate, "adaptive", False) is True and gate.wideband
                         and not any(self.base+r["start"] >= boundary for r in regions)):
                     # An inconclusive cut is decoder inactivity, not necessarily
@@ -1313,6 +1317,9 @@ class TurnStream(Stream):
                                       "endpoint_s": (self.base+n)/RATE,
                                       "reason": reason})
                         if speaker:
+                            if (getattr(gate, "classic_browser", False) is True and previous is not None
+                                    and gate.unresolved_tail(previous, self.base+n) and speaker.get("voice_match")):
+                                speaker.update(voice_match=False, status="unresolved_tail")
                             if getattr(gate, "adaptive", False) is True:
                                 speaker["filtered_spans"] = gate.omissions(self.base, self.base+n)
                             turns[-1]["speaker"] = speaker

@@ -106,7 +106,12 @@ class SegmentGate:
                         direct = self.use_separator(length, result)
                         if direct:
                             separated = self.separate_overlap(self.buffer[:length], result)
-                        recovered = None if direct else self.recover(self.buffer[:length], result)
+                        # If three stems are implausible, try the existing
+                        # target extractor only when a prepared profile exists.
+                        recovered = None
+                        if not direct or (getattr(self, "classic_browser", False) and separated is None
+                                          and monotonic() < min(deadline, queued+.4)):
+                            recovered = self.recover(self.buffer[:length], result)
                         if recovered is not None:
                             isolated, verified = recovered
                             self.buffer = self.buffer.copy()

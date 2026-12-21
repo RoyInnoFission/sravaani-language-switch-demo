@@ -55,6 +55,16 @@ class RestoredMicTests(unittest.TestCase):
         self.assertEqual(classic_exclusions(gate), [])
         self.assertIsNone(gate.guard.identity.reference)
 
+    def test_candidate_cancel_expire_and_background(self):
+        gate = self.gate("off")
+        gate.filtered.append((11000, 18000, "other"))
+        self.assertIsNone(gate.candidate_boundary(8000, 24000, 24000))
+        self.assertIsNone(gate.candidate_boundary(26000, None, 27000))
+        self.assertEqual(gate.endpoint_cancellations, 1)
+        self.assertEqual(gate.candidate_boundary(8000, 24000, 31000), 24000)
+        gate.guard.identity.reference = object()
+        self.assertEqual(gate.candidate_boundary(8000, 24000, 24000), 24000)
+
     def test_old_and_new_first_packet(self):
         packet = b"ab"*2560
         self.assertEqual(self.gate("off").feed(packet, Mock(), 1, False), packet)

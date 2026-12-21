@@ -14,6 +14,8 @@ class AdaptiveGate(SegmentGate):
     def __init__(self, guard):
         super().__init__(guard)
         self.progressive = True
+        self.candidate = None
+        self.endpoint_holds = self.endpoint_cancellations = 0
         self.filtered = deque(maxlen=96)
         self.last_mismatch = None
         self.other_examples = deque(maxlen=24)
@@ -90,7 +92,8 @@ class AdaptiveGate(SegmentGate):
 
     def timing(self):
         identity = self.guard.identity
-        return dict(buffered_ms=len(self.buffer)//16, passed_ms=self.passed_samples//16,
+        return dict(endpoint_holds=self.endpoint_holds, endpoint_cancellations=self.endpoint_cancellations,
+                    pending_endpoint=self.candidate, buffered_ms=len(self.buffer)//16, passed_ms=self.passed_samples//16,
                     uncertain_ms=self.uncertain_samples//16, other_ms=self.other_samples//16,
                     recovered_ms=self.recovered_samples//16, retried_ms=self.retried_samples//16,
                     anchor_ms=sum(identity.anchor_lengths)//16 if identity.reference is not None else 0,
@@ -125,15 +128,40 @@ class AdaptiveGate(SegmentGate):
                 return duration
         return duration//2 if ended and limit < duration < limit+self.minimum else limit
 
-    def revise_endpoint(self, previous, boundary, available):
-        if previous is None or available >= boundary+RATE//3:
-            return boundary
+    def unresolved_tail(self, previous, boundary):
+        # The detector measures target inactivity. A weak provisional
+        # comparison cannot convert source speech into physical silence.
         for start, end, reason in reversed(self.filtered):
             if end <= previous:
                 break
-            if start < boundary and reason not in {"other", "competing_voice", "playback"}:
-                return None
+            if start >= boundary or reason in {"competing_voice", "playback"}:
+                continue
+            if reason != "other" or self.guard.identity.reference is None:
+                return True
+        return False
+
+    def candidate_boundary(self, previous, boundary, available, final=False):
+        if self.candidate and self.candidate[0] != previous:
+            self.endpoint_cancellations += 1
+            self.candidate = None
+        if boundary is None or previous is None or final:
+            self.candidate = None
+            return boundary
+        if not self.unresolved_tail(previous, boundary):
+            self.candidate = None
+            return boundary
+        if self.candidate is None:
+            self.endpoint_holds += 1
+            self.candidate = (previous, boundary, boundary+RATE//3)
+        if available < self.candidate[2]:
+            return None
+        self.candidate = None
         return boundary
+
+    def revise_endpoint(self, previous, boundary, available):
+        if previous is None or available >= boundary+RATE//3:
+            return boundary
+        return None if self.unresolved_tail(previous, boundary) else boundary
 
     def omissions(self, start, end):
         """Report only filtered candidate spans inside the completed turn."""

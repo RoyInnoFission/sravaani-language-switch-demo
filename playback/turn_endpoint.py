@@ -110,6 +110,8 @@ def endpoint_pause_ms(rows, *, field=None, expecting_short=False, internal_pause
     if expecting_short and field not in STRUCTURED_FIELDS and len(words) == 1 and words[0] in SHORT_REPLIES:
         return 550
     recent = " ".join(words[-5:])
+    if len(words) > 1 and words[-1] in {"not", "don't", "cannot", "मत", "নয়তো"}:
+        return 1500
     if any(phrase in recent for phrase in HOLD_FLOOR):
         return 2000
     if words and (words[-1] in DANGLING_OBJECTS
