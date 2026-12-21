@@ -63,3 +63,59 @@ All waveforms, texts, detected offsets, end samples and whole-card statuses matc
 From a81a774 run telephone_stress and python -m unittest test_readiness. Four tests passed. Real reviewed mono 8 kHz sources at the established 16 kHz model rate, two designated openings, clean caller, other alone and synthetic mixture. Three runs used original, additional synthetic 8 kHz analytic mu-law 256-level round trip, or variable test levels (0.1, 1.4 clipped, 0.5). Each produced two anchors, activation at 7.84 s, five cards with text, zero empty, zero whole-card speaker matches. All cuts identical under companding. The final mixed endpoint shifted 32 ms earlier under variable levels. Card counts cannot measure word error. A strict whole-card check fails to finalize genuine speech in these conditions. Do not relax it to pass the demo. No live carrier, echo path, provider playback or bit-exact codec claim.
 
 Rehearsal simulates a prior prompt, slot precedence, interruption of simulated playback, provisional drafts, revision history and requests for clarification. Doctor and time revisions remain separate literal strings. No real dialogue integration, booking or medical decision. Endpoint context is simulated in the lab. Repeated confirmations are separate turns. Next test microphone transport and session isolation independently of provider integration.
+
+## 9B · Operator guide and release gates
+
+From 495ed06. Use the Phase 7B Python environment, project root and `python run_studio.py` for a cold start. Keep one process. [Office](http://127.0.0.1:18255/) and [Engineering](http://127.0.0.1:18254/#microphone) share models and one session at a time. Save any lab ratings before opening a new microphone session. The old laboratory launchers remain available. No production route or assistant action was enabled. The old browser tab was never controlled or refreshed. Server restarts invalidate server-side review state. Browser-retained audio depends on keeping that tab alive.
+
+### How the two views work
+
+~~~mermaid
+flowchart LR
+    A[Mic worklet · 16 kHz] --> B[Two guided replies · held]
+    B --> C[Silero and Pyannote clean windows]
+    C --> D[ECAPA and WeSpeaker agreement]
+    D --> E[Operator confirms both solo replies]
+    E --> F[Persistent VoxLock after handover]
+    F --> G[Silero V6 and Smart Turn 3.2]
+    G --> H[Hybrid Bengali G and SraVaani 1.0]
+    H --> I[Draft and turn cards]
+    A --> J[Original speaker coverage]
+    F --> K[Aligned output corroboration]
+    J --> L[Review decision]
+    K --> L
+    I --> L
+    L --> M[Completed or provisional display only]
+~~~
+
+I0 remains the acoustic reference. The office view uses the 7B guided tests with an explicit role confirmation before activation. The second simulated prompt provides date/time context. Subsequent open replies use general G. Operator confirmation is designation, never biometric authentication. Do not confirm if someone else answered. This system cannot prove who is calling. The inherited English fallback is off in this lab. SraVaani handles multilingual decoding. Use only fictional data and consenting speakers.
+
+1. Open Office in a **new tab**. Start Microphone. Give a clean continuous answer longer than four seconds about a fictional visit. Pause until prompted for a second answer. Give a full sentence about your preferred time and pause.
+2. Confirm only if both answers were yours alone. Wait for Enrolled before continuing. Restart if verification fails. Pause for processing. Do not speak over setup or the confirmation handover.
+3. Speak Bengali alone. Have another person speak alone. Then overlap, stop for three seconds while they continue and resume over them. Leave four seconds of silence. Check the speaker label, missing words, insertions and correct turn count.
+4. Try হ্যাঁ, না, an unfinished phrase, a doctor correction, a revised date, fictional grouped digits, two linked symptoms and a Bengali/English request. Stop after the last automatic turn. Stop forces a drain. A forced final event is provisional. Limit each session to three minutes. Copy preserves review labels. Clear after stopping. No office audio file or transcript is saved automatically.
+5. For measured comparisons make a separate consented recording in Engineering, mark intended ends and confirm clean reference intervals on replay. Compare I0 and exact reuse on identical audio. I3 studies automatic enrollment. Advanced experiments include I4. Check raw and extracted playback, provenance, card evidence and model timings. Test automatic, wrong and unknown context. Save local ratings before changing sessions.
+
+### Test commands
+
+Run `python -m unittest discover`, `node benchmarks/test_phase01.js` and syntax-check the lab and studio JavaScript. With the local server idle run `python -m benchmarks.studio_transport` for synthetic silence and packet loss. The optional Windows PowerShell fixture in benchmarks/fictional.ps1 describes the two offline installed voices. Use only where scripts are permitted. The test workstation blocked script-file execution. The equivalent built-in synthesis API calls were performed interactively with Zira Desktop and the existing Heera default. No execution policy was changed. Run `python -m benchmarks.office_check` on that generated local fixture. This test client is separate from the demo. No prerecorded test content or model answers are in the presentation UI.
+
+A browser test in an isolated Edge profile used fictional looped audio through a simulated microphone. The first stop encountered a released decoder. The fix prevents context writes after closure. A rerun passed guided setup, confirmation, stop, clear, copy formatting with a mock clipboard, narrow-screen layout, reload and reconnect. Five looped cards remained provisional including a conflict and a forced stop. Confirming after new speech started is too late for reliable attribution. A separate prompt-timed synthetic test with disjoint responses completed a full sentence, one-word reply and revision. No human intelligibility claim follows.
+
+One skipped packet failed closed. Reconnection succeeded. A 180 s silent PCM session between two short sessions gave zero words and one visible empty event at each stop. Working set before/after the series was 2716/2715 MiB, private bytes about 2500/2498 MiB. This is a short soak with no conclusive memory-leak result. No continuous human call or actual device unplug test was available. Session timeout bounds stranded microphone ownership. AudioWorklet resampling and gap tests cover synthetic device rates.
+
+### Negative result and final gates
+
+The synthetic two-voice stress client uses the same two distinct system voices on all runs. It supplies a disjoint target sentence, a competitor alone, approximately equal RMS overlap, the caller stopping first, a 1.5 s pause before a short resumption, a separate brief answer and a correction. The test repeats the same sources. It does not establish rates on unfamiliar voices. Manual confirmation was simulated only in the external test client after the designated two solo answers. Real operation requires explicit confirmation.
+
+|Presentation decision|Solo|Other only|Overlap|Stop first|Resume|Brief|Revision|
+|---|---|---|---|---|---|---|---|
+|Original whole-card evidence|complete|**false complete**|conflict|conflict|conflict|complete|complete|
+|Plus extracted corroboration|complete|**false complete**|conflict|conflict|conflict|complete|complete|
+|Plus relative agreement|uncertain|uncertain|conflict|conflict|conflict|uncertain|uncertain|
+
+Each column had one nonempty card on each pass. The resumption did not produce two separate turns. The competing voice alone generated 30 provisional words on the last pass. This is a failure of background suppression. It produced a false caller label under both initial policies. These same synthetic voices also limit generalization. No transcript was compared to patient ground truth.
+
+The display initially required complete clean raw coverage and a trained presence verdict after activation. Rechecking each output window for clean activity, trained agreement with both anchors and applying the existing enrollment floors to both raw encoders still admitted the other speaker. The last conservative display guard also requires each window's mean raw cosine per encoder to reach the anchors' mutual similarity. That guard withheld **all** tested genuine post-enrollment answers. It remains a fail-closed limitation on labeling in the new presentation only, not an accepted improvement to H3. It can still make mistakes. There is no validated automatic caller architecture. The office UI shows each endpoint even on an abstention and distinguishes speaker uncertainty, conflicts and events without recognized words. All text remains local and unavailable to assistant actions. The display guard does not alter the waveform or retrain a model.
+
+**Release blocked.** Automatic speaker retention and leakage fail the controlled trial. Endpoint extension and resumption remain unresolved. H3 gave 4286 ms and 2670 ms respectively on the prior matched panel. Full clinical entity accuracy, real Bengali-English overlap, natural pauses, human labels, sustained latency and extended call stability are open. No live carrier, cancellation, clinical or production use. 421 Python tests passed, along with Node worklet checks and five browser-script syntax checks. Next use a fresh consenting two-person recording and independent listener marks and transcription. Retain both successes and failures. Do not promote a gate or select a decoder until tested on unseen confirmed speakers.
