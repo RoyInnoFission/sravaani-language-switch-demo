@@ -53,6 +53,11 @@ vm.runInNewContext(js.slice(js.indexOf("  function queueDraft"),js.indexOf("  as
   revise.draftWords=[];
   sandbox.reconcileTurn(revise,example);
   assert.equal(example.words.textContent,"यह एक पूरा वाक्य था");
+  example.marker={hidden:true};
+  example.preview="please check all these words";
+  sandbox.reconcileTurn(revise,example);
+  assert.equal(example.words.textContent,example.preview);
+  assert.equal(example.marker.hidden,false);
   example.turn.receipt=true;
   example.words.textContent="verified";
   sandbox.reconcileTurn(revise,example);

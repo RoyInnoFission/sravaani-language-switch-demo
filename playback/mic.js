@@ -507,7 +507,10 @@
           r.start >= (s.lastTurnEnd || 0)-.01);
         if (ranges.length) {
           const preview = s.previousReading?.id === turn.id ? s.previousReading.text : "";
-          const entry = {turn, words, ranges, original:turn.transcript, preview};
+          const marker = node("p","Earlier wording retained · speaker unconfirmed","turn-reason");
+          marker.hidden = true;
+          row.append(marker);
+          const entry = {turn, words, ranges, original:turn.transcript, preview, marker};
           (s.localReadings ||= []).push(entry);
         }
       }
@@ -523,6 +526,8 @@
     const facts = node("dl", undefined, "turn-facts");
     details.append(facts);
     if (!held) {
+      if (classic && !turn.receipt) fact(facts, "Final decoder reading", turn.transcript,
+        "If the final reading loses much of the phrase, an earlier reading can remain visible above.");
       fact(facts, "Language breakdown", describe(turn), "A word can be counted under a different language from the one shown for the whole turn.");
       if (turn.speech_wpm) fact(facts, "Speaking pace", "About " + turn.speech_wpm + " words/min", "Based on recognized words and time spent speaking.");
       if (turn.pause_policy) fact(facts, "Pause before closing", (turn.pause_policy.wait_ms / 1000).toFixed(2) + " s", "How long the model waited after speech stopped.");
@@ -727,6 +732,7 @@
       entry.counted = true;
       s.protectedTurns = (s.protectedTurns || 0)+1;
     }
+    if (entry.marker) entry.marker.hidden = !alternate;
     const shown = alternate || original;
     if (words.textContent !== shown) words.textContent = shown;
     if (alternate) words.title = "Earlier provisional wording · final reading: "+original;
