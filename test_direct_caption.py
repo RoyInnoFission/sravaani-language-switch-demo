@@ -5,6 +5,22 @@ from playback.speech_check import CallerIdentity
 
 
 class DirectTests(unittest.TestCase):
+    def test_raw_onset_and_bounded_release(self):
+        from playback.direct_caption import Draft, LIMIT, PACKET
+        asr = Mock()
+        asr.timed_pieces.return_value = [(0, 1)]
+        asr.sp.decode.return_value = "প্রথম"
+        draft = Draft(asr)
+        packet = b"\x10\x01"*PACKET
+        first = draft.feed(packet)
+        asr.timed_pieces.assert_called_once_with(packet, "mixed")
+        self.assertEqual(first["rows"], [{"start": 0, "text": "প্রথম"}])
+        for _ in range(30):
+            draft.feed(packet)
+            self.assertLess(len(draft.pcm), 2*LIMIT)
+        self.assertEqual(draft.feed(b"", True)["through"], 31*PACKET)
+        self.assertFalse(draft.pcm)
+
     def test_six_short_windows_withhold_every_sample_from_guarded_decoder(self):
         gate = FocusGate(Mock(identity=CallerIdentity(isolate_caller=False), during_playback=False))
         def short(pcm):

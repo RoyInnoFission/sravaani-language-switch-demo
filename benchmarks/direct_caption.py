@@ -20,6 +20,7 @@ def measure(model, audio, gold):
         t = perf_counter()
         result = draft.feed(packet, i+7680 >= len(audio))
         timings.append(1000*(perf_counter()-t))
+        rows = {k:v for k,v in rows.items() if k < result["replace_from"]}
         for row in result["rows"]:
             rows[row["start"]] = row
         if first is None and any(row["text"] for row in rows.values()):

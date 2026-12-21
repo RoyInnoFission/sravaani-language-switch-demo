@@ -1,0 +1,49 @@
+"""Session-local, unverified ASR. No access to caller identity or dialogue."""
+import numpy as np
+
+RATE = 16000
+PACKET = 7680
+LIMIT = 6*RATE
+
+
+class Draft:
+    def __init__(self, asr):
+        self.asr = asr
+        self.pcm = bytearray()
+        self.base = 0
+
+    def decode(self, pcm):
+        # Decode the full revisable span from its original onset, including
+        # weak consonants. Silence never determines speaker identity.
+        if not len(pcm) or np.max(np.abs(pcm.astype(np.int32))) < 32:
+            return []
+        pieces = self.asr.timed_pieces(pcm.tobytes(), "mixed")
+        groups = []
+        for sample, token in pieces:
+            if not groups or self.asr.sp.id_to_piece(token).startswith("▁"):
+                groups.append((sample, []))
+            groups[-1][1].append(token)
+        return [dict(start=self.base+t, text=self.asr.sp.decode(ids).strip())
+                for t, ids in groups]
+
+    def feed(self, data, final=False):
+        if len(data) % 2 or len(data) > 2*PACKET:
+            raise ValueError("Invalid draft packet")
+        self.pcm.extend(data)
+        pcm = np.frombuffer(bytes(self.pcm), "<i2")
+        replace = self.base
+        rows = []
+        if len(pcm) >= LIMIT and not final:
+            # Prefer a low-energy word boundary. Re-decode the suffix with
+            # its own context and never count a packet twice.
+            frames = pcm[4*RATE:LIMIT].astype(np.float32).reshape(-1, 320)
+            cut = 4*RATE+int(np.argmin(np.mean(frames**2, axis=1)))*320+160
+            rows.extend(self.decode(pcm[:cut]))
+            self.base += cut
+            del self.pcm[:2*cut]
+            pcm = pcm[cut:]
+        rows.extend(self.decode(pcm))
+        if final:
+            self.base += len(pcm)
+            self.pcm.clear()
+        return dict(replace_from=replace, rows=rows, through=self.base+len(self.pcm)//2)
