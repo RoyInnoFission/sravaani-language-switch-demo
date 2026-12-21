@@ -2,48 +2,11 @@
 
 See [wrong-script recognition and reply-language tests](docs/SCRIPT-CONFLICTS.md) for the English, Hindi and Bengali replay results, the optional local English check and the remaining errors.
 
-## Verified microphone startup
-
-Use Python 3.12 from the repository root and install requirements.txt.
-Provision the local files listed in [the model manifest](assets/microphone-models.json)
-from the tested model bundle. Keep model weights outside Git. See the
-[three-speaker setup](docs/three-speaker-models.md) and
-[tracking model instructions](docs/target-only.md). For the same setup
-as the tested microphone, run these commands.
-
-```powershell
-python -m unittest discover
-python verify_microphone.py
-python run_live_test.py --checked --port 18272
-```
-
-The verifier reports missing files and digest differences. Checked startup
-loads the microphone models and exercises the separator before serving
-requests. Check [health](http://127.0.0.1:18272/health) for
-`adaptive_caller=true`, `setup_required=false` and `sepformer_ready=true`.
-Then open [the local microphone](http://127.0.0.1:18272/#microphone).
-The local service binds to loopback. Health indicates model readiness only.
-Production rollout remains blocked by overlap transcription accuracy,
-caller rejection and CPU latency. Run the [three-person replay](docs/three-speaker-models.md)
-on the target hardware with the test fixtures before evaluating a release.
-
-## Automatic caller learning
-
-[Implementation, measurements and limitations](docs/adaptive-caller.md) covers automatic
-voice learning, verified assistant delivery and ASR gateway compatibility.
-The default microphone can show provisional captions from the first word.
-Only voice-matched turns are eligible for the assistant. This is an experiment.
-
-## Caller-only microphone experiment
-
-[Setup, limitations and two-speaker evaluation](docs/target-only.md) covers the opt-in
-`--target-only` microphone and the independent ASR worker setting.
-
 ## Testing conversational pauses
 
-Start **Open microphone test.cmd** and speak normally. The test starts in **Filter other voices** mode. No setup phrase is required.
+Start **Open microphone test.cmd** and speak two clear sentences with a pause between them. The test starts in **Filter other voices** mode. For the strict test profile, a short reply can be held if the filter cannot verify it. **Direct microphone** lets you check timing without requiring a speaker match.
 
-Change **Expected reply** between turns. General questions target 450 ms of quiet after a clear ending, explicit yes or no answers target 200 ms, doctor names 800 ms and symptom descriptions 1,000 ms. An unfinished phrase, an uncertain ending or a slow speaker can extend these waits. **Turn details** shows the pause used. The browser mutes known playback packets. The adaptive telephone worker requires a separate agent track or aligned render reference for interruption.
+Change **Expected reply** between turns. General questions target 450 ms of quiet after a clear ending, explicit yes or no answers target 200 ms, doctor names 800 ms and symptom descriptions 1,000 ms. An unfinished phrase, an uncertain ending or a slow speaker can extend these waits. **Turn details** shows the pause used. Conversation preview can stop its read-aloud voice when it detects a verified interruption.
 
 The voice gateway selects the reply type from the active question. HTTP clients can pass `endpoint_context` (`faq`, `confirmation`, `doctor`, `symptoms`) and optional `endpoint_target_ms` (200–1,500) on the first `/stream` packet. Omitting the context retains the previous timing policy. For caller checks, use a stable `call` UUID across turns and a new stream ID for each turn. Set `during_playback=1` on captures that start during playback. A `verified_interruption` signal may stop playback. Only an accepted final result may go to the conversation agent.
 

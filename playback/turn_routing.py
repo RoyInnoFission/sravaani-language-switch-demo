@@ -234,12 +234,6 @@ class TurnStream(Stream):
                  endpoint_context=None, endpoint_target_ms=None):
         self.speech_check = speech_check
         self.speaker_guard = speaker_guard
-        self.attribution = None
-        gate = getattr(speaker_guard, "gate", None)
-        if (os.getenv("SRAVAANI_ATTRIBUTED_ASR") == "on" and getattr(gate, "wideband", False) is True
-                and gate.progressive):
-            from playback.attributed_asr import AttributedASR
-            self.attribution = gate.attribution = AttributedASR(model.asr)
         self.identity = getattr(speaker_guard, "identity", None)
         history = getattr(self.identity, "speaking_pace", None)
         self.pace = history if isinstance(history, SpeakingPace) else SpeakingPace()
@@ -332,9 +326,7 @@ class TurnStream(Stream):
     def frame_scores(self, pcm, start, end):
         key = (start, end, "emissions")
         if key not in self.refined:
-            cached = self.attribution.scores(self.base+start, self.base+end) if self.attribution else None
-            self.refined[key] = (cached if cached is not None else
-                                 self.model.asr.emissions(pcm[start:end].tobytes()))
+            self.refined[key] = self.model.asr.emissions(pcm[start:end].tobytes())
         return self.refined[key]
 
     def refine_span(self, pcm, start, end, language, complete):
@@ -600,15 +592,6 @@ class TurnStream(Stream):
             self.pause_policy = contextual_policy(self.pause_policy, self.pause_result[0],
                                                   self.endpoint_context, self.endpoint_target_ms,
                                                   field=self.field, gaps=gaps)
-            # A tentative separated phrase must not absorb the next clean
-            # reply just because its last words sounded incomplete.
-            gate = getattr(self.speaker_guard, "gate", None)
-            if (getattr(gate, "adaptive", False) is True and self.pause_policy["wait_ms"] > 900
-                    and any(len(e) > 6 and e[6] == "separated"
-                            and right > self.base + regions[-1]["start"]
-                            and left < self.base + regions[-1]["end"]
-                            for left, right, e, _ in gate.matches)):
-                self.pause_policy = dict(self.pause_policy, wait_ms=900, cue="separated_caption")
             self.pause_samples = self.pause_policy["wait_ms"] * RATE // 1000
             if self.proposal_pcm is not None and (
                     self.pause_policy["wait_ms"] != proposal_ms
@@ -1041,8 +1024,6 @@ class TurnStream(Stream):
         if self.caller_audio:
             self.source_pcm = self.source_pcm[n:]
         self.base += n
-        if self.attribution:
-            self.attribution.advance(self.base)
         self.cells.clear()
         self.crop_cache.clear()
         self.cell_scripts.clear()
@@ -1099,11 +1080,6 @@ class TurnStream(Stream):
         started = perf_counter()
         packet_seconds = len(data) / (2 * RATE)
         self.input_samples += len(data) // 2
-        gate = getattr(self.speaker_guard, "gate", None)
-        opening_filtered = self.attribution is not None and gate.opening_pause
-        if gate is not None and getattr(type(gate), "feed", None):
-            with self.blas.limit(limits=1, user_api="blas"):
-                data = gate.feed(data, self.model.speech_regions, self.turn_id, final)
         silence = self.silence.feed(np.frombuffer(data, dtype="<i2"), final)
         if self.caller_audio:
             self.source_pcm = np.concatenate((self.source_pcm, np.frombuffer(data, dtype="<i2")))
@@ -1218,23 +1194,28 @@ class TurnStream(Stream):
                             self.route = self.previous_turn_language
                             partial, live, samples_to_endpoint = [], None, None
                             continue
-                    if observed and getattr(gate, "adaptive", False) is True and not gate.opening:
-                        # Bind final evidence to this endpoint, even when the packet
-                        # also contained a later reply.
-                        gate.observe(self.base, observed)
-                    opening = getattr(gate, "opening", False) is True
-                    if opening and observed:
-                        gate.observe_opening(source[:n], observed, self.base, final=True)
-                        if gate.first_job and gate.first_job[-1] > self.base + n:
-                            gate.first_job = None
                     interference = None
-                    if self.endpoint_context and self.speaker_guard and observed and not (opening and getattr(gate, "adaptive", False)):
+                    if self.endpoint_context and self.speaker_guard and observed:
                         interference = self.speaker_guard.interference(source[observed[0]["start"]:observed[-1]["end"]])
                     speaker = (self.speaker_guard.decision(self.turn_id, has_transcript=bool(selected) and interference is None)
                                if self.speaker_guard and (observed or self.last_voice is not None) else None)
                     if speaker and interference and (speaker["accepted"] or speaker["status"] in {
                             "reference_required", "unverified_speaker", "insufficient_voice_evidence"}):
                         speaker.update(accepted=False, status=interference)
+                    if (self.caller_audio and self.caller_audio.status == "active" and speaker
+                            and speaker["accepted"] and speaker.get("status") == "caller_match"
+                            and (speaker.get("similarity") or 0) >= .46 and speaker.get("overlap_pct") == 0
+                            and not self.fixed and observed and not self.speaker_guard.during_playback):
+                        activity = speaker.get("caller_activity") or {}
+                        if (activity.get("caller_ms", 0) >= 600 and not activity.get("other_ms")
+                                and not activity.get("overlap_ms")):
+                            # Restore clean matches only. Never reintroduce a
+                            # rejected, overlapping or playback turn.
+                            self.cells.clear()
+                            self.refined.clear()
+                            pcm = source
+                            selected, decision = self.select(self.candidates(pcm[:n], observed, True))
+                            speaker["recognition_audio"] = "matched_original"
                     if speaker and not speaker["accepted"]:
                         rejected.append({"id": self.turn_id, "last_speech_s": previous/RATE if previous is not None else None,
                                          "endpoint_s": (self.base+n)/RATE, "speaker": speaker,
@@ -1286,8 +1267,6 @@ class TurnStream(Stream):
                                       "endpoint_s": (self.base+n)/RATE,
                                       "reason": reason})
                         if speaker:
-                            if getattr(gate, "adaptive", False) is True:
-                                speaker["filtered_spans"] = gate.omissions(self.base, self.base+n)
                             turns[-1]["speaker"] = speaker
                         committed.extend(selected)
                         if decision.get("decisive"):
@@ -1300,12 +1279,6 @@ class TurnStream(Stream):
                     self.senior_probe = "insufficient_speech"
                     self.senior_probe_start = None
                     self.advance(n)
-                    if opening and not gate.opening and not opening_filtered:
-                        # A packet can contain two turns. Recheck everything
-                        # beyond the endpoint before deriving another caption.
-                        gate.cursor = self.base
-                        rest = gate.feed(self.pcm.tobytes(), self.model.speech_regions, self.turn_id, final)
-                        self.pcm = np.frombuffer(rest, dtype="<i2").copy()
                     self.measured_speech = self.damaged_speech = 0
                     self.fixed, self.route, self.block_prior, self.last_voice, self.lead = [], None, None, None, b""
                     self.held_pause_samples = RATE
@@ -1349,13 +1322,7 @@ class TurnStream(Stream):
                     fixed = " ".join(row["text"] for row in partial if round(row["end"] * RATE) <= origin)
                     language = tail["language"] if tail else None
                     draft = prepared[len(fixed):] if prepared else ""
-                    first = getattr(gate, "opening", False) is True
-                    ready = first or self.caption_ready(tail, observed, origin-self.base, draft)
-                    if self.attribution and not first and not self.fixed and (not prepared or not ready):
-                        preview = self.attribution.caption(self.base, self.base+n, language)
-                        if preview:
-                            break
-                    if not ready:
+                    if not self.caption_ready(tail, observed, origin-self.base, draft):
                         preview = self.caption.snapshot()
                         break
                     preview = self.caption.update(pcm[:n], observed, prepared=prepared,
@@ -1373,8 +1340,6 @@ class TurnStream(Stream):
                       "हाँ", "हां", "अच्छा", "हम्म", "जी"}
             if len(words) >= 2 or words & {"stop", "wait", "থামুন", "দাঁড়ান", "रुकिए", "रुको"}:
                 interrupt = self.speaker_guard.verified_interruption(self.turn_id)
-        if gate is not None and not getattr(gate, "adaptive", False) and getattr(self.speaker_guard, "enrollment_only", False) is True:
-            partial, live, preview = [], None, None
         if self.detect_language and (partial or preview):
             live = self.preview_language(partial, live, preview, observed)
         if self.speaker_guard:
@@ -1388,8 +1353,6 @@ class TurnStream(Stream):
                 "silence": silence, "language_detection_enabled": self.detect_language,
                 "samples_to_endpoint": samples_to_endpoint,
                 "processed": (self.base + min(len(self.pcm), len(self.cells)*HOP))/RATE}
-        if self.attribution:
-            result["attribution"] = self.attribution.summary()
         if self.caption:
             result["live_preview"] = preview
             result["live_language_pending"] = bool(self.open_turn and self.detect_language and not preview)
@@ -1406,17 +1369,4 @@ class TurnStream(Stream):
         isolation_status = getattr(self.speaker_guard, "isolation_status", None)
         if isinstance(isolation_status, str):
             result["caller_isolation"] = isolation_status
-        if gate is not None and getattr(type(gate), "log_output", None):
-            if getattr(gate, "adaptive", False) is True and gate.latest_comparison:
-                result["voice_comparison"] = gate.latest_comparison
-            if getattr(gate, "adaptive", False) is True and gate.filtered and gate.feedback:
-                a, b, reason = gate.filtered[-1]
-                result["last_filtered"] = dict(start_ms=a//16, end_ms=b//16, reason=reason)
-            if getattr(gate, "strict", False):
-                result["speaker_tracking"] = {"tracks": len(gate.tracks.others)+1, "status": gate.status}
-            if (gate.wideband or gate.adaptive or getattr(gate, "strict", False)) and gate.feedback:
-                result["voice_hold_reason"] = gate.feedback
-                if gate.feedback_scores:
-                    result["voice_hold_scores"] = gate.feedback_scores
-            gate.log_output(self.turn_id, self.base, result)
         return result

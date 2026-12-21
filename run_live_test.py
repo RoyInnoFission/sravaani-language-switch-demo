@@ -1,7 +1,6 @@
 """Launch the local microphone test without requiring private replay recordings."""
 import argparse
 import os
-import re
 from pathlib import Path
 import threading
 import webbrowser
@@ -34,23 +33,6 @@ el("replayMode").title="Saved recordings are not included in this microphone tes
         assert text.count(token) == 1
         text = text.replace(token, value)
     text = text.replace("127.0.0.1:17863", f"127.0.0.1:{port}")
-    if os.getenv("SRAVAANI_ADAPTIVE_CALLER") == "on":
-        text = re.sub(r' *<option value="(?:off|observe|isolate)">[^<]*</option>', '', text)
-        text = text.replace('<form id="dialogueForm"', '<form id="dialogueForm" data-first-reply="on" data-adaptive="on"')
-        text = text.replace("Paste text to try a reply.", "Only voice-matched microphone replies can be sent.")
-        text = text.replace("Say two clear sentences with a pause between them to help the voice filter learn your voice.",
-                            "Speak naturally from the first word. Voice learning happens in the background.")
-    elif os.getenv("SRAVAANI_TARGET_ONLY") == "on":
-        text = re.sub(r' *<option value="(?:off|observe|isolate)">[^<]*</option>', '', text)
-        text = text.replace('<form id="dialogueForm"', '<form id="dialogueForm" data-target-only="on"')
-        text = text.replace("Paste text to try a reply.", "Only verified microphone replies can be sent.")
-    elif os.getenv("SRAVAANI_FIRST_REPLY") == "on" and os.getenv("SRAVAANI_SEGMENT_GATE") == "on":
-        text = text.replace('<option value="original">Conversation preview',
-                            '<option value="original" selected>Conversation preview')
-        text = text.replace('<form id="dialogueForm"', '<form id="dialogueForm" data-first-reply="on"')
-    if os.getenv("SRAVAANI_ATTRIBUTED_ASR") == "on":
-        text = text.replace('id="micDraftStatus">Checking who spoke',
-                            'id="micDraftStatus">Matching words to the caller')
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(text, encoding="utf8")
 
@@ -59,34 +41,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=18249)
     parser.add_argument("--open", action="store_true")
-    parser.add_argument("--target-only", action="store_true")
-    parser.add_argument("--checked", action="store_true",
-                        help="Require the tested microphone model set and warm the separation stack.")
     args = parser.parse_args()
-    if args.checked:
-        if (args.target_only or os.getenv("SRAVAANI_TARGET_ONLY") == "on"
-                or os.getenv("SRAVAANI_SEPFORMER", "on") != "on"):
-            parser.error("--checked requires the adaptive microphone and SepFormer")
-        os.environ["SRAVAANI_SORTFORMER_DIR"] = str(ROOT / ".local-demo/sortformer-test")
-        from verify_microphone import verify
-        issues = verify()
-        if issues:
-            parser.error("\n".join(issues))
-    if (ROOT / ".local-demo" / "libri3mix.onnx").is_file():
-        os.environ.setdefault("SRAVAANI_SEPFORMER", "on")
-    if args.target_only or os.getenv("SRAVAANI_TARGET_ONLY") == "on":
-        os.environ.update(SRAVAANI_ADAPTIVE_CALLER="off", SRAVAANI_TARGET_ONLY="on", SRAVAANI_FIRST_REPLY="off",
-                          SRAVAANI_ATTRIBUTED_ASR="off", SRAVAANI_SEGMENT_GATE="on")
-        from playback.speaker_tracks import networks
-        from playback.caller_isolation import warm_isolation
-        networks()
-        warm_isolation().result()
-    else:
-        os.environ.update(SRAVAANI_ADAPTIVE_CALLER="on", SRAVAANI_FIRST_REPLY="on",
-                          SRAVAANI_SEGMENT_GATE="on", SRAVAANI_ATTRIBUTED_ASR="off")
     os.environ.update(SRAVAANI_HI_FINAL="precision", SRAVAANI_EN_FINAL="whisper",
-                      SRAVAANI_REQUIRE_CALLER_MATCH="on", SRAVAANI_CALLER_FUSION=(
-                          "wideband" if os.getenv("SRAVAANI_SEGMENT_GATE") == "on" else "trained"),
+                      SRAVAANI_REQUIRE_CALLER_MATCH="on", SRAVAANI_CALLER_FUSION="trained",
                       SRAVAANI_MATCH_TRANSCRIPT_LANGUAGE="on", SRAVAANI_CALLER_ISOLATION="off")
     from playback import live_server as ls
     from playback.turn_routing import TurnModel
@@ -102,23 +59,6 @@ def main():
         server.engine.speech_checks = SpeechChecks(ROOT / "models/speech-selection")
         server.engine.speech_checks.load_models()
         warm_final_models()
-        if server.engine.adaptive:
-            if args.checked:
-                from playback.speaker_tracks import networks
-                from playback.caller_isolation import warm_isolation
-                from playback.final_reading import english_model
-                networks()
-                warm_isolation().result(timeout=60)
-                english_model()
-            # Exercise the actual speaker worker before a patient's first word.
-            # The synthetic probe has no identity or enrollment side effects.
-            import numpy as np
-            probe = np.random.default_rng(1).integers(-500, 500, 16000, dtype=np.int16)
-            server.engine.speech_checks.inspect_async(probe.tobytes(), enrolling=True).result(timeout=30)
-            if os.getenv("SRAVAANI_SEPFORMER") == "on":
-                from playback.separate import separator
-                separator().split(probe)
-                server.engine.sepformer_ready = True
         url = f"http://{server.authority}/#microphone"
         print("Ready " + url, flush=True)
         if args.open:

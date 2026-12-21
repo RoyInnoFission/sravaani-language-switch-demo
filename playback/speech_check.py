@@ -124,14 +124,13 @@ class Models:
         self.embedding = speaker_encoder(directory)
         self.secondary = self.center = None
         mode = os.getenv("SRAVAANI_CALLER_FUSION", "off")
-        if mode in ("telephone", "trained", "wideband") and os.getenv("SRAVAANI_REQUIRE_CALLER_MATCH") == "on":
+        if mode in ("telephone", "trained") and os.getenv("SRAVAANI_REQUIRE_CALLER_MATCH") == "on":
             if mode == "trained":
                 load_verifier(directory)
             self.secondary = VoiceEncoder(directory, single_thread_options())
-            if mode != "wideband":
-                self.center = np.load(directory / "telephone_mean.npy", allow_pickle=False)
-                if self.center.shape != (448,) or not np.isfinite(self.center).all():
-                    raise ValueError("Invalid telephone calibration")
+            self.center = np.load(directory / "telephone_mean.npy", allow_pickle=False)
+            if self.center.shape != (448,) or not np.isfinite(self.center).all():
+                raise ValueError("Invalid telephone calibration")
         path = directory / "sherpa-onnx-pyannote-segmentation-3-0" / "model.onnx"
         self.segmentation = (ort.InferenceSession(str(path), single_thread_options(), providers=["CPUExecutionProvider"])
                              if path.is_file() else None)
@@ -269,26 +268,10 @@ class SpeakerGuard:
         self.activity = []
         self.status = "short"
         self.caller_audio = CallerIsolation(identity.audio_reference) if identity.audio_reference else None
-        self.gate = None
-        self.enrollment_only = False
-        if self.require_match and not self.caller_audio and os.getenv("SRAVAANI_SEGMENT_GATE") == "on":
-            from playback.segment_gate import SegmentGate
-            if os.getenv("SRAVAANI_ADAPTIVE_CALLER") == "on":
-                from playback.adaptive_caller import AdaptiveGate
-                self.gate = AdaptiveGate(self)
-            else:
-                self.gate = SegmentGate(self)
         self.isolation_fallback = "unavailable" if identity.isolation_enabled else "off"
 
     @property
     def isolation_status(self):
-        if getattr(self.gate, "strict", False):
-            return self.gate.status
-        if getattr(self.gate, "adaptive", False) is True:
-            job = getattr(self.identity, "extraction", None)
-            if job is None or not job.done():
-                return "learning_voice"
-            return "unavailable" if job.cancelled() or job.exception() else "ready"
         return self.caller_audio.status if self.caller_audio else self.isolation_fallback
 
     def reset_turn(self):
@@ -356,12 +339,6 @@ class SpeakerGuard:
         if turn != self.turn:
             self.reset_turn()
             self.turn = turn
-        if self.gate:
-            if self.gate.opening:
-                self.gate.observe_opening(pcm, regions, base)
-                return
-            self.gate.observe(base, regions)
-            return
         self.collect()
         end = regions[-1]["end"]
         start = max(regions[0]["start"], end - PROBE_SIZE)
@@ -410,8 +387,6 @@ class SpeakerGuard:
             for _, overlap, _, _, *details in evidence)
 
     def qualified_probe(self, vector, length):
-        if self.gate and self.gate.wideband and not self.during_playback:
-            return self.gate.matches_caller(vector, length)
         verifier = self.identity.verifier
         if verifier:
             if not isinstance(vector, VoicePrint) or not vector.telephone:
@@ -446,7 +421,7 @@ class SpeakerGuard:
                     not isinstance(vector, VoicePrint) or vector.telephone != self.identity.reference.telephone):
                 continue
             if (overlap is None or overlap >= .18 or voice is None or voice < .2
-                    or length < (self.gate.minimum if self.gate and self.gate.wideband else MIN_BRIEF_PROBE)):
+                    or length < MIN_BRIEF_PROBE):
                 continue
             if self.qualified_probe(vector, length):
                 return True
@@ -455,16 +430,10 @@ class SpeakerGuard:
     def suppress_preview(self):
         """Withhold a draft when completed probes show interference."""
         self.collect()
-        if self.gate and self.gate.opening:
-            return self.during_playback
-        if self.gate and self.gate.adaptive:
-            return self.during_playback or not self.evidence
-        if self.enrollment_only or not self.evidence:
+        if not self.evidence:
             return self.require_match
         if self.identity.reference is None and not self.require_match:
             return False
-        if self.gate and self.gate.wideband and not self.during_playback:
-            return not all(self.corroborated([e]) for e in self.evidence)
         probe = self.identity.decide(self.evidence, self.status, during_playback=self.during_playback,
                                      enroll=False, activity_spans=self.caller_activity() if self.activity else None)
         return (not probe["accepted"] or (self.require_match and
@@ -472,12 +441,9 @@ class SpeakerGuard:
 
     def verified_interruption(self, turn):
         """A non-enrolling check for yielding playback. Never authorize a transcript here."""
-        if self.enrollment_only or not self.during_playback or self.turn != turn or self.identity.reference is None:
+        if not self.during_playback or self.turn != turn or self.identity.reference is None:
             return False
         self.collect()
-        if self.gate and self.gate.adaptive:
-            return bool(getattr(self, "echo_controlled", False) and self.evidence
-                        and all(self.gate.matches_caller(e[0], e[3]) for e in self.evidence))
         if not self.evidence or not self.corroborated(self.evidence):
             return False
         if any(overlap is None or overlap >= .18 for _, overlap, *_ in self.evidence):
@@ -497,16 +463,12 @@ class SpeakerGuard:
 
     def decision(self, turn, *, has_transcript=True):
         self.collect()
-        if self.gate and self.gate.opening:
-            return self.gate.finish_opening(has_transcript)
         evidence = self.evidence if self.turn == turn else []
         # Only a completed worker result carries timing or enrollment evidence.
         early = getattr(self.future, "identity_result", None) if self.turn == turn else None
         if early is not None and early.done():
             evidence = [*evidence, (early.result(), None, None, self.probe_size, None, False)]
         activity = self.caller_activity() if self.turn == turn and self.activity else None
-        if self.gate and (self.gate.adaptive or getattr(self.gate, "strict", False) or (self.gate.wideband and not self.during_playback)):
-            return self.gate.decision(evidence, has_transcript)
         result = self.identity.decide(evidence, self.status if self.turn == turn else "short",
                                       during_playback=self.during_playback, enroll=has_transcript,
                                       activity_spans=activity)
@@ -536,9 +498,6 @@ class SpeakerGuard:
             result["status"] = ("verification_unavailable" if self.status == "unavailable"
                                 else "verification_pending" if self.status in ("pending", "busy")
                                 else "insufficient_voice_evidence")
-        if self.enrollment_only:
-            result.update(accepted=False, voice_match=False,
-                          status="reference_ready" if result["reference_ready"] else "reference_required")
         return result
 
 
@@ -554,9 +513,6 @@ class CallerIdentity:
         self.provisional_bank = ()
         self.alternate_bank = ()
         self.confirmed_banks = None
-        self.anchor_lengths = (PROBE_SIZE, PROBE_SIZE)
-        self.provisional_turn = None
-        self.opening_used = False
         self.agreement = None
         self.enrollment_overlaps = 0
         self.enrollment_minimum = ENROLLMENT_SCORE
@@ -757,27 +713,14 @@ class SpeechChecks:
         self.models = None
         self.slot = BoundedSemaphore()
 
-    def inspect_async(self, pcm, *, enrolling=False, check_edges=False, wait=0.):
-        if not self.slot.acquire(timeout=wait):
+    def inspect_async(self, pcm, *, enrolling=False):
+        if not self.slot.acquire(blocking=False):
             return None
         identity = Future()
-        inspect = self.inspect_with_edges if check_edges else self.inspect_guard
-        future = self.work.submit(inspect, pcm, on_embedding=identity.set_result, enrolling=enrolling)
+        future = self.work.submit(self.inspect_guard, pcm, on_embedding=identity.set_result, enrolling=enrolling)
         future.identity_result = identity
-        future.add_done_callback(lambda f: setattr(f, "finished_at", time.monotonic()))
         future.add_done_callback(lambda _: self.slot.release())
         return future
-
-    def inspect_with_edges(self, pcm, **kwargs):
-        models = self.load_models()
-        result = models.inspect_guard(pcm, **kwargs)
-        edge = RATE * 2 // 5
-        if len(pcm) < edge * 4 or models.secondary is None:
-            return result
-        audio = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768
-        edges = tuple(combine(models.embed(x, None), models.secondary(x), models.center)
-                      for x in (audio[:edge], audio[-edge:]))
-        return (*result, edges)
 
     def load_models(self):
         if self.models is None:

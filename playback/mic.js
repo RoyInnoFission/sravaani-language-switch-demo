@@ -106,34 +106,18 @@
     el("micToggle").disabled = disabled;
     if (!corrections) updateModeControls();
   }
-  const targetOnly = el("dialogueForm")?.dataset.targetOnly === "on";
-  const adaptive = el("dialogueForm")?.dataset.adaptive === "on";
   function updateModeControls() {
     const detector = el("micLanguageDetection");
-    if (targetOnly || adaptive) detector.checked = true;
-    detector.disabled = targetOnly || adaptive || current !== null;
+    detector.disabled = current !== null;
     el("micSpeechCheck").disabled = current !== null || !detector.checked;
     const speechMode = el("micSpeechCheck").value;
     const modeHelp = {
-      guard: "Speak naturally, one person at a time. The first reply helps identify your voice. Pause briefly before the next reply.",
+      guard: "Say two clear sentences with a pause between them to help the voice filter learn your voice.",
       isolate: "Say two clear replies, with a pause between them. The trial separates your voice from the background after it learns your voice.",
       observe: "Speak directly to the microphone. Speech detection finds your replies, and voice checks appear as diagnostics. Enrollment does not block your words. Other audible speech can also be transcribed.",
       off: "Keep every transcript with the voice filter turned off.",
       original: "Use the voice filter before sending finished replies to the local assistant.",
     };
-    if (el("dialogueForm")?.dataset.firstReply === "on") {
-      modeHelp.guard = "The first reply is kept while the filter learns the voice. Let the caller speak first.";
-      modeHelp.original = "The first reply goes to the local assistant while the filter learns your voice. Let the caller speak first. Replies play automatically when a local voice is available.";
-    }
-    if (adaptive) {
-      modeHelp.guard = "Speak naturally from the first word. Voice learning runs in the background. Early replies may include nearby voices.";
-      modeHelp.original = modeHelp.guard + " Only voice-matched replies go to the local assistant.";
-    }
-    if (targetOnly) {
-      const setup = "Speak alone for the first 7 seconds to set up your voice. Wait for Ready before your first reply. Setup audio is never transcribed.";
-      modeHelp.guard = setup;
-      modeHelp.original = setup + " Only verified replies go to the local assistant. Use headphones.";
-    }
     el("micModeHelp").textContent = detector.checked
       ? modeHelp[speechMode] : "The player writes the words with language tracking and the voice filter turned off.";
     if (!displayedSession) {
@@ -272,21 +256,10 @@
   function updateVoiceStatus(s) {
     const checkOn = ["guard", "observe"].includes(s.speechMode);
     el("micVoiceStatus").textContent = s.speechMode === "observe" ? "Direct microphone · diagnostic check" : !checkOn ? "Voice check off" :
-      s.voiceHint || (s.callerReady ? "Voice learned" : adaptive ? "Learning during conversation" : "Waiting to learn your voice");
-    const matchRow = el("micMatchRow");
-    if (matchRow) {
-      matchRow.hidden = !adaptive || s.speechMode !== "guard";
-      const match = s.voiceComparison;
-      el("micMatchScores").textContent = match
-        ? modelScores(match) + " · " + (match.kept ? "Passed filter" : "Filtered") +
-          " at " + (match.end_ms / 1000).toFixed(1) + " s"
-        : "Waiting for another sample";
-    }
+      s.callerReady ? "Voice learned" : "Waiting to learn your voice";
     const isolationLabels = {active: "On", learning_voice: "Waiting for a clear voice sample",
       unavailable: "Unavailable"};
-    el("micIsolation").textContent = adaptive
-      ? ({ready:"Ready for overlap", unavailable:"Unavailable", learning_voice:"Learning during conversation"}[s.isolation] || "Learning during conversation")
-      : targetOnly ? (s.callerReady ? "On" : "Voice setup required") : s.isolatedTrial
+    el("micIsolation").textContent = s.isolatedTrial
       ? isolationLabels[s.isolation] || "Waiting for a clear voice sample" : "Off";
   }
 
@@ -379,24 +352,9 @@
     list.append(item);
   }
 
-  function modelScores(score) {
-    return "ECAPA " + score.ecapa.toFixed(3) + " · WeSpeaker " + score.wespeaker.toFixed(3) +
-      " · Combined " + score.combined.toFixed(3);
-  }
-
   function speakerFacts(list, speaker) {
     if (!speaker) return;
     fact(list, "Voice check", speakerResult(speaker), "The player’s estimate of who spoke.");
-    speaker.model_scores?.forEach((score, i) => {
-      fact(list, "Voice match · fragment " + (i + 1), modelScores(score),
-        "Cosine similarity to the opening sample. Higher means closer. These scores are not probabilities.");
-    });
-    if (speaker.opening_examples != null) fact(list, "Additional opening samples", String(speaker.opening_examples));
-    if (speaker.fragment_scores) fact(list, "Voice scores by fragment", speaker.fragment_scores.join(" / "),
-      "Each value compares a fragment against the initial voice sample. These scores are not probabilities.");
-    if (speaker.reference_count != null) fact(list, "Voice samples retained", String(speaker.reference_count));
-    if (speaker.probe_ms) fact(list, "Checked speech", speaker.probe_ms.join(" + ") + " ms");
-    if (speaker.joint_similarity != null) fact(list, "Combined voice score", String(speaker.joint_similarity));
     if (speaker.caller_isolation === "active") {
       fact(list, "Caller-only audio", "On", "The decoder received the extracted caller audio.");
     }
@@ -445,10 +403,8 @@
 
   function addTurn(s, turn, captureSeconds, held = false) {
     if (corrections) return;
-    if (!held && s.conversation && (!adaptive || turn.receipt)) window.dispatchEvent(new CustomEvent("mic-turn-final", {detail:turn}));
+    if (!held && s.conversation) window.dispatchEvent(new CustomEvent("mic-turn-final", {detail:turn}));
     if (turn.speaker?.reference_ready) s.callerReady = true;
-    if (turn.speaker) s.voiceHint = s.callerReady ? "" : speakerResult(turn.speaker);
-    if (["first_reply", "learning_caller"].includes(turn.speaker?.status)) s.voiceHint = "Learning your voice";
     const row = node("article", undefined, "live-turn");
     row.dataset.kept = String(!held);
     const top = node("div", undefined, "live-turn-top");
@@ -457,7 +413,7 @@
     if (names[language]) {
       header.append(node("span", names[language], "turn-language"));
     }
-    top.append(header, node("span", held ? "Held" : adaptive && !turn.receipt ? "Provisional" : "Kept", "turn-state"));
+    top.append(header, node("span", held ? "Held" : "Kept", "turn-state"));
     row.append(top);
     if (!held) {
       const words = node("p", turn.transcript, "words");
@@ -484,13 +440,6 @@
       const delay = Math.max(0, captureSeconds - turn.last_speech_s);
       fact(facts, "Time to " + (held ? "decision" : "text"), delay.toFixed(2) + " s", "From the detected end of speech until the player showed this result.");
     }
-    const reasons = {short:"too brief", other:"voice mismatch", uncertain:"uncertain voice",
-      timeout:"check timed out", playback:"playback", busy:"checker busy", overlap:"overlapping voices"};
-    for (const span of turn.speaker?.filtered_spans || []) {
-      fact(facts, "Filtered audio", (span.start_ms/1000).toFixed(2) + "–" + (span.end_ms/1000).toFixed(2) +
-        " s · " + (reasons[span.reason] || "check unavailable"),
-        "This interval was muted before transcription. Times are from the start of the session.");
-    }
     speakerFacts(facts, turn.speaker);
     if (facts.children.length) row.append(details);
     if (s.observe && !held) {
@@ -505,17 +454,7 @@
       verification_pending: "The voice check was not ready when this reply ended.",
       verification_unavailable: "The voice check could not finish. Try Direct microphone mode.",
       insufficient_voice_evidence: "Not enough voice evidence to verify this reply. Try Direct microphone mode.",
-      reference_pending: "First sample received. Please repeat your answer after a short pause.",
-      learning_caller: "Reply kept while learning your voice. Speaker not yet verified.",
-      separated_caption: "Separated from overlapping voices. Provisional caption only.",
-      pooled_match: "Your two reference samples jointly support this caption. Speaker verification is pending.",
-      profile_match: "Matched your earlier replies. Caption only while verification is uncertain.",
-      opening_match: "Opening voice matched. Caption only while the second voice check is uncertain.",
-      first_reply: "First reply kept while learning your voice. Speaker not yet verified.",
-      reference_brief: "Two brief samples received. Please confirm once more.",
-      reference_mismatch: "The samples sounded different. Please repeat your answer on your own.",
-      reference_uncertain: "The voice match was uncertain. Please try again at your normal volume.",
-      reference_ambiguous: "The samples were inconsistent. I could not confirm the speaker.",
+      reference_pending: "Learning your voice. Say another reply after a pause.",
       reference_required: "Say another reply on your own to confirm your voice.",
       unverified_speaker: "I couldn't confirm the voice. Please repeat your reply.",
       reference_ready: "Voice learned", caller_match: "Voice matched",
@@ -542,7 +481,6 @@
           const blocks = [];
           let length = 0;
           while (s.queue.length && length + s.queue[0].pcm.length <= maxPacket) {
-            if ((targetOnly || adaptive) && length && s.packetDuringPlayback !== s.queue[0].duringPlayback) break;
             const {pcm:part, duringPlayback} = s.queue.shift();
             s.packetDuringPlayback ||= duringPlayback;
             blocks.push(part); length += part.length;
@@ -567,38 +505,6 @@
         s.preview = result.live_preview;
         s.languagePending = result.live_language_pending;
         s.isolation = result.caller_isolation;
-        if (result.voice_comparison) s.voiceComparison = result.voice_comparison;
-        if (result.voice_hold_reason) {
-          const hints = {short: "Latest fragment too brief to check.",
-            uncertain: "Uncertain voice match on the latest fragment.",
-            competing_voice: "A competing voice was filtered out.",
-            other: "The last voice sample did not match.",
-            overlap: "Could not verify your voice after separating overlapping speech.",
-            playback: "Ignoring assistant playback.",
-            timeout: "The last voice check timed out.",
-            busy: "The voice checker was busy.",
-            unverified: "Low voice match on the latest fragment."};
-          const scores = result.voice_hold_scores?.join(" / ");
-          if (adaptive || result.voice_hold_reason !== "short" || !s.voiceHint) {
-            s.voiceHint = (hints[result.voice_hold_reason] || "Voice check unavailable.") +
-              (scores ? " Scores " + scores : "");
-          }
-        }
-        if (adaptive) {
-          const cut = result.last_filtered;
-          if (!cut || result.turns?.length || result.live_preview?.text) {
-            s.filterNotice = "";
-          } else if (s.lastFilterEnd !== cut.end_ms) {
-            s.lastFilterEnd = cut.end_ms;
-            s.filterNotice = "Filtered at " + (cut.end_ms/1000).toFixed(1) + " s. " + s.voiceHint;
-            s.noticeUntil = s.samples + 4*rate;
-          }
-        }
-        if (result.attribution) {
-          const {decoded, erased} = result.attribution;
-          el("micVoiceStatus").title = "Private ASR segments: " + decoded +
-            ". Discarded drafts (including enrollment): " + erased + ".";
-        }
         s.route = result.live_route;
         if (!corrections && result.silence) paintSilence(result.silence);
         const captureSeconds = (performance.now() - s.captureStartMs) / 1000;
@@ -671,7 +577,6 @@
     let status = "Listening for your reply";
     if (s.stopping) status = "Finishing the recording…";
     else if (s.samples - s.acknowledged >= rate * .75) status = "Catching up with your audio…";
-    else if (s.filterNotice && s.samples < s.noticeUntil && !s.preview?.text) status = s.filterNotice + " Still listening.";
     else if (recentSound) status = "Writing as you speak…";
     else if (s.waitingForMore) status = "Still listening for the rest of your reply…";
     else if (s.preview || s.partial.length || s.samples - s.lastSound < rate * 1.5) status = "Finishing this reply…";
@@ -682,29 +587,8 @@
     if (current !== s) return;
     if (event.data.end) { finishCapture(s);return; }
     const part = new Int16Array(event.data.pcm);
-    if (s.setup) {
-      if (s.checking) return;
-      const count = Math.min(part.length, s.setup.length - s.filled);
-      s.setup.set(part.subarray(0, count), s.filled);
-      s.filled += count;
-      el("micLevel").value = Math.min(1,event.data.peak * 3);
-      const left = Math.ceil((s.setup.length - s.filled) / rate);
-      if (left) { message("Voice setup · speak alone for " + left + " more seconds."); return; }
-      s.checking = true;
-      message("Checking your voice. Wait before speaking.");
-      request(s,"enroll",s.setup.buffer,false).then(result => {
-        if (current !== s) return;
-        if (!result.reference_ready) throw Error("Voice setup failed.");
-        s.setup = null;
-        s.callerReady = true;
-        updateVoiceStatus(s);
-        stage("Listening", "listening");
-        message("Ready. Speak naturally, then pause after each reply.");
-      }).catch(error => { if (current === s) abandon(s,error.message,true); });
-      return;
-    }
     if (s.captureStartMs === undefined) s.captureStartMs = performance.now() - part.length / rate * 1000;
-    s.queue.push({pcm:part, duringPlayback:!!((targetOnly || s.conversation) && window.speechSynthesis?.speaking)});
+    s.queue.push({pcm:part, duringPlayback:!!(s.conversation && window.speechSynthesis?.speaking)});
     s.queued += part.length;s.samples += part.length;
     if (event.data.peak >= .018) s.lastSound = s.samples;
     el("micLevel").value = Math.min(1,event.data.peak * 3);
@@ -723,7 +607,7 @@
     pump(s);
   }
   function stop(s, text = "Microphone off. Finishing the last words…") {
-    if (s.setup || !s.listening) { abandon(s,"Microphone setup cancelled.",false);return; }
+    if (!s.listening) { abandon(s,"Microphone setup cancelled.",false);return; }
     if (s.stopping) return;
     s.stopping = true;
     message(text);button("Finishing…",false,true);
@@ -744,11 +628,6 @@
       conversation:detectLanguage && mode === "original",
       samples:0,acknowledged:0,lastSound:-Infinity,processed:0,committed:[],partial:[],turns:[],
       heldCount:0,callerReady:false,route:null,preview:undefined};
-    if (s.conversation && (targetOnly || el("dialogueForm")?.dataset.firstReply === "on")) {
-      el("dialogueReset").click();
-      el("dialogueForm").closest("details").open = true;
-      window.speechSynthesis?.getVoices();
-    }
     el("micTurns").replaceChildren();
     if (!corrections) {
       displayedSession = s;
@@ -771,11 +650,6 @@
       if (s !== current) return;
       const ready = await request(s,"start");
       if (s !== current) { release(s); return; }
-      if (ready.setup_required) {
-        window.speechSynthesis?.cancel();
-        s.setup = new Int16Array(7 * rate);
-        s.filled = 0;
-      }
       showAsrEvents(s, ready.events_url);
       await s.ctx.audioWorklet.addModule("/mic-worklet.js");
       if (s !== current) return;
@@ -804,10 +678,7 @@
         el("micEmpty").hidden = true;
         paintProgress(s);
       }
-      if (s.setup) {
-        stage("Voice setup", "waiting");
-        message("Speak alone for 7 seconds.");
-      } else message("Speak naturally, then pause to finish your reply.");
+      message("Speak naturally, then pause to finish your reply.");
     } catch (error) {
       let reason = error.message;
       if (error.name === "NotAllowedError") reason = "Microphone access was denied. Allow it in your browser’s site settings and try again.";
@@ -817,7 +688,6 @@
     }
   }
   if (!corrections) {
-    if (targetOnly || adaptive) updateModeControls();
     el("micMode").onclick = ()=>mode(true);
     el("micLanguageDetection").onchange = updateModeControls;
     el("micSpeechCheck").onchange = updateModeControls;
