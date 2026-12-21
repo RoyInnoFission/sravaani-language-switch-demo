@@ -16,6 +16,20 @@ def done(value):
 
 
 class BufferTests(unittest.TestCase):
+    def test_retry_control_is_focus_only(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from run_live_test import build_page
+        with TemporaryDirectory() as root:
+            page = Path(root) / "player.html"
+            for mode in ("off", "on"):
+                with patch.dict("os.environ", SRAVAANI_CALLER_FOCUS=mode, SRAVAANI_ADAPTIVE_CALLER="on"):
+                    build_page(page, 18281)
+                html = page.read_text(encoding="utf8")
+                self.assertEqual(html.count('id="focusRetry" hidden'), int(mode == "on"))
+                self.assertEqual(html.count('id="focusReport" hidden'), int(mode == "on"))
+
     def test_exact_non_overlapping_crops_and_release(self):
         buf = OpeningBuffer()
         x = np.arange(50000, dtype=np.int16).tobytes()

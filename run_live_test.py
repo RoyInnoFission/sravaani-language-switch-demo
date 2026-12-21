@@ -54,6 +54,7 @@ el("replayMode").title="Saved recordings are not included in this microphone tes
         text = text.replace("Start the microphone when you’re ready to speak.",
                             "Start when you can speak alone for the first three seconds.")
         text = text.replace('<p id="micFileHelp"',
+                            '<button type="button" id="focusRetry" hidden>Use my next words</button>'
                             '<button type="button" id="focusReport" hidden>Download filter report</button>'
                             '<p id="micFileHelp"', 1)
     if os.getenv("SRAVAANI_ATTRIBUTED_ASR") == "on":

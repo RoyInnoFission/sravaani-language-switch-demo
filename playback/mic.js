@@ -167,6 +167,7 @@
       "Content-Type":"application/octet-stream", "X-Speech-Check":s.speechMode || "off",
       "X-Language-Detection":s.detectLanguage === false ? "off" : "on"},
       body,signal:AbortSignal.timeout(action === "start" || action === "prepare" ? 120000 : 60000)};
+    if (action === "audio" && s.retryPacket) options.headers["X-Retry-Opening"] = "on";
     if (action === "start" && !corrections) options.headers["X-Live-Preview"] = "on";
     if (!corrections) options.headers["X-Endpoint-Context"] = el("micReplyType").value;
     if (action === "start" && s.isolatedTrial) options.headers["X-Caller-Isolation"] = "on";
@@ -206,6 +207,10 @@
     button("Start microphone");
     message(reason,error);
     stage("Stopped", "ready");
+    if (focus) {
+      el("focusRetry").hidden = true;
+      paintProgress(s, true);
+    }
     if (!corrections) {
       el("micDraft").hidden = true;
       el("micCaption").replaceChildren();
@@ -287,6 +292,7 @@
       const t = s.speakerTiming;
       if (t) {
         if (focus && t.learning) el("micVoiceStatus").textContent = "Checking your opening voice…";
+        if (focus && t.focus_error) el("micVoiceStatus").textContent = s.failureText;
         if (focus && t.references === 2) el("micVoiceStatus").textContent = "Caller focus active";
         if (t.selection_required) {
           el("micVoiceStatus").textContent = "Multiple possible callers. Restart with the intended caller alone to confirm.";
@@ -301,11 +307,14 @@
           " ms · Uncertain " + t.uncertain_ms + " ms · Recovered " + t.recovered_ms + " ms" +
           " · Passed " + t.passed_ms + " ms · Voice mismatch " + t.other_ms + " ms" +
           " · Alternate profiles " + t.alternate_profiles;
+        if (focus && t.last_opening_failure) el("micMatchScores").textContent +=
+          " · Opening attempts held " + t.opening_failures + " · Last buffered " +
+          t.last_opening_failure.buffered_ms + " ms";
       }
     }
     const isolationLabels = {active: "On", learning_voice: "Waiting for a clear voice sample",
       unavailable: "Unavailable"};
-    el("micIsolation").textContent = adaptive
+    el("micIsolation").textContent = focus && s.speakerTiming?.focus_error ? "Opening withheld" : adaptive
       ? ({ready:"Ready for overlap", unavailable:"Unavailable", learning_voice:"Learning during conversation"}[s.isolation] || "Learning during conversation")
       : targetOnly ? (s.callerReady ? "On" : "Voice setup required") : s.isolatedTrial
       ? isolationLabels[s.isolation] || "Waiting for a clear voice sample" : "Off";
@@ -573,11 +582,13 @@
       while (current === s && (s.queued >= (s.nextBatch || batch) || s.flushed)) {
         const final = s.flushed && !s.queued;
         s.packetDuringPlayback = false;
+        s.retryPacket = !!s.queue[0]?.retryOpening;
         let pcm;
         if (!final) {
           const blocks = [];
           let length = 0;
           while (s.queue.length && length + s.queue[0].pcm.length <= maxPacket) {
+            if (length && s.queue[0].retryOpening) break;
             if ((targetOnly || adaptive) && length && s.packetDuringPlayback !== s.queue[0].duringPlayback) break;
             const {pcm:part, duringPlayback} = s.queue.shift();
             s.packetDuringPlayback ||= duringPlayback;
@@ -607,13 +618,26 @@
         if (result.speaker_timing) s.speakerTiming = result.speaker_timing;
         if (focus && s.speakerTiming) {
           const t = s.speakerTiming;
-          if (t.focus_error) {
-            abandon(s, t.focus_error === "unclear"
-              ? "Could not isolate one clear opening voice. Start again and speak alone for about 3 seconds."
-              : "Voice check unavailable. Wait a moment and start again.", true);
-            return;
+          if (s.retryPacket) s.retryPending = false;
+          if (t.focus_error && !s.retryPending && !s.awaitingRetry) {
+            const failure = t.last_opening_failure || {};
+            const reasons = {
+              speech_duration:"Too little clear speech.",
+              speaker_track:"Could not confirm a single speaker.",
+              sample_quality:"The opening samples were unclear or overlapped.",
+              voice_agreement:"The two voice samples did not match reliably."
+            };
+            s.failureText = failure.reason === "timeout" ? "The voice check timed out."
+              : failure.reason === "unavailable" ? "Voice check unavailable."
+              : reasons[failure.stage] || "Could not verify the opening.";
+            s.awaitingRetry = true;
+            if (!s.stopping) {
+              stage("Waiting for retry", "waiting");
+              message(s.failureText + " Select Use my next words and repeat your question alone.", true);
+              el("focusRetry").hidden = false;
+            }
           }
-          if (!t.learning && !s.focusStarted) {
+          if (!t.focus_error && !t.learning && !s.focusStarted) {
             s.focusStarted = true;
             message(t.references ? "Caller focus active. Continue speaking normally."
               : "Opening kept. Speak alone for another reply to confirm your voice.");
@@ -680,7 +704,8 @@
           if (!s.checkRows.size) release(s);
           current = null;
           button("Start microphone");
-          message(corrections ? "Microphone stopped." : "Recording finished. You can review the replies below.");
+          if (focus && s.speakerTiming?.focus_error) message(s.failureText + " Opening withheld. Filter report available.");
+          else message(corrections ? "Microphone stopped." : "Recording finished. You can review the replies below.");
           return;
         }
       }
@@ -725,6 +750,7 @@
     const recentSound = s.samples - s.lastSound < rate * .25;
     let status = "Listening for your reply";
     if (s.stopping) status = "Finishing the recording…";
+    else if (s.awaitingRetry) status = "Microphone on · audio ignored until you retry";
     else if (focus && !s.focusStarted) status = "Capturing your opening words. Keep speaking alone…";
     else if (s.samples - s.acknowledged >= rate * .75) status = "Catching up with your audio…";
     else if (s.filterNotice && s.samples < s.noticeUntil && !s.preview?.text) status = s.filterNotice + " Still listening.";
@@ -760,7 +786,9 @@
       return;
     }
     if (s.captureStartMs === undefined) s.captureStartMs = performance.now() - part.length / rate * 1000;
-    s.queue.push({pcm:part, duringPlayback:!!((targetOnly || s.conversation) && window.speechSynthesis?.speaking)});
+    if (s.awaitingRetry) part.fill(0);
+    s.queue.push({pcm:part, retryOpening:s.retryNext, duringPlayback:!!((targetOnly || s.conversation) && window.speechSynthesis?.speaking)});
+    s.retryNext = false;
     s.queued += part.length;s.samples += part.length;
     if (event.data.peak >= .018) s.lastSound = s.samples;
     el("micLevel").value = Math.min(1,event.data.peak * 3);
@@ -782,6 +810,7 @@
     if (s.setup || !s.listening) { abandon(s,"Microphone setup cancelled.",false);return; }
     if (s.stopping) return;
     s.stopping = true;
+    if (focus) el("focusRetry").hidden = true;
     message(text);button("Finishing…",false,true);
     if (!corrections) stage("Finishing", "waiting");
     paintProgress(s);
@@ -900,6 +929,16 @@
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
   }
+  if (focus) el("focusRetry").onclick = () => {
+    const s = current;
+    if (!s?.awaitingRetry || s.stopping) return;
+    s.awaitingRetry = false;
+    s.retryNext = s.retryPending = true;
+    el("focusRetry").hidden = true;
+    stage("Listening", "listening");
+    message("Speak now. Repeat your question alone for about 3 seconds.");
+    paintProgress(s);
+  };
   if (focus) el("focusReport").onclick = () => {
     const s = displayedSession;
     if (!s?.finished) return;
