@@ -22,3 +22,5 @@
 1. Compared d4415f1 (18279) with 4e6a46d (18283). The latter selects FocusGate and renders cumulative raw drafts instead of LiveCaption. The former selects AdaptiveGate and completes the opening without waiting for verification. Five direct-path tests passed. Neither version was rolled back.
 
 2. A deterministic 160 ms packet reached the older decoder byte for byte. Focus held the same packet for enrollment. One comparison test passed.
+
+3. Kept independent raw audio decoding and the filter report available without enabling blocking focus enrollment. Five direct tests passed.

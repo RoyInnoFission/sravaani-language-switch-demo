@@ -225,7 +225,8 @@ class Engine:
                                                  endpoint_context=endpoint_context)
                     else:
                         self.stream = MicrophoneStream(self.model, lang)
-                    if browser_preview and guard and self.adaptive and os.getenv("SRAVAANI_CALLER_FOCUS") == "on":
+                    if (browser_preview and guard and self.adaptive and
+                            (os.getenv("SRAVAANI_CALLER_FOCUS") == "on" or os.getenv("SRAVAANI_CLASSIC_MIC") == "on")):
                         from playback.direct_caption import Draft
                         self.draft = Draft(self.model.asr)
                     self.owner = owner
@@ -274,6 +275,8 @@ class Engine:
                 if self.draft is not None and speaker_guard:
                     from playback.direct_caption import excluded_spans
                     result = dict(result, draft_exclusions=excluded_spans(speaker_guard.gate.spans))
+                    if action == "finish":
+                        result["focus_spans"] = list(speaker_guard.gate.spans)
             except Exception:
                 self.clear()
                 raise
