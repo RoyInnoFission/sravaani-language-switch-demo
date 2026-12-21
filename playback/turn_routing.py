@@ -1277,6 +1277,8 @@ class TurnStream(Stream):
                                       "endpoint_s": (self.base+n)/RATE,
                                       "reason": reason})
                         if speaker:
+                            if getattr(gate, "adaptive", False) is True:
+                                speaker["filtered_spans"] = gate.omissions(self.base, self.base+n)
                             turns[-1]["speaker"] = speaker
                         committed.extend(selected)
                         if decision.get("decisive"):

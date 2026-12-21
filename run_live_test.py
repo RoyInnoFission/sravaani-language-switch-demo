@@ -89,6 +89,12 @@ def main():
         server.engine.speech_checks = SpeechChecks(ROOT / "models/speech-selection")
         server.engine.speech_checks.load_models()
         warm_final_models()
+        if server.engine.adaptive:
+            # Exercise the actual speaker worker before a patient's first word.
+            # The synthetic probe has no identity or enrollment side effects.
+            import numpy as np
+            probe = np.random.default_rng(1).integers(-500, 500, 16000, dtype=np.int16)
+            server.engine.speech_checks.inspect_async(probe.tobytes(), enrolling=True).result(timeout=30)
         url = f"http://{server.authority}/#microphone"
         print("Ready " + url, flush=True)
         if args.open:

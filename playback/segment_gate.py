@@ -56,10 +56,11 @@ class SegmentGate:
         left, right = 0, length
         approved = False
         if future is not None:
-            if not wait and not future.done() and monotonic()-queued < TIMEOUT:
+            timeout = 2.0 if self.adaptive and self.wideband else TIMEOUT
+            if not wait and not future.done() and monotonic()-queued < timeout:
                 return False
             try:
-                expires = queued + TIMEOUT
+                expires = queued + timeout
                 result = future.result(timeout=max(0., min(deadline, expires)-monotonic()))
                 if getattr(future, "finished_at", monotonic()) > expires:
                     raise TimeoutError
@@ -139,6 +140,8 @@ class SegmentGate:
             if self.adaptive and reason == "match" and not enrolling:
                 self.note_clean(evidence, self.buffer[:length])
             self.matches.append((start+left, start+right, evidence, enrolling))
+        if self.adaptive and not approved:
+            self.filtered.append((start, end, reason))
         if self.wideband or self.adaptive:
             self.feedback = None if approved else reason
             self.feedback_scores = None
@@ -191,7 +194,7 @@ class SegmentGate:
             if not np.any(window):
                 self.consume(len(window), output)
                 continue
-            regions = vad(window)
+            regions = self.speech_regions(vad, window) if self.adaptive else vad(window)
             if not regions:
                 count = min(len(self.buffer), 2*RATE) - (0 if final else HOLD)
                 if count <= 0:
@@ -212,10 +215,8 @@ class SegmentGate:
             # more context without imposing a minimum phrase duration.
             limit = 1600*16 if self.wideband and enrolling else MAX_WINDOW
             if self.adaptive:
-                limit = self.opening_samples
-                # Avoid stranding a sub-320 ms tail at a known pause.
-                if limit < end-start < limit+self.minimum and (final or len(regions) > 1):
-                    limit = (end-start)//2
+                limit = self.span_limit(end-start, final or len(regions) > 1 or
+                                        (self.wideband and len(window)-end >= 2000))
             length = min(limit, end-start)
             if length < limit and not final and len(regions) == 1 and len(self.buffer)-length < 2000:
                 break
@@ -223,12 +224,16 @@ class SegmentGate:
             future = None
             reason = "short"
             minimum = self.minimum if self.wideband or self.adaptive else RATE * (.60 if enrolling else .44)
+            if self.adaptive and self.wideband and not enrolling and not self.guard.during_playback:
+                minimum = RATE//5
             if length >= minimum:
                 reason = "flush_budget"
                 if not final or queued < deadline:
                     reason = "busy"
                     try:
                         options = {}
+                        if self.adaptive and self.wideband:
+                            options["wait"] = .15
                         if self.attribution and not enrolling and length >= RATE * 4 // 5:
                             options["check_edges"] = True
                         future = self.guard.checks.inspect_async(self.buffer[:length].tobytes(),
@@ -426,11 +431,12 @@ class SegmentGate:
         if not self.first_job:
             return
         future, queued, length, turn, _ = self.first_job
-        if not future.done() and monotonic() - queued < TIMEOUT:
+        timeout = 2.0 if self.adaptive and self.wideband else TIMEOUT
+        if not future.done() and monotonic() - queued < timeout:
             return
         self.first_job = None
         identity = self.guard.identity
-        if (not future.done() or getattr(future, "finished_at", monotonic()) > queued + TIMEOUT
+        if (not future.done() or getattr(future, "finished_at", monotonic()) > queued + timeout
                 or identity.reference is not None or identity.provisional is not None):
             # The job was captured before playback. Playback at collection
             # time alone says nothing about its source audio.

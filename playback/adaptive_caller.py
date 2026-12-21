@@ -1,4 +1,6 @@
 """Start immediately, then screen fragments against independent caller turns."""
+from collections import deque
+
 import numpy as np
 
 from playback.segment_gate import RATE, SegmentGate
@@ -12,6 +14,9 @@ class AdaptiveGate(SegmentGate):
     def __init__(self, guard):
         super().__init__(guard)
         self.progressive = True
+        self.filtered = deque(maxlen=96)
+        self.last_mismatch = None
+        self.vad_tail = np.empty(0, dtype="<i2")
         identity = guard.identity
         self.opening = not identity.opening_used and identity.reference is None and identity.provisional is None
         self.first_job = getattr(identity, "pending_opening", None)
@@ -36,6 +41,38 @@ class AdaptiveGate(SegmentGate):
                 self.collect_opening()
                 data = b""
         return super().feed(data, vad, turn, final)
+
+    def consume(self, length, output, keep=False):
+        # Only VAD sees prior context. The speaker model and ASR receive each
+        # interval exactly once, with no inherited match across a handoff.
+        if length:
+            self.vad_tail = self.buffer[max(0, length-8192):length].copy() if keep else self.vad_tail[:0]
+        super().consume(length, output, keep)
+
+    def speech_regions(self, vad, window):
+        regions = vad(window)
+        if not self.wideband or not len(self.vad_tail) or regions or len(window) < self.minimum:
+            return regions
+        # A packet can start halfway through a word. Only repair the onset
+        # when the contextual detector actually sees a continuous crossing.
+        left = len(self.vad_tail)
+        prior = vad(np.concatenate((self.vad_tail, window)))
+        crossing = next((r for r in prior if r["start"] < left < r["end"] and not r.get("tentative")), None)
+        if not crossing:
+            return regions
+        return [dict(start=0, end=crossing["end"]-left)]
+
+    def span_limit(self, duration, ended):
+        limit = self.opening_samples
+        if self.wideband and self.guard.identity.reference is not None:
+            if limit <= duration < limit+self.minimum and ended:
+                return duration
+        return duration//2 if ended and limit < duration < limit+self.minimum else limit
+
+    def omissions(self, start, end):
+        """Report only filtered candidate spans inside the completed turn."""
+        return [dict(start_ms=max(a, start)//16, end_ms=min(b, end)//16, reason=why)
+                for a, b, why in self.filtered if b > start and a < end]
 
     def collect_opening(self):
         identity = self.guard.identity
@@ -119,6 +156,8 @@ class AdaptiveGate(SegmentGate):
             return False, "playback"
         if not clean or not isinstance(vector, VoicePrint) or vector.telephone == self.wideband:
             return False, "uncertain"
+        if length < self.minimum and (identity.reference is None or voice < .6):
+            return False, "short"
         if identity.reference is None:
             prior = identity.provisional
             if prior is None:
@@ -126,6 +165,21 @@ class AdaptiveGate(SegmentGate):
             ok = self.supports(prior, vector, min(length, identity.anchor_lengths[0]))
         else:
             ok = self.matches_caller(vector, length)
+            # A continuous run of a different voice can briefly resemble
+            # the caller. Compare this exact probe to its recent neighbor.
+            if self.wideband and self.last_mismatch and ok:
+                end, other = self.last_mismatch
+                if 0 <= self.cursor-end < RATE//5:
+                    similarity = float(other.joint @ vector.joint)
+                    caller = max(float(a.joint @ vector.joint)
+                                 for a in (identity.reference, identity.confirmation))
+                    if similarity >= .45 and similarity > caller+.10:
+                        return False, "other"
+            if self.wideband:
+                self.last_mismatch = None
+                if not ok and length >= RATE//2 and sum(
+                        float(a.joint @ vector.joint) for a in (identity.reference, identity.confirmation))/2 < .20:
+                    self.last_mismatch = (self.cursor+length, vector)
         return ok, "match" if ok else "other"
 
     def matches_caller(self, vector, length):
@@ -139,9 +193,21 @@ class AdaptiveGate(SegmentGate):
         supported = [self.supports(v, vector, min(length, n)) for v, n in pairs]
         if vector.telephone:
             return all(supported) and identity.verifier.accepts(a, b, vector, length)
-        return all(supported) or (
-            min(float(v.joint @ vector.joint) for v, _ in pairs) >= .18
-            and any(self.supports(v, vector, min(length, n), strong=True) for v, n in pairs))
+        if length < self.minimum:
+            return all(self.supports(v, vector, length, strong=True) for v, _ in pairs)
+        joint = [float(v.joint @ vector.joint) for v, _ in pairs]
+        if all(supported) or (min(joint) >= .18 and
+                any(self.supports(v, vector, min(length, n), strong=True) for v, n in pairs)):
+            return True
+        # A single reference may be weak on a different phrase.
+        # Require positive evidence from both encoders on the same span.
+        if length < RATE//2 or not any(supported) or min(joint) < .16:
+            return False
+        def cosine(x, y):
+            return float(x @ y) / max(1e-8, float(np.linalg.norm(x)*np.linalg.norm(y)))
+        return (cosine(a.original+b.original, vector.original) >= .21
+                and cosine(a.joint[192:]+b.joint[192:], vector.joint[192:]) >= .27
+                and cosine(a.joint+b.joint, vector.joint) >= .30)
 
     def decision(self, evidence, has_transcript):
         identity = self.guard.identity

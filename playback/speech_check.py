@@ -757,8 +757,8 @@ class SpeechChecks:
         self.models = None
         self.slot = BoundedSemaphore()
 
-    def inspect_async(self, pcm, *, enrolling=False, check_edges=False):
-        if not self.slot.acquire(blocking=False):
+    def inspect_async(self, pcm, *, enrolling=False, check_edges=False, wait=0.):
+        if not self.slot.acquire(timeout=wait):
             return None
         identity = Future()
         inspect = self.inspect_with_edges if check_edges else self.inspect_guard

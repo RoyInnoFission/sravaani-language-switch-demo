@@ -465,6 +465,13 @@
       const delay = Math.max(0, captureSeconds - turn.last_speech_s);
       fact(facts, "Time to " + (held ? "decision" : "text"), delay.toFixed(2) + " s", "From the detected end of speech until the player showed this result.");
     }
+    const reasons = {short:"too brief", other:"voice mismatch", uncertain:"uncertain voice",
+      timeout:"check timed out", playback:"playback", busy:"checker busy", overlap:"overlapping voices"};
+    for (const span of turn.speaker?.filtered_spans || []) {
+      fact(facts, "Filtered audio", (span.start_ms/1000).toFixed(2) + "–" + (span.end_ms/1000).toFixed(2) +
+        " s · " + (reasons[span.reason] || "check unavailable"),
+        "This interval was muted before transcription. Times are from the start of the session.");
+    }
     speakerFacts(facts, turn.speaker);
     if (facts.children.length) row.append(details);
     if (s.observe && !held) {

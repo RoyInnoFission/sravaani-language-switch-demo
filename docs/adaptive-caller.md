@@ -33,10 +33,10 @@ for every call and keep the same channel layout. No profiles are written to disk
   answer. Independent voice evidence is still missing in this case.
 - `AdaptiveGate`, `SegmentGate.feed/resolve`, `SpeakerGuard` and
   `TurnStream.feed` run the first check asynchronously. They preserve a small
-  onset margin, limit probe spans to 1.5 seconds, drain completed probes once
+  onset margin, normally limit probe spans to 1.5 seconds, drain completed probes once
   200 ms of subsequent audio arrives and reselect evidence at the endpoint.
   This addresses lost onsets, fragmented comparisons, timeouts and late turns.
-  A 320 ms minimum still applies to later probes. A clean empty decode can
+  After confirmation, microphone probes of 200–319 ms require a strong match to both samples. A clean empty decode can
   corroborate an anchor without authorizing a transcript. The first consistent
   pair is frozen. A bystander speaking first can seed the wrong identity.
   Caller verification here is acoustic consistency, not authentication.
@@ -216,3 +216,45 @@ is needed to evaluate deployment. The ASR CI workflow checks Python syntax,
 JavaScript syntax and model-independent speaker tests. Model-backed replay is
 a separate local step. No recordings, model files or enrollment data belong
 in the commit.
+
+## Follow-up on missing words
+
+Run `python -m benchmarks.word_retention` with the same public fixtures.
+This diagnostic sets two known anchors before each clip, bypasses initial
+enrollment, then streams 160 ms packets. It uses mixed CTC without final
+rescoring and includes rejected clips as deletions. The same fixtures informed
+the adjustments, so these are development results. They are separate from
+the earlier full-session HTTP results.
+
+| Measure | Previous 6a91986 | Revised |
+|---|---:|---:|
+| English edit errors, 14 clips and 127 reference words | 51 (40.2%) | 41 (32.3%) |
+| Other-speaker clips with any nonzero audio past the gate | 1/12 | 0/12 |
+| Bengali reader 647, above-threshold audio retained | 5127/5138 ms | 5127/5138 ms |
+| Hindi reader 384, above-threshold audio retained | 4267/6222 ms | 4267/6222 ms |
+
+Audio counts use absolute PCM magnitude above 100. They do not measure
+word accuracy. The two Indic clips showed no retention improvement.
+Later microphone probes may wait up to 150 ms for the worker and have
+a two-second verification deadline. Busy CPUs can still miss words.
+Context from an accepted fragment may restore a missed speech onset, but
+the next voice check sees only fresh samples. A natural ending within
+320 ms of the usual cutoff can stay with the current probe. The two
+reference vectors also support a combined comparison on longer speech.
+A recently rejected voice can veto a transient match during continuous
+speech. It cannot grant one.
+
+Turn details lists candidate intervals muted within a completed turn.
+Intervals never detected as speech, words lost by the decoder and fully
+filtered turns may not appear there. The diagnostic does not store audio.
+
+The initial cold HTTP replay displayed a competing voice as provisional
+text after the opening clip. It was not eligible for assistant delivery.
+The same sequence passed on retry. The launcher now runs a synthetic
+one-second probe on the speaker worker before reporting readiness and
+the adaptive microphone opening check shares the two-second deadline.
+The first transcript still does not wait for that check.
+On the fresh server after warm-up, both competing clips were filtered,
+the first short reply was provisional, and two caller replies were verified.
+The first draft appeared at 640 ms of input audio. One replay does not
+establish reliability under office noise or during real overlapping speech.

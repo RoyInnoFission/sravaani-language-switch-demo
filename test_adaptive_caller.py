@@ -24,6 +24,58 @@ class AdaptiveTests(unittest.TestCase):
     def guard(self):
         return SpeakerGuard(Mock(), CallerIdentity(isolate_caller=False))
 
+    def test_confirmed_short_word_still_requires_both_anchors(self):
+        g = self.guard()
+        a = sample(1, 1, telephone=False)
+        g.identity.reference = g.identity.confirmation = a
+        g.gate.opening = False
+        word = np.full(4000, 100, "<i2")
+        def inspect(data, **kw):
+            self.assertEqual(data, word.tobytes())
+            job = Future()
+            job.set_result((a, 0., .95, 0., False, None))
+            return job
+        g.checks.inspect_async.side_effect = inspect
+        out = g.gate.feed(word.tobytes(), lambda x: [dict(start=0, end=len(x))], 1, True)
+        self.assertEqual(out, word.tobytes())
+        g.identity.confirmation = sample(.02, .02, telephone=False)
+        self.assertFalse(g.gate.matches_caller(a, len(word)))
+        self.assertFalse(g.gate.evaluate(a, len(word), False, .95)[0])
+
+    def test_vad_context_does_not_grant_speaker_permission(self):
+        g = self.guard()
+        g.identity.reference = g.identity.confirmation = sample(1, 1, telephone=False)
+        g.gate.opening = False
+        g.gate.vad_tail = np.ones(8192, "<i2")
+        packet = np.full(6400, 200, "<i2")
+        job = Future()
+        job.set_result((sample(.02, .02, telephone=False), 0., .95, 0., False, None))
+        g.checks.inspect_async.return_value = job
+        def vad(x):
+            return [dict(start=0, end=len(x))] if len(x) > len(packet) else []
+        out = g.gate.feed(packet.tobytes(), vad, 1, True)
+        self.assertEqual(out, bytes(len(packet)*2))
+        self.assertEqual(g.checks.inspect_async.call_args.args[0], packet.tobytes())
+        self.assertEqual(g.gate.omissions(1600, 4800), [dict(start_ms=100, end_ms=300, reason="other")])
+        self.assertEqual(g.gate.omissions(6400, 8000), [])
+
+    def test_nearby_mismatch_veto_expires_at_a_pause(self):
+        g = self.guard()
+        g.identity.reference = g.identity.confirmation = sample(1, 1, telephone=False)
+        other = sample(.1, .1, telephone=False)
+        middle = sample(.35, .35, telephone=False)
+        self.assertFalse(g.gate.evaluate(other, 16000, True, 1.)[0])
+        g.gate.cursor = 16000
+        self.assertFalse(g.gate.evaluate(middle, 16000, True, 1.)[0])
+        g.gate.cursor += 16000
+        self.assertTrue(g.gate.evaluate(middle, 16000, True, 1.)[0])
+
+    def test_short_tail_at_known_pause_is_not_stranded(self):
+        g = self.guard()
+        g.identity.reference = sample(1, 1, telephone=False)
+        self.assertEqual(g.gate.span_limit(26000, True), 26000)
+        self.assertEqual(g.gate.span_limit(26000, False), 24000)
+
     def test_first_word_without_setup_or_reply_permission(self):
         with tempfile.TemporaryDirectory() as directory:
             page = Path(directory)/"player.html"
