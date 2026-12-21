@@ -506,7 +506,8 @@
         const ranges = s.committed.filter(r=>r.end <= turn.endpoint_s+.01 &&
           r.start >= (s.lastTurnEnd || 0)-.01);
         if (ranges.length) {
-          const entry = {turn, words, ranges, original:turn.transcript};
+          const preview = s.previousReading?.id === turn.id ? s.previousReading.text : "";
+          const entry = {turn, words, ranges, original:turn.transcript, preview};
           (s.localReadings ||= []).push(entry);
         }
       }
@@ -686,6 +687,19 @@
     s.draftWords = before.concat(next);
   }
 
+  function trackReading(s, result) {
+    const text = result.live_preview?.text;
+    const id = result.preview_turn_id;
+    s.previousReading = s.activeReading;
+    if (result.turns?.length || result.rejected_turns?.length) s.activeReading = null;
+    if (!text || !id) return;
+    if (s.activeReading?.id === id && shortened(s.activeReading.text,text)) {
+      s.preview = {...result.live_preview, text:s.activeReading.text, agreed_words:0};
+      return;
+    }
+    s.activeReading = {id,text};
+  }
+
   function reconcileTurn(s, entry) {
     const {turn, words, ranges, original} = entry;
     if (turn.receipt) return;
@@ -693,12 +707,22 @@
     const latest = Math.round(ranges.at(-1).end*rate);
     // Retain only local words in this particular turn. A new speaker
     // exclusion invalidates the earlier reading, even after Stop.
-    const local = s.draftWords.filter(w=>w.start>=earliest && w.start<latest &&
-      ranges.some(r=>w.start>=Math.round(r.start*rate) && w.start<Math.round(r.end*rate)));
+    let lo = 0, hi = s.draftWords.length;
+    while (lo < hi) {
+      const m = Math.floor((lo+hi)/2);
+      if (s.draftWords[m].start < earliest) lo=m+1;
+      else hi=m;
+    }
+    const local = [];
+    for (let i=lo;i<s.draftWords.length && s.draftWords[i].start<latest;i++) {
+      const w = s.draftWords[i];
+      if (ranges.some(r=>w.start>=Math.round(r.start*rate) && w.start<Math.round(r.end*rate))) local.push(w);
+    }
     const draft = local.map(w=>w.text).join(" ");
     const raw = turn.raw_ctc?.text || "";
-    const alternate = shortened(draft,original) ? draft :
-      shortened(raw,original) ? raw : "";
+    const preview = entry.preview || "";
+    const alternate = shortened(preview,original) ? preview :
+      shortened(draft,original) ? draft : shortened(raw,original) ? raw : "";
     if (alternate && !entry.counted) {
       entry.counted = true;
       s.protectedTurns = (s.protectedTurns || 0)+1;
@@ -808,6 +832,7 @@
         s.committed.push(...result.committed);
         s.partial = result.partial;
         s.preview = result.live_preview;
+        if (classic) trackReading(s,result);
 
         s.languagePending = result.live_language_pending;
         s.isolation = result.caller_isolation;

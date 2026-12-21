@@ -40,6 +40,12 @@ vm.runInNewContext(js.slice(js.indexOf("  function queueDraft"),js.indexOf("  as
   sandbox.reviseDraft(revise,{replace_from:0,rows:[{start:0,text:"a"},{start:20000,text:"next"}]});
   assert.equal(revise.draftWords.map(w=>w.text).join(" "),"a longer spoken phrase next");
   assert.equal(sandbox.shortened("one two three","one two four"),false);
+  sandbox.trackReading(revise,{preview_turn_id:4,live_preview:{text:"please check all these words"}});
+  sandbox.trackReading(revise,{preview_turn_id:4,live_preview:{text:"please"}});
+  assert.equal(revise.preview.text,"please check all these words");
+  sandbox.trackReading(revise,{turns:[{id:4}],preview_turn_id:5,live_preview:{text:"yes"}});
+  assert.equal(revise.previousReading.id,4);
+  assert.equal(revise.activeReading.text,"yes");
   const example = {turn:{raw_ctc:{text:"यह एक पूरा वाक्य था"}},words:{removeAttribute(){}},
     original:"ক খ", ranges:[{start:0,end:2}]};
   sandbox.reconcileTurn(revise, example);

@@ -66,3 +66,5 @@
 5. Reconcile provisional replies with sample-aligned drafts and the screened raw reading when the endpoint collapses. Preserve verified turns and honor speaker exclusions. Client regression checks passed.
 
 6. With classic mic and transcript-language matching on, python -m benchmarks.malda_eval --stream --stride 400 gave 42/150 word edits, 15 deletions, 0 blanks on 12 clips. python -m benchmarks.continuous_replies produced 17/17 nonempty caller clips and no final bystander words on 8 clips, 27/69 edits, 4 deletions, 8 exact first words. Earlier replay used different language settings so changes cannot be attributed to this patch. These backend tests do not measure the browser revisions. Combined p50/95/99 79/442/678 ms. No threshold retuning from this small set.
+
+7. Tag browser previews with the current turn ID, keep same-turn readings across sudden shrinkage and isolate the next answer. Binary search limits local comparisons to the relevant time range. 359 Python tests and Node client assertions passed.

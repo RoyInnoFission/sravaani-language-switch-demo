@@ -1417,6 +1417,8 @@ class TurnStream(Stream):
             result["attribution"] = self.attribution.summary()
         if self.caption:
             result["live_preview"] = preview
+            if os.getenv("SRAVAANI_CLASSIC_MIC") == "on" and preview:
+                result["preview_turn_id"] = self.turn_id
             result["live_language_pending"] = bool(self.open_turn and self.detect_language and not preview)
             # Guarded previews may show a listening indicator, never the
             # unverified transcript's timing features or completion score.
