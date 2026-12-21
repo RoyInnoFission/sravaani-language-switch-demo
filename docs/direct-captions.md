@@ -62,3 +62,5 @@
 3. Preserve time-aligned provisional words if both lexical length and word count halve on a revision. Keep later words and still apply speaker exclusions. Node tests passed including subsequent speech and ordinary same-length revisions.
 
 4. Compare the two decoder readings of the same screened audio. Keep the multilingual reading when the script mask loses half the words and characters. No change to speaker enrollment, identity thresholds or authorization. Two tests passed.
+
+5. Reconcile provisional replies with sample-aligned drafts and the screened raw reading when the endpoint collapses. Preserve verified turns and honor speaker exclusions. Client regression checks passed.

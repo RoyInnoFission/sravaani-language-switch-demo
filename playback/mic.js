@@ -502,7 +502,16 @@
       const words = node("p", turn.transcript, "words");
       if (language) words.lang = language;
       row.append(words);
+      if (classic && !turn.receipt) {
+        const ranges = s.committed.filter(r=>r.end <= turn.endpoint_s+.01 &&
+          r.start >= (s.lastTurnEnd || 0)-.01);
+        if (ranges.length) {
+          const entry = {turn, words, ranges, original:turn.transcript};
+          (s.localReadings ||= []).push(entry);
+        }
+      }
     }
+    if (classic) s.lastTurnEnd = turn.endpoint_s;
     let observationCaption;
     if (turn.speaker || s.observe) {
       observationCaption = node("p", turn.speaker ? speakerResult(turn.speaker) : "Checking the voice…", "turn-reason");
@@ -677,6 +686,29 @@
     s.draftWords = before.concat(next);
   }
 
+  function reconcileTurn(s, entry) {
+    const {turn, words, ranges, original} = entry;
+    if (turn.receipt) return;
+    const earliest = Math.round(ranges[0].start*rate);
+    const latest = Math.round(ranges.at(-1).end*rate);
+    // Retain only local words in this particular turn. A new speaker
+    // exclusion invalidates the earlier reading, even after Stop.
+    const local = s.draftWords.filter(w=>w.start>=earliest && w.start<latest &&
+      ranges.some(r=>w.start>=Math.round(r.start*rate) && w.start<Math.round(r.end*rate)));
+    const draft = local.map(w=>w.text).join(" ");
+    const raw = turn.raw_ctc?.text || "";
+    const alternate = shortened(draft,original) ? draft :
+      shortened(raw,original) ? raw : "";
+    if (alternate && !entry.counted) {
+      entry.counted = true;
+      s.protectedTurns = (s.protectedTurns || 0)+1;
+    }
+    const shown = alternate || original;
+    if (words.textContent !== shown) words.textContent = shown;
+    if (alternate) words.title = "Earlier provisional wording · final reading: "+original;
+    else words.removeAttribute("title");
+  }
+
   function paintDraft(s) {
     // Reconcile independent clocks by sample position, never by arrival order.
     if (classic && !s.turns.length && s.preview?.text && !s.finished) return;
@@ -685,6 +717,7 @@
     s.draftWords = s.draftWords.filter(w=>!s.exclusions.some(([a,b])=>a<=w.start && w.start<b));
     let visible = s.draftWords;
     if (classic) {
+      for (const entry of s.localReadings || []) reconcileTurn(s,entry);
       visible = remainingWords(s);
       if (s.turns.length || s.finished) visible = displayProvisional(s, visible);
       if (s.preview?.text && !s.finished) return;

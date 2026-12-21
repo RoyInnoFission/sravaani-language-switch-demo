@@ -40,6 +40,17 @@ vm.runInNewContext(js.slice(js.indexOf("  function queueDraft"),js.indexOf("  as
   sandbox.reviseDraft(revise,{replace_from:0,rows:[{start:0,text:"a"},{start:20000,text:"next"}]});
   assert.equal(revise.draftWords.map(w=>w.text).join(" "),"a longer spoken phrase next");
   assert.equal(sandbox.shortened("one two three","one two four"),false);
+  const example = {turn:{raw_ctc:{text:"यह एक पूरा वाक्य था"}},words:{removeAttribute(){}},
+    original:"ক খ", ranges:[{start:0,end:2}]};
+  sandbox.reconcileTurn(revise, example);
+  assert.equal(example.words.textContent,"a longer spoken phrase next");
+  revise.draftWords=[];
+  sandbox.reconcileTurn(revise,example);
+  assert.equal(example.words.textContent,"यह एक पूरा वाक्य था");
+  example.turn.receipt=true;
+  example.words.textContent="verified";
+  sandbox.reconcileTurn(revise,example);
+  assert.equal(example.words.textContent,"verified");
   current.turns.push({id:1,endpoint_s:1});
   current.draftWords=[{start:0,text:"old"},{start:22000,text:"second"},{start:42000,text:"third"}];
   current.committed=[{start:1.2,end:1.7}];
