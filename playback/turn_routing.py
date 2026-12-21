@@ -257,6 +257,8 @@ class TurnStream(Stream):
         self.input_samples = 0
         self.open_turn = False
         self.caption = LiveCaption(model.asr) if browser_preview else None
+        if browser_preview and getattr(gate, "adaptive", False) is True and os.getenv("SRAVAANI_CLASSIC_MIC") == "on":
+            gate.classic_browser = True
         self.preview_backlog = 0.
         self.field = field
         self.set_context(endpoint_context, endpoint_target_ms, expecting_short=expecting_short)

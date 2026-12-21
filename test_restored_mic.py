@@ -40,6 +40,21 @@ class RestoredMicTests(unittest.TestCase):
         self.assertEqual(classic_exclusions(gate), [[0, 16640], [15360, 32640]])
         self.assertIsNone(gate.guard.identity.reference)
 
+    def test_second_track_cannot_identify_or_delete_the_caller(self):
+        from playback.direct_caption import classic_exclusions
+        from test_caller_fusion import sample
+        gate = self.gate("off")
+        gate.classic_browser = True
+        gate.guard.identity.provisional = sample(1., 1., telephone=False)
+        evidence = (sample(.01, .01, telephone=False), 0., .9, 16000, False, False)
+        for gate.cursor in (0, 16000, 32000):
+            gate.track_alternative(evidence)
+            gate.record_span(gate.cursor, gate.cursor+16000, 0, 0, "other", False, evidence, 0., False)
+        self.assertEqual([p["track"] for p in gate.spans], [1, 1, 1])
+        self.assertTrue(gate.selection_required)
+        self.assertEqual(classic_exclusions(gate), [])
+        self.assertIsNone(gate.guard.identity.reference)
+
     def test_old_and_new_first_packet(self):
         packet = b"ab"*2560
         self.assertEqual(self.gate("off").feed(packet, Mock(), 1, False), packet)

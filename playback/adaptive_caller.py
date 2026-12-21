@@ -19,6 +19,9 @@ class AdaptiveGate(SegmentGate):
         self.other_examples = deque(maxlen=24)
         self.alternatives = deque(maxlen=3)
         self.selection_required = False
+        self.classic_browser = False
+        self.track_seq = 0
+        self.current_track = None
         self.corroborated_others = deque(maxlen=128)
         self.solo_job = None
         self.supporting_turns = deque(maxlen=3)
@@ -75,7 +78,9 @@ class AdaptiveGate(SegmentGate):
             self.other_samples += size
         elif reason != "playback":
             self.uncertain_samples += size-passed
-        self.last_probe = dict(start=start, end=end, reason=reason, retry=retry,
+        track = self.current_track if reason == "other" else None
+        self.current_track = None
+        self.last_probe = dict(track=track, start=start, end=end, reason=reason, retry=retry,
                                decoder=[start+left, start+right] if kept else [],
                                overlap=float(evidence[1]) if evidence and evidence[1] is not None else None,
                                elapsed_ms=round(1000*elapsed))
@@ -560,14 +565,24 @@ class AdaptiveGate(SegmentGate):
             return
         while self.alternatives and self.cursor-self.alternatives[0][0] > 30*RATE:
             self.alternatives.popleft()
-        for end, anchor, size in self.alternatives:
+        self.current_track = None
+        for item in list(self.alternatives):
+            end, anchor, size, track = item
             if end <= self.cursor and self.supports(anchor, probe, min(length, size), strong=True):
                 self.selection_required = True
-                # Neither crop is trusted caller evidence. Both can now be
-                # excluded from local drafts, including the earlier crop.
-                self.corroborated_others.extend([(end-size, end), (self.cursor, self.cursor+length)])
+                # Keep the clean anchor fixed. Refresh recency without letting
+                # a long run evict every other speaker or train the caller.
+                self.current_track = track
+                self.alternatives.remove(item)
+                self.alternatives.append((self.cursor+length, anchor, size, track))
+                if not self.classic_browser:
+                    self.corroborated_others.extend([(end-size, end), (self.cursor, self.cursor+length)])
                 return
-        self.alternatives.append((self.cursor+length, probe, length))
+        if any(end > self.cursor for end, *_ in self.alternatives):
+            return
+        self.track_seq += 1
+        self.current_track = self.track_seq
+        self.alternatives.append((self.cursor+length, probe, length, self.track_seq))
 
     def evaluate(self, vector, length, clean, voice):
         identity = self.guard.identity
@@ -720,6 +735,10 @@ class AdaptiveGate(SegmentGate):
                     if any(probe is item for item in evidence):
                         self.note_clean(probe, pcm)
             self.pending_clips.clear()
+        if self.classic_browser and status == "reference_ready":
+            # A confirmation probe helped construct the acoustic bank. Only
+            # a fresh reply may use that bank for a downstream action.
+            ready, status = False, "reference_pending_match"
         if not has_transcript:
             status, accepted = "no_transcript", False
         return dict(accepted=accepted, status=status, voice_match=accepted and ready,
