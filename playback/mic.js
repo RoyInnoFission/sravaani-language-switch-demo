@@ -620,6 +620,7 @@
         if (s !== current) return;
         s.draftSeq++;
         s.draftThrough = result.through;
+        if (result.rows.length) s.lastWordSample = result.rows.at(-1).start;
         if (s.draftClosed) {
           if (last) return;
           continue;
@@ -999,6 +1000,8 @@
     if (!s?.finished) return;
     const report = {sample_rate:rate, recorded_samples:s.samples, totals:s.speakerTiming,
       draft:{processed_samples:s.draftThrough || 0, first_display_ms:s.firstDraftMs ?? null,
+             last_word_sample:s.lastWordSample ?? null, packets:s.draftSeq,
+             missing_samples:Math.max(0,s.samples-(s.draftThrough||0)),
              failed:!!s.draftFailed, visible_words:s.draftWords.length},
       note:"Passed duration applies only to the caller filter. Live words are separate. Last 128 checked spans after opening. No audio or text.",
       spans:s.focusSpans, turns:s.turns.map(t=>({id:t.id,end_s:t.endpoint_s,
