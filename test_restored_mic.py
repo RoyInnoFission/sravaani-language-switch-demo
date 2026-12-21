@@ -26,6 +26,20 @@ class RestoredMicTests(unittest.TestCase):
             self.assertNotIn("Which voices to keep", html)
             self.assertNotIn("Waiting for retry", html)
 
+    def test_one_provisional_mismatch_does_not_silence_future_drafts(self):
+        from playback.direct_caption import classic_exclusions
+        from test_caller_fusion import sample
+        gate = self.gate("off")
+        gate.guard.identity.provisional = sample(1., 1., telephone=False)
+        evidence = (sample(.01, .01, telephone=False), 0., .9, 16000, False, False)
+        gate.track_alternative(evidence)
+        gate.record_span(0, 16000, 0, 0, "other", False, evidence, 0., False)
+        self.assertEqual(classic_exclusions(gate), [])
+        gate.cursor = 16000
+        gate.track_alternative(evidence)
+        self.assertEqual(classic_exclusions(gate), [[0, 16000], [16000, 32000]])
+        self.assertIsNone(gate.guard.identity.reference)
+
     def test_old_and_new_first_packet(self):
         packet = b"ab"*2560
         self.assertEqual(self.gate("off").feed(packet, Mock(), 1, False), packet)

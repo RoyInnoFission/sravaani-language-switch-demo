@@ -13,6 +13,13 @@ def excluded_spans(spans):
             if not s["decoder"] and s["reason"] in ("other", "competing_voice", "playback")]
 
 
+def classic_exclusions(gate):
+    # A single weak provisional comparison cannot identify another speaker.
+    # A repeated alternate, playback or an established mismatch can.
+    blocked = excluded_spans(s for s in gate.spans if not s.get("provisional_mismatch"))
+    return blocked + [list(span) for span in gate.corroborated_others]
+
+
 class Draft:
     def __init__(self, asr):
         self.asr = asr

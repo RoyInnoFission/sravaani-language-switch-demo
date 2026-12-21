@@ -273,8 +273,11 @@ class Engine:
                 if self.asr_events:
                     self.asr_events.publish(result, round((time.perf_counter()-started)*1000), len(data)/32)
                 if self.draft is not None and speaker_guard:
-                    from playback.direct_caption import excluded_spans
-                    result = dict(result, draft_exclusions=excluded_spans(speaker_guard.gate.spans))
+                    from playback.direct_caption import classic_exclusions, excluded_spans
+                    gate = speaker_guard.gate
+                    blocked = (classic_exclusions(gate) if os.getenv("SRAVAANI_CLASSIC_MIC") == "on"
+                               else excluded_spans(gate.spans))
+                    result = dict(result, draft_exclusions=blocked)
                     if action == "finish":
                         result["focus_spans"] = list(speaker_guard.gate.spans)
             except Exception:

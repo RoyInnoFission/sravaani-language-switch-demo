@@ -19,6 +19,7 @@ class AdaptiveGate(SegmentGate):
         self.other_examples = deque(maxlen=24)
         self.alternatives = deque(maxlen=3)
         self.selection_required = False
+        self.corroborated_others = deque(maxlen=128)
         self.solo_job = None
         self.supporting_turns = deque(maxlen=3)
         self.opening_examples = deque(maxlen=3)
@@ -78,6 +79,8 @@ class AdaptiveGate(SegmentGate):
                                decoder=[start+left, start+right] if kept else [],
                                overlap=float(evidence[1]) if evidence and evidence[1] is not None else None,
                                elapsed_ms=round(1000*elapsed))
+        if reason == "other" and self.guard.identity.reference is None:
+            self.last_probe["provisional_mismatch"] = True
         self.spans.append(self.last_probe)
 
     def timing(self):
@@ -560,6 +563,9 @@ class AdaptiveGate(SegmentGate):
         for end, anchor, size in self.alternatives:
             if end <= self.cursor and self.supports(anchor, probe, min(length, size), strong=True):
                 self.selection_required = True
+                # Neither crop is trusted caller evidence. Both can now be
+                # excluded from local drafts, including the earlier crop.
+                self.corroborated_others.extend([(end-size, end), (self.cursor, self.cursor+length)])
                 return
         self.alternatives.append((self.cursor+length, probe, length))
 
