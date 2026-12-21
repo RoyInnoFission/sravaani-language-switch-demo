@@ -2,6 +2,16 @@
 
 Keep disabled for production. The replay missed both draft latency targets, lost some genuine speech and exposed a no-gap boundary error. No consented recording of the reported two-person exchange was identified.
 
+## Fragment scoring update for the progressive microphone profile
+
+The first reply stays immediate. Enrollment now skips a too-short onset and looks for the first usable contiguous region. A pending clean opening result may finish while the assistant speaks. The gate tracks playback through buffered audio so that samples captured during playback cannot become new enrollment evidence when a job finishes later. The browser already requests echo cancellation. A replay tagged as playback remained excluded, then the identical public clip confirmed the caller when replayed without the tag. This does not measure actual room echo.
+
+For multiple clean fragments with an opening reference of at least 800 ms, the original independent match path is supplemented by a mean joint score of at least 0.34. Every fragment must still reach 0.22 joint, 0.10 ECAPA and 0.16 WeSpeaker on this path. A single weak fragment cannot qualify alone. Up to two additional mutually consistent examples from confirmation may support the original pair, without learning from later uncertain replies. The display distinguishes inconclusive checks from low scores and lists the fragment comparisons. A score of 0.159 still cannot qualify on its own.
+
+Run python -B -m benchmarks.fragment_pairs .local-demo/multispeaker-holdout. This compares a one-second anchor with 1600 ms and 1216 ms fragments from another file, using four public readers. Same-reader passes increased from 14/24 to 19/24. Different-reader passes were 0/108 for both. A trial using a mean cutoff of 0.31 passed 21/24 and 4/108 respectively. These are tuning comparisons on reused speakers, not independent accuracy estimates.
+
+On the local HTTP benchmark below, all four A clips produced finals. Neither B clip produced a draft or final. The opening draft arrived at 859 ms and the first final at 2453 ms from clip start. One later A final took 4641 ms. The demo remains experimental and has not met low-latency release requirements.
+
 ## Provisional opening reply in the ASR demo
 
 Set SRAVAANI_FIRST_REPLY=on and SRAVAANI_SEGMENT_GATE=on before starting run_live_test.py --port 18265. The launcher selects Conversation preview. The local reply service described in the README must be running on loopback port 17866. Filter other voices uses the same first-turn policy without requesting a conversation response. Unset SRAVAANI_FIRST_REPLY and restart to restore private enrollment.

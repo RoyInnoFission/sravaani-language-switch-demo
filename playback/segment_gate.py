@@ -28,6 +28,9 @@ class SegmentGate:
         self.first_job = None
         self.minimum = 320*16
         self.feedback = None
+        self.playback_end = 0
+        self.feedback_scores = None
+        self.extra_anchors = ()
         self.brief_support = None
         self.session = uuid4().hex
         self.trace = os.getenv("SRAVAANI_SEGMENT_TRACE") == "on"
@@ -78,10 +81,18 @@ class SegmentGate:
                 reason = "unavailable"
                 approved = False
         start, end = self.cursor, self.cursor + length
+        if enrolling and self.wideband and start < self.playback_end:
+            approved, reason = False, "playback"
         if approved:
             self.matches.append((start, end, evidence, enrolling))
         if self.wideband:
             self.feedback = None if approved else reason
+            self.feedback_scores = None
+            if not approved and scores and self.progressive and not self.guard.during_playback:
+                self.feedback_scores = [round(float(v.joint @ vector.joint), 3)
+                                        for v in (identity.reference, identity.confirmation)]
+                if max(self.feedback_scores) >= .15:
+                    self.feedback = "uncertain"
         if self.trace:
             logging.getLogger(__name__).warning("%s", json.dumps(dict(
                 session=self.session, turn=turn, segment=start, speech=[start, end], probe=[start, end] if future is not None else [],
@@ -103,6 +114,9 @@ class SegmentGate:
             self.cursor += len(data)//2
             return data
         self.collect_opening()
+        if self.guard.during_playback:
+            # Buffered PCM may be resolved after playback has already stopped.
+            self.playback_end = self.cursor + len(self.buffer) + len(data)//2
         self.buffer = np.concatenate((self.buffer, np.frombuffer(data, dtype="<i2")))
         output = bytearray()
         deadline = monotonic()+FLUSH_BUDGET
@@ -188,6 +202,26 @@ class SegmentGate:
             limit -= .05
         return raw >= .10 and secondary >= .25 and joint >= limit
 
+    @classmethod
+    def consensus(cls, anchor, duration, probes):
+        """Aggregate clean fragments while vetoing unsupported individual audio."""
+        if not probes or not all(isinstance(p, VoicePrint) and not p.telephone
+                                 for p in [anchor, *(v for v, _ in probes)]):
+            return False
+        if all(cls.agrees(anchor, p, min(n, duration)) for p, n in probes):
+            return True
+        if len(probes) < 2 or duration < 800*16:
+            return False
+        scores = []
+        for p, n in probes:
+            raw = float(anchor.original @ p.original)
+            secondary = float(anchor.joint[192:] @ p.joint[192:]) / .6
+            joint = float(anchor.joint @ p.joint)
+            if raw < .10 or secondary < .16 or joint < .22:
+                return False
+            scores.append(joint)
+        return sum(scores)/len(scores) >= .34
+
     def matches_caller(self, vector, length):
         identity = self.guard.identity
         anchors = (identity.reference, identity.confirmation)
@@ -195,8 +229,15 @@ class SegmentGate:
                  for anchor, duration in zip(anchors, identity.anchor_lengths, strict=True)]
         # Require one full match plus independent support from the other
         # anchor. Both encoders still have to agree for each comparison.
+        if (any(self.agrees(a, vector, n) for a, n in pairs)
+                and all(self.agrees(a, vector, n, supporting=True) for a, n in pairs)):
+            return True
+        if not self.progressive or not self.extra_anchors:
+            return False
+        # An extra anchor may support one original, never replace both.
         return (any(self.agrees(a, vector, n) for a, n in pairs)
-                and all(self.agrees(a, vector, n, supporting=True) for a, n in pairs))
+                and all(float(a.joint @ vector.joint) >= .20 for a, _ in pairs)
+                and any(self.agrees(a, vector, min(n, length)) for a, n in self.extra_anchors))
 
     def decision(self, evidence, has_transcript):
         identity = self.guard.identity
@@ -216,6 +257,8 @@ class SegmentGate:
         result.update(accepted=accepted, status=status, voice_match=accepted,
                       reference_ready=identity.reference is not None,
                       voice_scoring="wideband_fusion", caller_isolation="off",
+                      reference_count=(2 + len(self.extra_anchors) if identity.reference is not None
+                                       else int(identity.provisional is not None)),
                       probe_ms=[e[3]//16 for e in evidence])
         return result
 
@@ -230,43 +273,56 @@ class SegmentGate:
         previous = identity.provisional
         if previous is not None:
             result["joint_similarity"] = round(float(previous.joint @ vector.joint), 3)
-            if all(self.agrees(previous, e[0], min(identity.anchor_lengths[0], e[3])) for e in evidence):
+            probes = [(e[0], e[3]) for e in evidence]
+            duration = identity.anchor_lengths[0]
+            scores = [round(float(previous.joint @ p.joint), 3) for p, _ in probes]
+            result["fragment_scores"] = scores
+            consistent = (self.consensus(previous, duration, probes) if self.progressive else
+                          all(self.agrees(previous, p, min(duration, n)) for p, n in probes))
+            if consistent:
                 # Two very short acknowledgements can coincide across
                 # speakers. Keep them private until a third reply agrees.
                 if self.brief_support is not None:
-                    support, duration = self.brief_support
+                    support, brief_length = self.brief_support
                     self.brief_support = None
-                    if not all(self.agrees(support, e[0], min(duration, e[3])) for e in evidence):
+                    if not all(self.agrees(support, e[0], min(brief_length, e[3])) for e in evidence):
                         return "reference_mismatch"
                 elif max(identity.anchor_lengths[0], length) < 500*16:
                     self.brief_support = (vector, length)
                     identity.provisional_turn = (self.session, self.guard.turn)
                     return "reference_brief"
+                if self.progressive:
+                    vector, length = max(probes, key=lambda item: float(previous.joint @ item[0].joint))
+                    self.extra_anchors = tuple((p, n) for p, n in probes if p is not vector
+                                               and self.agrees(previous, p, min(n, duration))
+                                               and self.agrees(vector, p, min(n, length)))[:2]
                 identity.reference, identity.confirmation = previous, vector
                 identity.anchor_lengths = (identity.anchor_lengths[0], length)
                 identity.provisional = None
                 return "reference_ready"
+            if self.progressive:
+                return "reference_mismatch" if max(scores) < .15 else "reference_uncertain"
         # Do not make a disputed multi-speaker turn the new provisional voice.
         if any(not self.agrees(vector, e[0], min(length, e[3])) for e in evidence):
             return "reference_ambiguous"
         identity.provisional_turn = (self.session, self.guard.turn)
-        if self.progressive and previous is not None:
-            # A different second speaker cannot replace the opener.
-            return "reference_mismatch"
         self.brief_support = None
         identity.provisional = vector
         identity.anchor_lengths = (length, length)
         return "reference_pending" if previous is None else "reference_mismatch"
 
     def observe_opening(self, pcm, regions, base, final=False):
-        """Submit only the first contiguous onset. Never wait for it."""
+        """Use the first eligible contiguous region without waiting for it."""
         if self.first_job or self.guard.during_playback:
             return
-        region = regions[0]
+        region = next((r for r in regions if not r.get("tentative")
+                       and r["end"]-r["start"] >= self.minimum), None)
+        if region is None:
+            return
         start = region["start"]
         end = min(region["end"], len(pcm), start + RATE)
         length = end - start
-        if region.get("tentative") or length < self.minimum:
+        if length < self.minimum:
             return
         if not final and length < RATE and len(pcm) - end < RATE//8:
             return
@@ -287,8 +343,9 @@ class SegmentGate:
         self.first_job = None
         identity = self.guard.identity
         if (not future.done() or getattr(future, "finished_at", monotonic()) > queued + TIMEOUT
-                or identity.reference is not None or identity.provisional is not None
-                or self.guard.during_playback):
+                or identity.reference is not None or identity.provisional is not None):
+            # The job was captured before playback. Playback at collection
+            # time alone says nothing about its source audio.
             return
         try:
             vector, overlap, voice, *details = future.result()

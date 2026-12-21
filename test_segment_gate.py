@@ -238,3 +238,48 @@ class FirstReplyTests(unittest.TestCase):
         r = self.stream.feed(self.audio, final=True)
         self.assertFalse(r["turns"])
         self.assertFalse(r.get("verified_interruption"))
+
+    def test_consensus_recovers_soft_fragment_but_vetoes_impostor(self):
+        from playback.segment_gate import SegmentGate
+        from test_caller_fusion import sample
+        soft = sample(.23, .26, telephone=False)
+        strong = sample(.44, .5, telephone=False)
+        self.assertFalse(SegmentGate.agrees(self.a, soft, 16000))
+        self.assertTrue(SegmentGate.consensus(self.a, 16000, [(strong, 25600), (soft, 19456)]))
+        self.assertFalse(SegmentGate.consensus(self.a, 16000, [(self.a, 25600), (self.b, 19456)]))
+        self.assertFalse(SegmentGate.consensus(self.a, 16000, [(soft, 19456)]))
+
+    def test_playback_cannot_seed_buffered_enrollment(self):
+        gate = self.guard.gate
+        gate.opening = False
+        self.guard.during_playback = True
+        self.assertFalse(gate.feed(self.audio[:16000], regions, 2, False))
+        self.guard.during_playback = False
+        self.first.set_result((self.b, 0., 1., 0., False))
+        y = gate.feed(self.audio[16000:], regions, 2, True)
+        self.assertEqual(y, bytes(len(self.audio)))
+        self.assertEqual(gate.feedback, "playback")
+        self.assertFalse(gate.matches)
+
+    def test_short_initial_sound_does_not_prevent_learning(self):
+        x = np.r_[np.ones(2000), np.zeros(3500), np.ones(16000)].astype("<i2")
+        self.first.set_result((self.a, 0., 1., 0., False))
+        self.guard.observe(1, x, regions(x), 0)
+        self.assertTrue(self.guard.decision(1)["accepted"])
+        self.assertIs(self.guard.identity.provisional, self.a)
+
+    def test_extra_references_are_bounded_and_uncertainty_is_reported(self):
+        from test_caller_fusion import sample
+        g = self.guard
+        g.identity.provisional = self.a
+        g.identity.anchor_lengths = (16000, 16000)
+        g.turn = 2
+        r = {}
+        evidence = [(sample(.17, .15, telephone=False), 0., 1., 19456)]
+        self.assertEqual(g.gate.enroll(g.identity, evidence, r), "reference_uncertain")
+        self.assertIs(g.identity.provisional, self.a)
+        self.assertEqual(r["fragment_scores"], [.158])
+        g.turn = 3
+        probes = [(sample(.9, .9, telephone=False), 0., 1., 16000) for _ in range(6)]
+        self.assertEqual(g.gate.enroll(g.identity, probes, {}), "reference_ready")
+        self.assertEqual(len(g.gate.extra_anchors), 2)

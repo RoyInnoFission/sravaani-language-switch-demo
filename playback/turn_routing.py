@@ -1390,5 +1390,7 @@ class TurnStream(Stream):
         if gate is not None and getattr(type(gate), "log_output", None):
             if gate.wideband and gate.feedback:
                 result["voice_hold_reason"] = gate.feedback
+                if gate.feedback_scores:
+                    result["voice_hold_scores"] = gate.feedback_scores
             gate.log_output(self.turn_id, self.base, result)
         return result

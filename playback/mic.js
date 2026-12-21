@@ -359,6 +359,9 @@
   function speakerFacts(list, speaker) {
     if (!speaker) return;
     fact(list, "Voice check", speakerResult(speaker), "The player’s estimate of who spoke.");
+    if (speaker.fragment_scores) fact(list, "Voice scores by fragment", speaker.fragment_scores.join(" / "),
+      "Each value compares a fragment against the initial voice sample. These scores are not probabilities.");
+    if (speaker.reference_count != null) fact(list, "Voice samples retained", String(speaker.reference_count));
     if (speaker.probe_ms) fact(list, "Checked speech", speaker.probe_ms.join(" + ") + " ms");
     if (speaker.joint_similarity != null) fact(list, "Combined voice score", String(speaker.joint_similarity));
     if (speaker.caller_isolation === "active") {
@@ -466,7 +469,8 @@
       first_reply: "First reply kept while learning your voice. Speaker not yet verified.",
       reference_brief: "Two brief samples received. Please confirm once more.",
       reference_mismatch: "The samples sounded different. Please repeat your answer on your own.",
-      reference_ambiguous: "The voice changed during this reply. Please speak one at a time.",
+      reference_uncertain: "The voice match was uncertain. Please try again at your normal volume.",
+      reference_ambiguous: "The samples were inconsistent. I could not confirm the speaker.",
       reference_required: "Say another reply on your own to confirm your voice.",
       unverified_speaker: "I couldn't confirm the voice. Please repeat your reply.",
       reference_ready: "Voice learned", caller_match: "Voice matched",
@@ -518,10 +522,17 @@
         s.languagePending = result.live_language_pending;
         s.isolation = result.caller_isolation;
         if (result.voice_hold_reason) {
-          const hints = {short: "Too brief to check. Please repeat with a few more sounds.",
-            uncertain: "No clear single voice detected. Please try again.",
-            unverified: "Voice did not match. Reply held."};
-          s.voiceHint = hints[result.voice_hold_reason] || "Voice check unavailable. Please try again.";
+          const hints = {short: "Latest fragment too brief to check.",
+            uncertain: "Uncertain voice match on the latest fragment.",
+            playback: "Ignoring assistant playback while learning the voice.",
+            timeout: "The last voice check timed out.",
+            busy: "The voice checker was busy.",
+            unverified: "Low voice match on the latest fragment."};
+          const scores = result.voice_hold_scores?.join(" / ");
+          if (result.voice_hold_reason !== "short" || !s.voiceHint) {
+            s.voiceHint = (hints[result.voice_hold_reason] || "Voice check unavailable.") +
+              (scores ? " Scores " + scores : "");
+          }
         }
         s.route = result.live_route;
         if (!corrections && result.silence) paintSilence(result.silence);
