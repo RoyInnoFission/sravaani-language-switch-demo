@@ -103,6 +103,20 @@ class FocusTests(unittest.TestCase):
             self.assertEqual(gate.feed(audio, vad, 2, True), bytes(len(audio)))
             self.assertFalse(gate.matches)
 
+    def test_retry_requires_explicit_selection_and_fresh_checks(self):
+        g = self.gate()
+        self.assertFalse(g.retry_opening())
+        x = np.full(48000, 321, "<i2").tobytes()
+        g.guard.checks.inspect_async.side_effect = [done(self.probe(s)) for s in (1, .01, 1, .8)]
+        self.assertEqual(g.feed(x, vad, 1, False), bytes(len(x)))
+        self.assertEqual(g.feed(x, vad, 1, False), bytes(len(x)))
+        self.assertTrue(g.retry_opening())
+        self.assertEqual(g.feed(x, vad, 1, True), x)
+        self.assertEqual(g.matches[0][0], 96000)
+        self.assertEqual(g.check_track.call_count, 2)
+        self.assertFalse(g.retry_opening())
+        self.assertEqual(g.timing()["opening_failures"], 1)
+
     def test_silent_lead_in_preserves_clock_and_first_sample(self):
         gate = self.gate()
         gate.guard.checks.inspect_async.side_effect = [done(self.probe()), done(self.probe(.6))]

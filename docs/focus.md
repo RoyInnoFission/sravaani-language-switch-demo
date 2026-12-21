@@ -173,3 +173,5 @@ utterance therefore retained its onset but was not completely preserved.
 2. Added bounded, audio-free failure diagnostics. All 11 focus tests passed including stage and duration assertions. Comparison baseline is the 18280 run above.
 
 3. Deferred short openings within the original five-second analysis window. Paused pairs remain blocked pending verification. All 12 focus tests passed.
+
+4. Only an explicit retry can rearm a rejected opening. Fresh track checks and absolute sample positions are required. Paused crops require strong agreement. All 13 focus tests passed.

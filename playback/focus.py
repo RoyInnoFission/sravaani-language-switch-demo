@@ -126,7 +126,7 @@ class FocusGate(AdaptiveGate):
     def refine(self, buf):
         # If the tail is contaminated, recheck two disjoint crops of the
         # clean prefix. The entire tail goes back through speaker verification.
-        if buf.rechecked or not self.suitable(buf.results[0]):
+        if buf.paused or buf.rechecked or not self.suitable(buf.results[0]):
             return False
         start, mid = buf.ranges[0]
         b = buf.results[1]
@@ -141,11 +141,11 @@ class FocusGate(AdaptiveGate):
         return True
 
     def bind_opening(self, buf):
-        if buf.paused or not all(map(self.suitable, buf.results)):
+        if not all(map(self.suitable, buf.results)):
             return False
         lengths = tuple(right-left for left, right in buf.ranges)
         a, b = buf.results
-        if not self.supports(a[0], b[0], min(lengths)):
+        if not self.supports(a[0], b[0], min(lengths), strong=buf.paused):
             return False
         identity = self.guard.identity
         if self.supports(a[0], b[0], min(lengths), strong=True):
@@ -175,6 +175,15 @@ class FocusGate(AdaptiveGate):
         if remaining <= 0:
             raise TimeoutError
         bounded(self.guard.checks, enroll_track, audio, timeout=remaining)
+
+    def retry_opening(self):
+        if not self.focus_error or self.initial_end or self.guard.identity.reference is not None:
+            return False
+        self.leading = self.cursor
+        self.capture = OpeningBuffer()
+        self.track_checked = False
+        self.focus_error = None
+        return True
 
     def feed(self, data, vad, turn, final):
         if self.focus_error:
@@ -224,12 +233,16 @@ class FocusGate(AdaptiveGate):
             self.cursor = self.leading+total//2
             return bytes(total)
         start, end = buf.ranges[0][0], buf.ranges[-1][1]
+        if buf.paused:
+            left, right = buf.ranges[0][1], buf.ranges[1][0]
+            buf.data[2*left:2*right] = bytes(2*(right-left))
         original = bytes(buf.data)
         if (self.guard.identity.reference is not None
                 and all(result[2] >= .7 and result[1] == 0 for result in buf.results)):
             # Seed tracking from the explicitly selected, cross-checked opening.
             # Do not train on a fragment recovered by separation.
-            self.add_clean_audio(np.frombuffer(original[2*start:2*end], "<i2"))
+            clean = b"".join(original[2*a:2*b] for a, b in buf.ranges)
+            self.add_clean_audio(np.frombuffer(clean, "<i2"))
         self.capture = None
         buf.clear()
         self.cursor = self.initial_end
