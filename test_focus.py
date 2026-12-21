@@ -29,6 +29,8 @@ class BufferTests(unittest.TestCase):
                 html = page.read_text(encoding="utf8")
                 if mode == "on":
                     self.assertIn('type="hidden" id="micSpeechCheck" value="guard"', html)
+                    self.assertIn('Unverified · local only', html)
+                    self.assertIn('queueDraft(s, part)', html)
                     for phrase in ("Which voices to keep", "Conversation preview", "Use my next words",
                                    "Waiting for retry", "alone for about 3 seconds", "focusRetry"):
                         self.assertNotIn(phrase, html)

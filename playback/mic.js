@@ -612,6 +612,10 @@
         const result = await request(s,last ? "draft-end" : "draft",pcm.buffer);
         if (s !== current) return;
         s.draftSeq++;
+        s.draftThrough = result.through;
+        if (result.rows.length && s.firstDraftMs == null) {
+          s.firstDraftMs = Math.round(performance.now()-s.captureStartMs);
+        }
         s.draftWords = s.draftWords.filter(w=>w.start < result.replace_from);
         s.draftWords.push(...result.rows);
         paintDraft(s);
@@ -747,7 +751,10 @@
           if (!s.checkRows.size) release(s);
           current = null;
           button("Start microphone");
-          if (focus && s.speakerTiming?.focus_error) message("Recording finished. No clear caller identified. Filter report available.");
+          if (focus && s.draftFailed) message("Recording finished. The live draft may be incomplete.", true);
+          else if (focus && s.speakerTiming?.focus_error) message(s.draftText
+            ? "Recording finished. Live words remain unverified."
+            : "Recording finished. No words recognized. Filter report available.");
           else message(corrections ? "Microphone stopped." : "Recording finished. You can review the replies below.");
           return;
         }
@@ -975,7 +982,9 @@
     const s = displayedSession;
     if (!s?.finished) return;
     const report = {sample_rate:rate, recorded_samples:s.samples, totals:s.speakerTiming,
-      note:"Last 128 checked spans after opening. Sample boundaries exclude the end sample. No audio or text.",
+      draft:{processed_samples:s.draftThrough || 0, first_display_ms:s.firstDraftMs ?? null,
+             failed:!!s.draftFailed, visible_words:s.draftWords.length},
+      note:"Passed duration applies only to the caller filter. Live words are separate. Last 128 checked spans after opening. No audio or text.",
       spans:s.focusSpans, turns:s.turns.map(t=>({id:t.id,end_s:t.endpoint_s,
         status:t.speaker?.status,verified:!!t.receipt}))};
     const link = document.createElement("a");

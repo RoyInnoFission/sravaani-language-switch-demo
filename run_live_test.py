@@ -58,6 +58,9 @@ el("replayMode").title="Saved recordings are not included in this microphone tes
         text = re.sub(r'<details class="panel live-disclosure">\s*<summary><span>Conversation preview</span>.*?</details>',
                       '<form id="dialogueForm" data-adaptive="on" data-focus="on" hidden></form>',
                       text, count=1, flags=re.S)
+        text = text.replace("Words appear as you speak and may change. Finished replies appear below, newest first.",
+                            "Live words can include nearby voices. Speaker-checked replies appear separately below.")
+        text = text.replace('id="micDraftStatus">Checking who spoke', 'id="micDraftStatus">Unverified · local only')
         text = text.replace('<p id="micFileHelp"',
 
                             '<button type="button" id="focusReport" hidden>Download filter report</button>'

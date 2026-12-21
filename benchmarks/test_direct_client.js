@@ -5,7 +5,8 @@ const vm = require("node:vm");
 const js = fs.readFileSync("playback/mic.js","utf8");
 const audio = [], ui = {micDraft:{}, micCaption:{}, micEmpty:{}};
 const current = {draftQueue:[], draftSamples:0, draftSeq:0, draftWords:[], exclusions:[]};
-const sandbox = {current, focus:true, rate:16000, el:id=>ui[id], message:assert.fail,
+current.captureStartMs = performance.now();
+const sandbox = {current, performance, focus:true, rate:16000, el:id=>ui[id], message:t=>assert.fail(t),
   request:async (s, action, buffer)=>{
     audio.push([action,buffer.byteLength,s.draftSeq]);
     return {replace_from:0,rows:[{start:0,text:"first"},{start:1900,text:"other"}]};
