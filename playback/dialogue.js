@@ -45,6 +45,16 @@
           speechSynthesis.speak(speech);
         };
         row.append(" ",read);
+        if (route && form.dataset.firstReply === "on") {
+          const voice = speechSynthesis.getVoices().find(v =>
+            v.localService && v.lang.split(/[-_]/)[0] === data.language);
+          if (voice) {
+            const utterance = new SpeechSynthesisUtterance(data.reply);
+            utterance.voice = voice;
+            utterance.lang = voice.lang;
+            speechSynthesis.speak(utterance);
+          }
+        }
       }
     }).catch(error => {
       if (chat === current) {

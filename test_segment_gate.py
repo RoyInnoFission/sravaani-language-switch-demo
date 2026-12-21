@@ -178,3 +178,63 @@ class MicrophoneTests(unittest.TestCase):
         self.assertFalse(self.reply(1, sample(1., 1., telephone=False), 200)["accepted"])
         self.assertEqual(self.guard.gate.feedback, "short")
         self.assertIsNone(self.guard.identity.provisional)
+
+
+class FirstReplyTests(unittest.TestCase):
+    @patch.dict(os.environ, SRAVAANI_SEGMENT_GATE="on", SRAVAANI_CALLER_FUSION="wideband",
+                SRAVAANI_FIRST_REPLY="on")
+    def setUp(self):
+        from playback.turn_routing import LANGUAGES, TurnStream
+        from test_caller_fusion import sample
+        self.a = sample(1., 1., telephone=False)
+        self.b = sample(.03, .02, telephone=False)
+        self.checks = Mock()
+        self.first = Future()
+        self.checks.inspect_async.return_value = self.first
+        self.guard = SpeakerGuard(self.checks, CallerIdentity(isolate_caller=False), require_match=True)
+        model = Mock(languages=LANGUAGES)
+        model.same_pause.return_value = False
+        model.speech_regions.side_effect = regions
+        model.asr.allowed = {"mixed": np.array([0, 1])}
+        model.asr.blank = 0
+        model.asr.emissions.side_effect = lambda data: np.eye(2)[[1, 0]]
+        model.asr.sp.decode.side_effect = lambda ids: "hello"
+        self.stream = TurnStream(model, speaker_guard=self.guard, browser_preview=True)
+        self.stream.candidates = lambda pcm, spans, final: [{
+            "text": "hello", "alternate": "", "language": "en",
+            "start": self.stream.base/16000, "end": (self.stream.base+len(pcm))/16000}] if spans else []
+        self.audio = np.ones(16000, dtype="<i2").tobytes()
+
+    def test_pending_probe_never_delays_first_draft_or_final(self):
+        first = self.stream.feed(self.audio)
+        self.assertEqual(first["live_preview"]["text"], "hello")
+        t = self.stream.feed(bytes(32000))["turns"][0]
+        self.assertFalse(self.first.done())
+        self.assertTrue(t["speaker"]["accepted"])
+        self.assertFalse(t["speaker"]["voice_match"])
+        self.assertEqual(t["speaker"]["status"], "first_reply")
+        self.first.set_result((self.a, 0., 1., 0., False))
+        self.stream.feed(bytes(3200))
+        self.assertIs(self.guard.identity.provisional, self.a)
+
+    def test_batched_impostor_does_not_get_first_turn_permission(self):
+        self.first.set_result((self.a, 0., 1., 0., False))
+        next_job = Future()
+        next_job.set_result((self.b, 0., 1., 0., False))
+        self.checks.inspect_async.side_effect = [self.first, next_job]
+        r = self.stream.feed((self.audio + bytes(32000))*2, final=True)
+        self.assertEqual(len(r["turns"]), 1)
+        self.assertEqual(r["rejected_turns"][0]["speaker"]["status"], "reference_mismatch")
+        self.assertIs(self.guard.identity.provisional, self.a)
+
+    def test_first_word_below_probe_minimum(self):
+        self.checks.inspect_async.return_value = None
+        r = self.stream.feed(self.audio[:8000], final=True)
+        self.assertEqual(r["turns"][0]["speaker"]["learning"], "insufficient")
+        self.assertIsNone(self.guard.identity.reference)
+
+    def test_playback_cannot_use_first_reply_exception(self):
+        self.guard.during_playback = True
+        r = self.stream.feed(self.audio, final=True)
+        self.assertFalse(r["turns"])
+        self.assertFalse(r.get("verified_interruption"))

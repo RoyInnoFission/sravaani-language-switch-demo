@@ -1198,6 +1198,11 @@ class TurnStream(Stream):
                             self.route = self.previous_turn_language
                             partial, live, samples_to_endpoint = [], None, None
                             continue
+                    opening = getattr(gate, "opening", False) is True
+                    if opening and observed:
+                        gate.observe_opening(source[:n], observed, self.base, final=True)
+                        if gate.first_job and gate.first_job[-1] > self.base + n:
+                            gate.first_job = None
                     interference = None
                     if self.endpoint_context and self.speaker_guard and observed:
                         interference = self.speaker_guard.interference(source[observed[0]["start"]:observed[-1]["end"]])
@@ -1283,6 +1288,12 @@ class TurnStream(Stream):
                     self.senior_probe = "insufficient_speech"
                     self.senior_probe_start = None
                     self.advance(n)
+                    if opening and not gate.opening:
+                        # A packet can contain two turns. Recheck everything
+                        # beyond the endpoint before deriving another caption.
+                        gate.cursor = self.base
+                        rest = gate.feed(self.pcm.tobytes(), self.model.speech_regions, self.turn_id, final)
+                        self.pcm = np.frombuffer(rest, dtype="<i2").copy()
                     self.measured_speech = self.damaged_speech = 0
                     self.fixed, self.route, self.block_prior, self.last_voice, self.lead = [], None, None, None, b""
                     self.held_pause_samples = RATE
@@ -1326,7 +1337,8 @@ class TurnStream(Stream):
                     fixed = " ".join(row["text"] for row in partial if round(row["end"] * RATE) <= origin)
                     language = tail["language"] if tail else None
                     draft = prepared[len(fixed):] if prepared else ""
-                    if not self.caption_ready(tail, observed, origin-self.base, draft):
+                    first = getattr(gate, "opening", False) is True
+                    if not first and not self.caption_ready(tail, observed, origin-self.base, draft):
                         preview = self.caption.snapshot()
                         break
                     preview = self.caption.update(pcm[:n], observed, prepared=prepared,

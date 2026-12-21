@@ -33,6 +33,10 @@ el("replayMode").title="Saved recordings are not included in this microphone tes
         assert text.count(token) == 1
         text = text.replace(token, value)
     text = text.replace("127.0.0.1:17863", f"127.0.0.1:{port}")
+    if os.getenv("SRAVAANI_FIRST_REPLY") == "on" and os.getenv("SRAVAANI_SEGMENT_GATE") == "on":
+        text = text.replace('<option value="original">Conversation preview',
+                            '<option value="original" selected>Conversation preview')
+        text = text.replace('<form id="dialogueForm"', '<form id="dialogueForm" data-first-reply="on"')
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(text, encoding="utf8")
 

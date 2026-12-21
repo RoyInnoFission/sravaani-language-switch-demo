@@ -118,6 +118,10 @@
       off: "Keep every transcript with the voice filter turned off.",
       original: "Use the voice filter before sending finished replies to the local assistant.",
     };
+    if (el("dialogueForm")?.dataset.firstReply === "on") {
+      modeHelp.guard = "The first reply is kept while the filter learns the voice. Let the caller speak first.";
+      modeHelp.original = "The first reply goes to the local assistant while the filter learns your voice. Let the caller speak first. Replies play automatically when a local voice is available.";
+    }
     el("micModeHelp").textContent = detector.checked
       ? modeHelp[speechMode] : "The player writes the words with language tracking and the voice filter turned off.";
     if (!displayedSession) {
@@ -408,6 +412,7 @@
     if (!held && s.conversation) window.dispatchEvent(new CustomEvent("mic-turn-final", {detail:turn}));
     if (turn.speaker?.reference_ready) s.callerReady = true;
     if (turn.speaker) s.voiceHint = s.callerReady ? "" : speakerResult(turn.speaker);
+    if (turn.speaker?.status === "first_reply") s.voiceHint = "Learning your voice";
     const row = node("article", undefined, "live-turn");
     row.dataset.kept = String(!held);
     const top = node("div", undefined, "live-turn-top");
@@ -458,6 +463,7 @@
       verification_unavailable: "The voice check could not finish. Try Direct microphone mode.",
       insufficient_voice_evidence: "Not enough voice evidence to verify this reply. Try Direct microphone mode.",
       reference_pending: "First sample received. Please repeat your answer after a short pause.",
+      first_reply: "First reply kept while learning your voice. Speaker not yet verified.",
       reference_brief: "Two brief samples received. Please confirm once more.",
       reference_mismatch: "The samples sounded different. Please repeat your answer on your own.",
       reference_ambiguous: "The voice changed during this reply. Please speak one at a time.",
@@ -640,6 +646,11 @@
       conversation:detectLanguage && mode === "original",
       samples:0,acknowledged:0,lastSound:-Infinity,processed:0,committed:[],partial:[],turns:[],
       heldCount:0,callerReady:false,route:null,preview:undefined};
+    if (s.conversation && el("dialogueForm")?.dataset.firstReply === "on") {
+      el("dialogueReset").click();
+      el("dialogueForm").closest("details").open = true;
+      window.speechSynthesis?.getVoices();
+    }
     el("micTurns").replaceChildren();
     if (!corrections) {
       displayedSession = s;

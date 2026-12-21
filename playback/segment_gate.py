@@ -21,6 +21,11 @@ class SegmentGate:
     def __init__(self, guard):
         self.guard = guard
         self.wideband = os.getenv("SRAVAANI_CALLER_FUSION") == "wideband"
+        self.progressive = os.getenv("SRAVAANI_FIRST_REPLY") == "on"
+        self.opening = bool(self.progressive and not guard.during_playback
+                            and not guard.identity.opening_used and guard.identity.reference is None
+                            and guard.identity.provisional is None)
+        self.first_job = None
         self.minimum = 320*16
         self.feedback = None
         self.brief_support = None
@@ -30,6 +35,13 @@ class SegmentGate:
         self.cursor = 0
         self.pending = None
         self.matches = deque(maxlen=128)
+
+    @staticmethod
+    def clean(overlap, voice, details):
+        return (overlap is not None and overlap < .18 and voice is not None and voice >= .2
+                 and (not details or details[0] is None or details[0] < .08)
+                 and (len(details) < 2 or not details[1])
+                 and (len(details) < 3 or details[2] is None or bool(details[2].solo)))
 
     def resolve(self, job, output, wait, deadline):
         future, length, queued, turn, enrolling, reason = job
@@ -47,10 +59,7 @@ class SegmentGate:
                 evidence = (vector, overlap, voice, length, *details[:2])
                 identity = self.guard.identity
                 reason = "uncertain"
-                clean = (overlap is not None and overlap < .18 and voice is not None and voice >= .2
-                         and (not details or details[0] is None or details[0] < .08)
-                         and (len(details) < 2 or not details[1])
-                         and (len(details) < 3 or details[2] is None or bool(details[2].solo)))
+                clean = self.clean(overlap, voice, details)
                 if enrolling and identity.reference is None:
                     approved = bool(clean and voice >= .6)
                     if approved:
@@ -90,6 +99,10 @@ class SegmentGate:
         self.buffer = self.buffer[length:]
 
     def feed(self, data, vad, turn, final):
+        if self.opening:
+            self.cursor += len(data)//2
+            return data
+        self.collect_opening()
         self.buffer = np.concatenate((self.buffer, np.frombuffer(data, dtype="<i2")))
         output = bytearray()
         deadline = monotonic()+FLUSH_BUDGET
@@ -237,7 +250,70 @@ class SegmentGate:
         if any(not self.agrees(vector, e[0], min(length, e[3])) for e in evidence):
             return "reference_ambiguous"
         identity.provisional_turn = (self.session, self.guard.turn)
+        if self.progressive and previous is not None:
+            # A different second speaker cannot replace the opener.
+            return "reference_mismatch"
         self.brief_support = None
         identity.provisional = vector
         identity.anchor_lengths = (length, length)
         return "reference_pending" if previous is None else "reference_mismatch"
+
+    def observe_opening(self, pcm, regions, base, final=False):
+        """Submit only the first contiguous onset. Never wait for it."""
+        if self.first_job or self.guard.during_playback:
+            return
+        region = regions[0]
+        start = region["start"]
+        end = min(region["end"], len(pcm), start + RATE)
+        length = end - start
+        if region.get("tentative") or length < self.minimum:
+            return
+        if not final and length < RATE and len(pcm) - end < RATE//8:
+            return
+        try:
+            queued = monotonic()
+            future = self.guard.checks.inspect_async(pcm[start:end].tobytes(), enrolling=True)
+            if future is not None:
+                self.first_job = (future, queued, length, self.guard.turn, base + end)
+        except RuntimeError:
+            pass
+
+    def collect_opening(self):
+        if not self.first_job:
+            return
+        future, queued, length, turn, _ = self.first_job
+        if not future.done() and monotonic() - queued < TIMEOUT:
+            return
+        self.first_job = None
+        identity = self.guard.identity
+        if (not future.done() or getattr(future, "finished_at", monotonic()) > queued + TIMEOUT
+                or identity.reference is not None or identity.provisional is not None
+                or self.guard.during_playback):
+            return
+        try:
+            vector, overlap, voice, *details = future.result()
+        except Exception:
+            return
+        if (not self.clean(overlap, voice, details) or voice < .6
+                or not isinstance(vector, VoicePrint) or vector.telephone == self.wideband):
+            return
+        if self.wideband:
+            identity.provisional = vector
+            identity.provisional_turn = (self.session, turn)
+            identity.anchor_lengths = (length, length)
+        elif len(details) >= 2:
+            identity.enroll([(vector, overlap, voice, length, *details[:2])])
+
+    def finish_opening(self, has_transcript):
+        self.opening = False
+        identity = self.guard.identity
+        identity.opening_used = True
+        if has_transcript and not self.guard.during_playback:
+            self.collect_opening()
+            return dict(accepted=True, status="first_reply", voice_match=False,
+                        reference_ready=False, caller_isolation="off",
+                        learning="sample" if identity.provisional is not None else
+                        "pending" if self.first_job else "insufficient")
+        self.first_job = None
+        return dict(accepted=False, status="unverified_interruption" if self.guard.during_playback
+                    else "no_transcript", voice_match=False, reference_ready=False)

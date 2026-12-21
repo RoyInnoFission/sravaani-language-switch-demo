@@ -346,6 +346,9 @@ class SpeakerGuard:
             self.reset_turn()
             self.turn = turn
         if self.gate:
+            if self.gate.opening:
+                self.gate.observe_opening(pcm, regions, base)
+                return
             self.gate.observe(base, regions)
             return
         self.collect()
@@ -441,6 +444,8 @@ class SpeakerGuard:
     def suppress_preview(self):
         """Withhold a draft when completed probes show interference."""
         self.collect()
+        if self.gate and self.gate.opening:
+            return self.during_playback
         if self.enrollment_only or not self.evidence:
             return self.require_match
         if self.identity.reference is None and not self.require_match:
@@ -476,6 +481,8 @@ class SpeakerGuard:
 
     def decision(self, turn, *, has_transcript=True):
         self.collect()
+        if self.gate and self.gate.opening:
+            return self.gate.finish_opening(has_transcript)
         evidence = self.evidence if self.turn == turn else []
         # Only a completed worker result carries timing or enrollment evidence.
         early = getattr(self.future, "identity_result", None) if self.turn == turn else None
@@ -533,6 +540,7 @@ class CallerIdentity:
         self.confirmed_banks = None
         self.anchor_lengths = (PROBE_SIZE, PROBE_SIZE)
         self.provisional_turn = None
+        self.opening_used = False
         self.agreement = None
         self.enrollment_overlaps = 0
         self.enrollment_minimum = ENROLLMENT_SCORE

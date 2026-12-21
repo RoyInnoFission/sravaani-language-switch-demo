@@ -2,7 +2,17 @@
 
 Keep disabled for production. The replay missed both draft latency targets, lost some genuine speech and exposed a no-gap boundary error. No consented recording of the reported two-person exchange was identified.
 
-## Short-reply microphone update
+## Provisional opening reply in the ASR demo
+
+Set SRAVAANI_FIRST_REPLY=on and SRAVAANI_SEGMENT_GATE=on before starting run_live_test.py --port 18265. The launcher selects Conversation preview. The local reply service described in the README must be running on loopback port 17866. Filter other voices uses the same first-turn policy without requesting a conversation response. Unset SRAVAANI_FIRST_REPLY and restart to restore private enrollment.
+
+The first foreground turn goes directly to streaming ASR. The first contiguous speech region supplies up to one second of independent speaker evidence in the background. Captions can appear before a speaker result. The first completed reply still waits for the normal ASR endpoint, never for enrollment. The first_reply decision records voice_match=false. A clean sample can become provisional even if its future finishes after the endpoint. Stale or mixed evidence is ignored. A conflicting second speaker cannot take over the provisional microphone reference. Playback cannot use the opening exception. New audio in the same packet after the endpoint goes back through the normal gate.
+
+This assumes the caller speaks first. Another voice at startup or in the same opening turn can reach the assistant. No identity or medical action may rely on this provisional decision. If the opening is too brief for a reliable sample, later speech may still require confirmation. Restart the microphone if the wrong person speaks first. Conversation preview sends completed text to the local reply service and attempts automatic playback only with an installed matching local browser voice.
+
+Run python -B -m benchmarks.first_reply .local-demo/multispeaker-holdout against an idle demo. Six public 600 ms crops separated by 5 seconds of silence exercise A, B, A, A, B, A. The two B clips repeat the same excerpt. The final A repeats the opening. The benchmark prints timing and statuses only. This is paced HTTP replay and does not exercise a physical microphone or browser speech synthesis.
+
+## Short-reply microphone update (without the opening exception)
 
 With SRAVAANI_SEGMENT_GATE=on, run_live_test.py now uses uncentered wideband ECAPA and WeSpeaker. The telephone worker retains its trained profile. Restart without the flag to roll back. The original measurements below describe a4f04b6 and do not validate this revision.
 
