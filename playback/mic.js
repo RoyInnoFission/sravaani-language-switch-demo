@@ -547,16 +547,26 @@
         if (result.voice_hold_reason) {
           const hints = {short: "Latest fragment too brief to check.",
             uncertain: "Uncertain voice match on the latest fragment.",
-            other: "Another voice was filtered out.",
+            other: "The last voice sample did not match.",
             overlap: "Could not verify your voice after separating overlapping speech.",
             playback: "Ignoring assistant playback.",
             timeout: "The last voice check timed out.",
             busy: "The voice checker was busy.",
             unverified: "Low voice match on the latest fragment."};
           const scores = result.voice_hold_scores?.join(" / ");
-          if (result.voice_hold_reason !== "short" || !s.voiceHint) {
+          if (adaptive || result.voice_hold_reason !== "short" || !s.voiceHint) {
             s.voiceHint = (hints[result.voice_hold_reason] || "Voice check unavailable.") +
               (scores ? " Scores " + scores : "");
+          }
+        }
+        if (adaptive) {
+          const cut = result.last_filtered;
+          if (!cut || result.turns?.length || result.live_preview?.text) {
+            s.filterNotice = "";
+          } else if (s.lastFilterEnd !== cut.end_ms) {
+            s.lastFilterEnd = cut.end_ms;
+            s.filterNotice = "Filtered at " + (cut.end_ms/1000).toFixed(1) + " s. " + s.voiceHint;
+            s.noticeUntil = s.samples + 4*rate;
           }
         }
         if (result.attribution) {
@@ -636,6 +646,7 @@
     let status = "Listening for your reply";
     if (s.stopping) status = "Finishing the recording…";
     else if (s.samples - s.acknowledged >= rate * .75) status = "Catching up with your audio…";
+    else if (s.filterNotice && s.samples < s.noticeUntil && !s.preview?.text) status = s.filterNotice + " Still listening.";
     else if (recentSound) status = "Writing as you speak…";
     else if (s.waitingForMore) status = "Still listening for the rest of your reply…";
     else if (s.preview || s.partial.length || s.samples - s.lastSound < rate * 1.5) status = "Finishing this reply…";

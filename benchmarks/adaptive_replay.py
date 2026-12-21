@@ -15,7 +15,7 @@ def clip(path):
         return f.readframes(f.getnframes())
 
 
-def replay(port, clips, timings):
+def replay(port, clips, timings, expected=None):
     origin = f"http://127.0.0.1:{port}"
     owner = str(uuid4())
     seq = 0
@@ -52,9 +52,12 @@ def replay(port, clips, timings):
                 events.extend(result["turns"])
         events.extend(post("finish")["turns"])
         print("Initial draft at input ms", draft)
-        for label, start, end in intervals:
+        for index, (label, start, end) in enumerate(intervals):
             hits = [t for t in events if start <= t["last_speech_s"] <= end+.35]
             print(label, [(t["speaker"]["status"], bool(t.get("receipt"))) for t in hits], flush=True)
+            if expected is not None:
+                assert bool(hits) == expected[index], label
+                assert all(t["transcript"].strip() for t in hits), label
         for turn in events:
             assert turn["speaker"]["accepted"]
             assert bool(turn.get("receipt")) == bool(turn["speaker"]["voice_match"] and turn["speaker"]["reference_ready"])
@@ -66,9 +69,17 @@ def replay(port, clips, timings):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=18271)
+    parser.add_argument("--long-bengali", action="store_true")
     args = parser.parse_args()
     root = Path(".local-demo/gold-eval-2026-12-18/cases")
     timings = dict(packet=[], replay_to_final=[])
+    if args.long_bengali:
+        root = Path(".local-demo/multispeaker-holdout")
+        a, b = [sorted(root.glob(f"*-{s}-*.wav")) for s in ("647", "834")]
+        paths = [a[0], a[2], a[1], b[0], a[0], a[1], a[2], b[1], a[0], a[2]]
+        replay(args.port, [(f"{i+1} {p.stem}", p) for i, p in enumerate(paths)], timings,
+               expected=[p in a for p in paths])
+        return
     for session in ("MTG_32000-Rachel", "MTG_32006-Ron"):
         print(session, flush=True)
         replay(args.port, [(name, root/f"{session}-{name}.wav") for name in (

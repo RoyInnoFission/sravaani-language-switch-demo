@@ -16,6 +16,7 @@ class AdaptiveGate(SegmentGate):
         self.progressive = True
         self.filtered = deque(maxlen=96)
         self.last_mismatch = None
+        self.supporting_turns = deque(maxlen=3)
         self.vad_tail = np.empty(0, dtype="<i2")
         identity = guard.identity
         self.opening = not identity.opening_used and identity.reference is None and identity.provisional is None
@@ -150,6 +151,47 @@ class AdaptiveGate(SegmentGate):
             self.feedback = "unavailable"
         return None
 
+    def provisional_support(self, vector, length):
+        """Keep a plausible caption while the first sample is still uncertain."""
+        identity = self.guard.identity
+        prior = identity.provisional
+        n = identity.anchor_lengths[0]
+        if self.supports(prior, vector, min(n, length)):
+            return True
+        if not self.wideband or length < RATE//2 or self.guard.during_playback:
+            return False
+        # Supplementary matches can restore captions, never grant permission
+        # for assistant actions or replace the original sample.
+        return (float(prior.joint @ vector.joint) >= .15
+                and float(prior.original @ vector.original) >= .06
+                and any(turn != self.guard.turn and self.supports(v, vector, min(size, length), strong=True)
+                        for turn, v, size in self.supporting_turns))
+
+    def corroborate_turns(self, evidence):
+        """Confirm weak opening agreement only with another independent reply."""
+        identity = self.guard.identity
+        first, n = identity.provisional, identity.anchor_lengths[0]
+        if not self.wideband or self.guard.during_playback or not all(
+                self.supports(first, e[0], min(n, e[3])) for e in evidence):
+            return False
+        clean = [e for e in evidence if e[3] >= RATE//2 and e[1] < .08 and e[2] >= .6]
+        if not clean:
+            return False
+        for turn, anchor, duration in self.supporting_turns:
+            if turn == self.guard.turn:
+                continue
+            if (all(self.supports(anchor, e[0], min(duration, e[3])) for e in evidence)
+                    and any(self.supports(anchor, e[0], min(duration, e[3]), strong=True) for e in clean)):
+                identity.reference, identity.confirmation = first, anchor
+                identity.anchor_lengths = (n, duration)
+                identity.provisional = None
+                self.supporting_turns.clear()
+                return True
+        if not any(turn == self.guard.turn for turn, _, _ in self.supporting_turns):
+            best = max(clean, key=lambda e: e[3])
+            self.supporting_turns.append((self.guard.turn, best[0], best[3]))
+        return False
+
     def evaluate(self, vector, length, clean, voice):
         identity = self.guard.identity
         if self.guard.during_playback and (identity.reference is None or not getattr(self.guard, "echo_controlled", False)):
@@ -162,7 +204,7 @@ class AdaptiveGate(SegmentGate):
             prior = identity.provisional
             if prior is None:
                 return (True, "learning") if voice >= .45 else (False, "uncertain")
-            ok = self.supports(prior, vector, min(length, identity.anchor_lengths[0]))
+            ok = self.provisional_support(vector, length)
         else:
             ok = self.matches_caller(vector, length)
             # A continuous run of a different voice can briefly resemble
@@ -235,14 +277,16 @@ class AdaptiveGate(SegmentGate):
                         identity.provisional_turn = (self.session, self.guard.turn)
             else:
                 n = identity.anchor_lengths[0]
-                accepted = all(self.supports(prior, e[0], min(n, e[3])) for e in evidence)
+                accepted = all(self.provisional_support(e[0], e[3]) for e in evidence)
                 if not accepted:
                     status = "unverified_speaker"
                 elif identity.provisional_turn != (self.session, self.guard.turn):
                     candidates = [e for e in evidence if e[2] >= .6 and e[1] < .08
                                   and max(n, e[3]) >= RATE//2
                                   and self.supports(prior, e[0], min(n, e[3]), strong=True)]
-                    if candidates:
+                    if not candidates and self.corroborate_turns(evidence):
+                        status, ready = "reference_ready", True
+                    elif candidates and all(self.supports(prior, e[0], min(n, e[3])) for e in evidence):
                         best = max(candidates, key=lambda e: e[3])
                         verifier = identity.verifier
                         if not verifier or verifier.enrollment_score(prior, best[0]) >= verifier.enrollment_min:

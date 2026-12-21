@@ -258,3 +258,26 @@ On the fresh server after warm-up, both competing clips were filtered,
 the first short reply was provisional, and two caller replies were verified.
 The first draft appeared at 640 ms of input audio. One replay does not
 establish reliability under office noise or during real overlapping speech.
+
+### Continued captions during learning
+
+A tentative opening sample could remain the sole comparison for every
+later phrase. For wideband microphone sessions the gate now retains up to
+three clean supporting samples from distinct replies that also match the
+opening. A strong supplementary match with weak positive opening evidence
+can keep a local caption provisional. It cannot confirm the caller on its
+own. Confirmation through this path requires a separate reply matching
+both the opening and a supporting sample, including a strong match to the
+latter. Filtered audio can produce no turn at all, so the microphone also
+shows a short timestamped notice while it keeps listening.
+
+Run `python -m benchmarks.adaptive_replay --port 18272 --long-bengali`
+with the local Kathbath fixtures. The ten-clip sequence repeats three
+caller recordings (647) across eight positions and inserts two competing
+recordings (834) at positions four and eight. In the local replay all
+eight caller positions produced turns and neither competing position did.
+The first draft appeared at 1.28 seconds of input. Confirmation occurred
+on the second caller reply. Synthetic vector tests separately cover a
+prolonged provisional state and recovery using a third reply. This is a
+continuity regression check with pauses, not an independent office-noise
+accuracy estimate or a word-level Bengali evaluation.

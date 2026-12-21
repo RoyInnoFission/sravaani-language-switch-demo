@@ -24,6 +24,37 @@ class AdaptiveTests(unittest.TestCase):
     def guard(self):
         return SpeakerGuard(Mock(), CallerIdentity(isolate_caller=False))
 
+    def decide(self, guard, turn, voice):
+        guard.turn = turn
+        return guard.gate.decision([(voice, 0., .95, 16000, 0., False)], True)
+
+    def test_long_session_corroborates_independent_weak_matches(self):
+        g = self.guard()
+        g.gate.opening = False
+        weak = sample(.30, .30, telephone=False)
+        third = sample(.31, .31, telephone=False)
+        self.assertFalse(self.decide(g, 1, sample(1, 1, telephone=False))["voice_match"])
+        self.assertFalse(self.decide(g, 2, weak)["voice_match"])
+        self.assertFalse(self.decide(g, 2, third)["voice_match"])
+        self.assertTrue(self.decide(g, 3, third)["voice_match"])
+        for turn in range(4, 13):
+            self.assertTrue(self.decide(g, turn, weak)["voice_match"])
+        self.assertFalse(self.decide(g, 13, sample(.01, .01, axis=2, telephone=False))["accepted"])
+
+    def test_supplementary_match_alone_can_only_caption(self):
+        g = self.guard()
+        g.gate.opening = False
+        first = sample(1, 1, telephone=False)
+        self.decide(g, 1, first)
+        self.decide(g, 2, sample(.30, .30, telephone=False))
+        for turn in range(3, 8):
+            result = self.decide(g, turn, sample(.17, .17, telephone=False))
+            self.assertTrue(result["accepted"])
+            self.assertFalse(result["voice_match"])
+            self.assertIsNone(g.identity.reference)
+            self.assertIs(g.identity.provisional, first)
+        self.assertFalse(self.decide(g, 8, sample(.02, .02, axis=2, telephone=False))["accepted"])
+
     def test_confirmed_short_word_still_requires_both_anchors(self):
         g = self.guard()
         a = sample(1, 1, telephone=False)

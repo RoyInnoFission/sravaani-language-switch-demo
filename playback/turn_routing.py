@@ -1398,6 +1398,9 @@ class TurnStream(Stream):
         if isinstance(isolation_status, str):
             result["caller_isolation"] = isolation_status
         if gate is not None and getattr(type(gate), "log_output", None):
+            if getattr(gate, "adaptive", False) is True and gate.filtered and gate.feedback:
+                a, b, reason = gate.filtered[-1]
+                result["last_filtered"] = dict(start_ms=a//16, end_ms=b//16, reason=reason)
             if getattr(gate, "strict", False):
                 result["speaker_tracking"] = {"tracks": len(gate.tracks.others)+1, "status": gate.status}
             if (gate.wideband or gate.adaptive or getattr(gate, "strict", False)) and gate.feedback:
