@@ -16,7 +16,7 @@ def done(value):
 
 
 class BufferTests(unittest.TestCase):
-    def test_retry_control_is_focus_only(self):
+    def test_focus_starts_directly_with_filtering(self):
         from pathlib import Path
         from tempfile import TemporaryDirectory
         from unittest.mock import patch
@@ -27,7 +27,13 @@ class BufferTests(unittest.TestCase):
                 with patch.dict("os.environ", SRAVAANI_CALLER_FOCUS=mode, SRAVAANI_ADAPTIVE_CALLER="on"):
                     build_page(page, 18281)
                 html = page.read_text(encoding="utf8")
-                self.assertEqual(html.count('id="focusRetry" hidden'), int(mode == "on"))
+                if mode == "on":
+                    self.assertIn('type="hidden" id="micSpeechCheck" value="guard"', html)
+                    for phrase in ("Which voices to keep", "Conversation preview", "Use my next words",
+                                   "Waiting for retry", "alone for about 3 seconds", "focusRetry"):
+                        self.assertNotIn(phrase, html)
+                else:
+                    self.assertIn("Which voices to keep", html)
                 self.assertEqual(html.count('id="focusReport" hidden'), int(mode == "on"))
 
     def test_exact_non_overlapping_crops_and_release(self):
