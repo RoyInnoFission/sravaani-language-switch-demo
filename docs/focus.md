@@ -195,3 +195,5 @@ utterance therefore retained its onset but was not completely preserved.
 4. Replaced click-based reset with continuous analysis. Both clean crops must strongly agree after a hold and match the first available opening embedding. It can veto a mismatch but never seeds a trusted profile. All 16 focus tests passed.
 
 5. Initial flush test exposed reanalysis of an already inspected tail. Excluded refined windows. All 17 focus tests then passed including final mixed-prefix masking.
+
+6. focus_continuous now passed later caller audio only and blocked both alternatives and all mixed starts. focus_challenge held 6/6 mixtures and 6/6 others and passed 3/3 solo and 3/3 returning. Small samples cannot establish identity in arbitrary mixtures. No threshold relaxation. Malda initially failed allocation. After retiring idle server 18280, stride 400 scored 50/150 errors, 25 deletions and one blank on 12 clips, RTF 0.492, packet p50/95/99 2/450/1517 ms.
