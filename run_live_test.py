@@ -102,8 +102,8 @@ def main():
         if (args.target_only or os.getenv("SRAVAANI_TARGET_ONLY") == "on"
                 or os.getenv("SRAVAANI_SEPFORMER", "on") != "on"):
             parser.error("--checked requires the adaptive microphone and SepFormer")
-        os.environ["SRAVAANI_SORTFORMER_DIR"] = str(ROOT / ".local-demo/sortformer-test")
-        from verify_microphone import verify
+        from verify_microphone import track_directory, verify
+        os.environ["SRAVAANI_SORTFORMER_DIR"] = str(track_directory())
         issues = verify()
         if issues:
             parser.error("\n".join(issues))

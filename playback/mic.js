@@ -597,6 +597,15 @@
   }
 
   // Separate audio clock and request chain. Never await a speaker decision here.
+  function tracePacket(s, branch, fields) {
+    const history = s.progress ||= [];
+    if (history.length >= 256) {
+      history.shift();
+      s.expiredEvents = (s.expiredEvents || 0)+1;
+    }
+    history.push({branch, ...fields});
+  }
+
   function queueDraft(s, part) {
     if (!focus || s.draftFailed || s !== current) return;
     if (part) {
@@ -655,6 +664,9 @@
         if (result.rows.length && s.firstDraftMs == null) {
           s.firstDraftMs = Math.round(performance.now()-s.captureStartMs);
         }
+        if (typeof tracePacket === "function") tracePacket(s,"draft",{seq:s.draftSeq-1,
+          start:s.draftOffset, end:result.through, replace:result.replace_from,
+          queued:s.draftSamples, words:result.rows.length});
         reviseDraft(s, result);
         paintDraft(s);
         if (last) return;
@@ -835,6 +847,12 @@
         s.nextBatch = Math.min(batch, result.samples_to_endpoint || batch);
         s.acknowledged += pcm?.length || 0;
         s.processed = result.processed;
+        if (classic) tracePacket(s,"guard",{seq:s.seq-1,end:s.acknowledged, queued:s.queued,
+          turn:result.preview_turn_id, language:result.live_route?.language,
+          probe:result.speaker_timing?.probe?.end, reason:result.speaker_timing?.probe?.reason,
+          preview:result.live_preview?.text?.length, finals:result.turns?.map(t=>({
+            id:t.id, raw:t.raw_ctc?.text?.length, final:t.transcript?.length, language:t.language,
+            end:Math.round(t.endpoint_s*rate), verified:!!t.receipt}))});
         s.committed.push(...result.committed);
         s.partial = result.partial;
         s.preview = result.live_preview;
@@ -1149,6 +1167,8 @@
     const s = displayedSession;
     if (!s?.finished) return;
     const report = {sample_rate:rate, recorded_samples:s.samples, totals:s.speakerTiming,
+      progress:s.progress, expired_events:s.expiredEvents || 0, renders:s.renders || 0,
+      excluded_words:s.excludedWords || 0, stale:s.stale || 0,
       draft:{processed_samples:s.draftThrough || 0, first_display_ms:s.firstDraftMs ?? null,
              last_word_sample:s.lastWordSample ?? null, packets:s.draftSeq,
              missing_samples:Math.max(s.draftMissed||0,s.samples-(s.draftThrough||0)),
