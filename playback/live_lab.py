@@ -276,6 +276,8 @@ class LabEngine(server.Engine):
     session = None
 
     def clear(self):
+        if self.session and hasattr(self.session, "close"):
+            self.session.close()
         super().clear()
         self.session = None
 
@@ -286,7 +288,27 @@ class LabEngine(server.Engine):
                 if self.stream and owner != self.owner:
                     raise server.ClientError(409, "Another microphone is active.")
                 self.clear()
-                self.session = Session(self.model,self.speech_checks,json.loads(lang))
+                config = json.loads(lang)
+                if not isinstance(config,dict):
+                    raise ValueError("Invalid options")
+                if "ablation" in config:
+                    from playback.ablation import AblationSession
+                    experiment = config.pop("ablation")
+                    if (config.get("mode")!="C" or config.get("speaker")!="off"
+                            or config.get("isolate") or config.get("noise")!="off"):
+                        raise ValueError("Ablation requires the common ASR path")
+                    if (not config.get("replay") and isinstance(experiment,dict)
+                            and experiment.get("trusted")):
+                        raise ValueError("Only confirm intervals on replay")
+                    # Release legacy enrollment assets before an independent encoder run.
+                    if self.speech_checks and self.speech_checks.models:
+                        from playback.speech_check import speaker_encoder
+                        self.speech_checks.models = None
+                        speaker_encoder.cache_clear()
+                        isolation_model.cache_clear()
+                    self.session = AblationSession(self.model, config, experiment)
+                else:
+                    self.session = Session(self.model,self.speech_checks,config)
                 self.owner, self.stream = owner, self.session.stream
                 self.touched = self.last_use
                 return dict(ready=True)
@@ -309,6 +331,9 @@ class LabEngine(server.Engine):
             self.last = (seq,action,result)
             if action=="finish":
                 self.stream = None
+                if hasattr(self.session,"ev"):
+                    # Ratings use scalar cards only. Release session audio and reference vectors.
+                    self.session.ev = self.session.pipe = None
                 if self.session.config["isolate"]:
                     isolation_model.cache_clear()
             return result
@@ -323,10 +348,16 @@ class LabEngine(server.Engine):
             if (not card or not isinstance(tags,list) or not set(tags)<=TAGS
                     or not isinstance(expected,str) or len(expected)>2000 or not (tags or expected.strip())):
                 raise ValueError("Invalid review")
+            if card.get("speaker",{}).get("status")=="pending":
+                raise server.ClientError(409,"The speaker probe is still running.")
             record = dict(session=owner, started=s.started, rated=timestamp(), config=s.config,
                           inventory=s.inventory, turn=card, tags=tags, expected=expected)
             LOG.parent.mkdir(parents=True,exist_ok=True)
-            with LOG.open("a",encoding="utf8") as f:
+            path = LOG
+            if "ablation" in s.config:
+                path = ROOT/".local-demo/phase5a/observations.jsonl"
+                path.parent.mkdir(parents=True,exist_ok=True)
+            with path.open("a",encoding="utf8") as f:
                 f.write(json.dumps(record,ensure_ascii=False,allow_nan=False)+"\n")
             return {"saved":True}
 
@@ -350,7 +381,9 @@ class LabHandler(server.Handler):
             smart = engine.model.completion_model
             from playback.bengali_final import _load
             from playback.final_reading import english_model
-            return self.send_json(200, dict(precision=bool(_load.cache_info().currsize and _load()),
+            ev = getattr(engine.session,"ev",None)
+            return self.send_json(200, dict(ablation=ev.enc.kind if ev else None,
+                extracted=bool(ev and ev.vox is not None), precision=bool(_load.cache_info().currsize and _load()),
                 english=bool(english_model.cache_info().currsize), smart=bool(smart and smart.session is not None),
                 voice=bool(checks and checks.secondary and checks.segmentation),
                 vox=isolation_available(), loaded=bool(isolation_model.cache_info().currsize)))
