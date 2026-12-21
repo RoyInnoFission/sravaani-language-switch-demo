@@ -183,3 +183,7 @@ utterance therefore retained its onset but was not completely preserved.
 7. All 346 unittest discovery checks passed. Retry rides the next audio request without another inference or round trip. Duplicate sequences are idempotent. The streaming panel packet p50/95/99 was 2/37/311 ms. Tail latency remains higher on Malda.
 
 8. Run python run_live_test.py --caller-focus --port 18281 and open http://127.0.0.1:18281/#microphone. After a failed check the microphone stays on and the page sends silence while waiting. Choose Use my next words and repeat the question alone. Stop to download the filter report even if no words passed. Rejected audio cannot be restored. HTTP test with public NOTSOFAR clips held a mixed start (speaker_track, zero preview), accepted a fresh opening ending at 11.312 s without permission, then verified caller turns ending at 21.648 and 24.997 s. The delayed opening appeared during the other speaker interval. No other completed turn appeared. Node syntax and 347 unit tests passed.
+
+## Continuous listening on 18282
+
+1. Reproduced manual lockout with test_retry_requires_explicit_selection_and_fresh_checks. The previous client sent silence until a click. All 16 focus tests passed.
