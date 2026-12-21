@@ -40,3 +40,5 @@
 1. At adf4657 the client sent draft-end on its first completed reply and refused every later draft packet. Reproduced in the Node client test. This matches 19.2 s of draft processing in an 88.87 s session. Guarded processing remained active.
 
 2. Baseline post-opening gate totals 0.604 s passed, 28.636 s mismatched, 32.969 s uncertain. These are audio durations, not verified caller loss. Added packet count, last token and missing samples to the metadata-only report. Node test passed.
+
+3. Only Stop ends the independent audio stream. The client sent 210 consecutive post-reply packets (100.8 s) before a single final flush in the simulated test.

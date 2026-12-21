@@ -579,13 +579,7 @@
 
   // Separate audio clock and request chain. Never await a speaker decision here.
   function queueDraft(s, part) {
-    if (!focus || s.draftFailed || s.draftClosed || s !== current) return;
-    if (classic && s.turns.length) {
-      s.draftClosed = true;
-      s.draftQueue.length = 0;
-      s.draftSamples = 0;
-      s.draftWords = [];
-    }
+    if (!focus || s.draftFailed || s !== current) return;
     if (part) {
       s.draftQueue.push(part);
       s.draftSamples += part.length;
@@ -596,7 +590,7 @@
       message("Live draft fell behind. Caller filtering continues.", true);
       return;
     }
-    if (!s.draftWork && (s.flushed || s.draftClosed || s.draftSamples >= 7680)) {
+    if (!s.draftWork && (s.flushed || s.draftSamples >= 7680)) {
       s.draftWork = sendDraft(s).finally(()=>{ s.draftWork = null; });
     }
   }
@@ -604,7 +598,7 @@
   async function sendDraft(s) {
     const limit = 7680;
     try {
-      while (s === current && !s.draftFailed && (s.draftSamples >= limit || s.flushed || s.draftClosed)) {
+      while (s === current && !s.draftFailed && (s.draftSamples >= limit || s.flushed)) {
         const pcm = new Int16Array(Math.min(limit,s.draftSamples));
         for (let at = 0; at < pcm.length;) {
           const block = s.draftQueue[0];
@@ -615,16 +609,13 @@
           at += n;
           s.draftSamples -= n;
         }
-        const last = s.draftClosed || (s.flushed && !s.draftSamples);
+        const last = s.flushed && !s.draftSamples;
         const result = await request(s,last ? "draft-end" : "draft",pcm.buffer);
         if (s !== current) return;
         s.draftSeq++;
         s.draftThrough = result.through;
         if (result.rows.length) s.lastWordSample = result.rows.at(-1).start;
-        if (s.draftClosed) {
-          if (last) return;
-          continue;
-        }
+
         if (result.rows.length && s.firstDraftMs == null) {
           s.firstDraftMs = Math.round(performance.now()-s.captureStartMs);
         }
@@ -745,7 +736,7 @@
         const kept = result.turns || [];
         const held = result.rejected_turns || [];
         s.turns.push(...kept);
-        if (classic && kept.length && !s.flushed) queueDraft(s);
+
         s.heldCount += held.length;
         if (!corrections) {
           const pause = result.live_pause;
