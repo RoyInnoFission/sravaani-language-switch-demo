@@ -640,12 +640,7 @@
         if (result.rows.length && s.firstDraftMs == null) {
           s.firstDraftMs = Math.round(performance.now()-s.captureStartMs);
         }
-        if (classic) {
-          const prior = s.draftWords.filter(w=>w.start >= result.replace_from).length;
-          if (prior > result.rows.length) s.revisedAway = (s.revisedAway || 0)+prior-result.rows.length;
-        }
-        s.draftWords = s.draftWords.filter(w=>w.start < result.replace_from);
-        s.draftWords.push(...result.rows);
+        reviseDraft(s, result);
         paintDraft(s);
         if (last) return;
       }
@@ -654,6 +649,32 @@
       s.draftQueue.length = 0;
       if (s === current) message("Live draft unavailable. Caller filtering continues.", true);
     }
+  }
+
+  function shortened(earlier, later) {
+    const units = text=>text.match(/[\p{L}\p{N}]+[\p{L}\p{M}\p{N}]*/gu) || [];
+    const a = units(earlier), b = units(later);
+    if (a.length < 3 || b.length >= a.length) return false;
+    return b.length*2 <= a.length && b.join("").length*2 <= a.join("").length;
+  }
+
+  function reviseDraft(s, result) {
+    const before = s.draftWords.filter(w=>w.start < result.replace_from);
+    let next = result.rows;
+    if (classic) {
+      const prior = s.draftWords.slice(before.length);
+      if (prior.length > next.length) s.revisedAway = (s.revisedAway || 0)+prior.length-next.length;
+      const cutoff = (prior.at(-1)?.start || 0)+rate*.16;
+      const overlap = next.filter(w=>w.start<=cutoff);
+      const phrase = rows=>rows.map(w=>w.text).join(" ");
+      if (shortened(phrase(prior), phrase(overlap))) {
+        // Keep the earlier time-stamped words, never the entire live buffer.
+        // New speech and later speaker exclusions still have to apply.
+        next = prior.concat(next.filter(w=>w.start>cutoff));
+        s.protectedRevisions = (s.protectedRevisions || 0)+1;
+      }
+    }
+    s.draftWords = before.concat(next);
   }
 
   function paintDraft(s) {

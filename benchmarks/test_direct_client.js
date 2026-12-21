@@ -36,6 +36,10 @@ vm.runInNewContext(js.slice(js.indexOf("  function queueDraft"),js.indexOf("  as
   ui.micCaption.textContent="";
   sandbox.paintDraft(current);
   assert.equal(ui.micCaption.textContent,"first");
+  const revise={draftWords:["a","longer","spoken","phrase"].map((text,i)=>({start:i*4000,text}))};
+  sandbox.reviseDraft(revise,{replace_from:0,rows:[{start:0,text:"a"},{start:20000,text:"next"}]});
+  assert.equal(revise.draftWords.map(w=>w.text).join(" "),"a longer spoken phrase next");
+  assert.equal(sandbox.shortened("one two three","one two four"),false);
   current.turns.push({id:1,endpoint_s:1});
   current.draftWords=[{start:0,text:"old"},{start:22000,text:"second"},{start:42000,text:"third"}];
   current.committed=[{start:1.2,end:1.7}];
