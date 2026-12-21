@@ -52,6 +52,10 @@ def main():
         primary = [(t["last_speech_s"]*16000,t["transcript"]) for t in turns if inside(t)]
         ref = words(gold)
         hyp = words(" ".join(v for _,v in sorted(primary+local)))
+        if local:
+            for t,_ in local:
+                print("nearest exclusion ms", round(min((min(abs(t-l),abs(t-h)) for l,h in blocked), default=-16)/16),
+                      "reason", [s["reason"] for s in guard.gate.spans if s["start"]<=t<s["end"]])
         if name=="other":
             stats.update(other=1,visible=int(bool(hyp)),authorized=int(any(inside(t) for t in authorized)))
         else:

@@ -25,6 +25,25 @@ class DirectTests(unittest.TestCase):
         engine.clear()
         self.assertIsNone(engine.draft)
 
+    def test_resume_after_failed_packet_without_clock_drift(self):
+        from playback.live_server import Engine, ClientError
+        from playback.direct_caption import Draft
+        from time import monotonic
+        e = Engine()
+        e.owner = "mic"
+        e.touched = monotonic()
+        asr = Mock()
+        asr.timed_pieces.side_effect = [RuntimeError(), []]
+        e.draft = Draft(asr)
+        with self.assertRaises(RuntimeError):
+            e.draft_request("draft", "mic", 0, b"ab"*7680, 0)
+        self.assertFalse(e.draft.pcm)
+        response = e.draft_request("draft", "mic", 1, b"ab"*7680, 7680)
+        self.assertEqual(response["through"], 15360)
+        self.assertEqual(response["replace_from"], 7680)
+        with self.assertRaises(ClientError):
+            e.draft_request("draft", "mic", 2, b"ab", 1)
+
     def test_short_reply_before_pause_and_stop(self):
         from playback.direct_caption import Draft, PACKET
         asr = Mock()

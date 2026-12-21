@@ -144,7 +144,7 @@ class Engine:
         self.touched = 0
         self.playback_seen = False
 
-    def draft_request(self, action, owner, seq, data):
+    def draft_request(self, action, owner, seq, data, offset=None):
         # Independent of the turn lock, speaker workers, receipts and events.
         with self.draft_lock:
             draft = self.draft
@@ -152,22 +152,36 @@ class Engine:
                 raise ClientError(409, "No active microphone draft.")
             if self.draft_last and self.draft_last[:2] == (seq, action):
                 return self.draft_last[2]
-            if seq != self.draft_seq or seq < 0:
+            if self.draft_seq < 0 or seq < self.draft_seq or (offset is None and seq != self.draft_seq):
                 raise ClientError(409, "Draft sequence interrupted.")
             final = action == "draft-end"
-            result = draft.feed(data, final)
+            active = draft
+            if offset is not None:
+                from playback.direct_caption import Draft
+                expected = draft.base+len(draft.pcm)//2
+                if not expected <= offset < 2**48:
+                    raise ClientError(409, "Invalid draft position.")
+                # Stage changes privately so a failed inference cannot append
+                # the same packet twice. A gap must not shift future words.
+                active = Draft(draft.asr)
+                active.base = offset
+                if offset == expected:
+                    active.base = draft.base
+                    active.pcm = draft.pcm.copy()
+            result = active.feed(data, final)
             with self.draft_state_lock:
                 if self.draft is not draft or self.owner != owner:
                     raise ClientError(409, "Microphone session changed.")
+                self.draft = active
                 self.draft_last = (seq, action, result)
                 self.draft_seq = -1 if final else seq+1
             return result
 
     def request(self, action, owner, seq, data, lang, observe=False, detect_language=True,
                 speaker_test=None, guard=False, browser_preview=False, during_playback=False,
-                isolate_caller=False, endpoint_context=None):
+                isolate_caller=False, endpoint_context=None, draft_offset=None):
         if action in ("draft", "draft-end"):
-            return self.draft_request(action, owner, seq, data)
+            return self.draft_request(action, owner, seq, data, draft_offset)
         if action == "speech-check":
             check = self.voice_check
             return {"checks": check.snapshot() if check and check.owner == owner else []}
@@ -375,7 +389,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.connection.settimeout(15)
                 payload = json.loads(self.rfile.read(size))
                 return self.send_json(200, self.server.engine.dialogue(owner, seq, payload))
-            if action in ("draft", "draft-end") and size > 15360:
+            if action in ("draft", "draft-end") and size > 61440:
                 raise ClientError(400, "Draft packet too long.")
             if not 0 <= size <= (256000 if action == "enroll" else 128000) or size % 2 or (action not in ("audio", "enroll", "draft", "draft-end") and size):
                 raise ClientError(400, "Invalid audio chunk.")
@@ -384,6 +398,7 @@ class Handler(BaseHTTPRequestHandler):
             if len(data) != size:
                 raise ClientError(400, "Audio chunk was incomplete.")
             result = self.server.engine.request(action, owner, seq, data, self.headers.get("X-Language"),
+                                                draft_offset=int(self.headers["X-Draft-Offset"]) if "X-Draft-Offset" in self.headers else None,
                                                 observe=self.headers.get("X-Speech-Check") == "observe",
                                                 guard=self.headers.get("X-Speech-Check") == "guard",
                                                 browser_preview=self.headers.get("X-Live-Preview") == "on",

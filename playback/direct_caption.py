@@ -17,7 +17,10 @@ def classic_exclusions(gate):
     # A single weak provisional comparison cannot identify another speaker.
     # A repeated alternate, playback or an established mismatch can.
     blocked = excluded_spans(s for s in gate.spans if not s.get("provisional_mismatch"))
-    return blocked + [list(span) for span in gate.corroborated_others]
+    # Token centres can straddle a speaker boundary. Pad local exclusions
+    # by 40 ms only, without altering the verified decoder audio.
+    margin = RATE//25
+    return [[max(0,a-margin), b+margin] for a,b in [*blocked, *gate.corroborated_others]]
 
 
 class Draft:
@@ -41,7 +44,7 @@ class Draft:
                 for t, ids in groups]
 
     def feed(self, data, final=False):
-        if len(data) % 2 or len(data) > 2*PACKET:
+        if len(data) % 2 or len(data) > 8*PACKET:
             raise ValueError("Invalid draft packet")
         self.pcm.extend(data)
         pcm = np.frombuffer(bytes(self.pcm), "<i2")

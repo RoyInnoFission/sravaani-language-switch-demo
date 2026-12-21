@@ -170,6 +170,7 @@
       body,signal:AbortSignal.timeout(action === "start" || action === "prepare" ? 120000 : 60000)};
     if (action === "draft" || action === "draft-end") {
       options.headers["X-Sequence"] = String(s.draftSeq);
+      options.headers["X-Draft-Offset"] = String(s.draftOffset);
       options.signal = AbortSignal.timeout(10000);
     }
     if (action === "start" && !corrections) options.headers["X-Live-Preview"] = "on";
@@ -586,10 +587,14 @@
       s.draftSamples += part.length;
     }
     if (s.draftSamples > 12*rate) {
-      s.draftFailed = true;
-      s.draftQueue.length = 0;
-      message("Live draft fell behind. Caller filtering continues.", true);
-      return;
+      // Only the auxiliary queue is capped. The normal decoder still
+      // receives the entire capture. Keep the draft clock aligned.
+      while (s.draftSamples > 10*rate) {
+        const gap = s.draftQueue.shift().length;
+        s.draftSamples -= gap;
+        s.draftMissed = (s.draftMissed || 0)+gap;
+      }
+      message("Live draft catching up. Some draft words may be missing.", true);
     }
     if (!s.draftWork && (s.flushed || s.draftSamples >= 7680)) {
       s.draftWork = sendDraft(s).finally(()=>{ s.draftWork = null; });
@@ -600,7 +605,9 @@
     const limit = 7680;
     try {
       while (s === current && !s.draftFailed && (s.draftSamples >= limit || s.flushed)) {
-        const pcm = new Int16Array(Math.min(limit,s.draftSamples));
+        // Catch up by decoding a larger contiguous block once. Preserve
+        // all samples instead of paying for intermediate partial redraws.
+        const pcm = new Int16Array(Math.min(4*limit,s.draftSamples));
         for (let at = 0; at < pcm.length;) {
           const block = s.draftQueue[0];
           const n = Math.min(block.length,pcm.length-at);
@@ -611,7 +618,18 @@
           s.draftSamples -= n;
         }
         const last = s.flushed && !s.draftSamples;
-        const result = await request(s,last ? "draft-end" : "draft",pcm.buffer);
+        s.draftOffset = s.samples-s.draftSamples-pcm.length;
+        let result;
+        try {
+          result = await request(s,last ? "draft-end" : "draft",pcm.buffer);
+        } catch {
+          if (s !== current) return;
+          s.draftSeq++;
+          s.draftMissed = (s.draftMissed || 0)+pcm.length;
+          message("A draft update was missed. Transcription continues.",true);
+          if (last) { s.draftFailed = true; return; }
+          continue;
+        }
         if (s !== current) return;
         s.draftSeq++;
         s.draftThrough = result.through;
@@ -634,7 +652,7 @@
 
   function paintDraft(s) {
     // Reconcile independent clocks by sample position, never by arrival order.
-    if (classic && !s.turns.length && (s.preview?.text || s.normalCaption) && !s.finished) return;
+    if (classic && !s.turns.length && s.preview?.text && !s.finished) return;
     // Permanently remove excluded words from older windows even when
     // the server's bounded history advances. Reapply to revised words.
     s.draftWords = s.draftWords.filter(w=>!s.exclusions.some(([a,b])=>a<=w.start && w.start<b));
@@ -728,7 +746,7 @@
         s.committed.push(...result.committed);
         s.partial = result.partial;
         s.preview = result.live_preview;
-        if (classic && s.preview?.text) s.normalCaption = true;
+
         s.languagePending = result.live_language_pending;
         s.isolation = result.caller_isolation;
         if ("voice_comparison" in result) s.voiceComparison = result.voice_comparison;
@@ -1040,7 +1058,7 @@
     const report = {sample_rate:rate, recorded_samples:s.samples, totals:s.speakerTiming,
       draft:{processed_samples:s.draftThrough || 0, first_display_ms:s.firstDraftMs ?? null,
              last_word_sample:s.lastWordSample ?? null, packets:s.draftSeq,
-             missing_samples:Math.max(0,s.samples-(s.draftThrough||0)),
+             missing_samples:Math.max(s.draftMissed||0,s.samples-(s.draftThrough||0)),
              failed:!!s.draftFailed, visible_words:s.draftWords.length},
       note:"Passed duration applies only to the caller filter. Live words are separate. Last 128 checked spans after opening. No audio or text.",
       spans:s.focusSpans, turns:s.turns.map(t=>({id:t.id,end_s:t.endpoint_s,

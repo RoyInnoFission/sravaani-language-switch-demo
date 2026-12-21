@@ -37,7 +37,7 @@ class RestoredMicTests(unittest.TestCase):
         self.assertEqual(classic_exclusions(gate), [])
         gate.cursor = 16000
         gate.track_alternative(evidence)
-        self.assertEqual(classic_exclusions(gate), [[0, 16000], [16000, 32000]])
+        self.assertEqual(classic_exclusions(gate), [[0, 16640], [15360, 32640]])
         self.assertIsNone(gate.guard.identity.reference)
 
     def test_old_and_new_first_packet(self):
