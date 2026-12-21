@@ -17,6 +17,7 @@ class OpeningBuffer:
         self.results = []
         self.job = self.started = None
         self.rechecked = False
+        self.inspected_end = 0
         self.paused = False
         self.short_end = 0
 
@@ -31,7 +32,7 @@ class OpeningBuffer:
         # Preserve packets that arrived while the two voice checks ran.
         if not self.ranges:
             return b""
-        return bytes(self.data[2*self.ranges[-1][1]:])
+        return bytes(self.data[2*max(self.inspected_end, self.ranges[-1][1]):])
 
     def append(self, packet):
         if len(packet) % 2 or len(self.data)+len(packet) > 2*self.capacity:
@@ -145,6 +146,7 @@ class FocusGate(AdaptiveGate):
             edges = [start, (start+end)//2, end]
         else:
             return False
+        buf.inspected_end = buf.ranges[-1][1]
         buf.rechecked = True
         buf.ranges = list(zip(edges, edges[1:]))
         buf.results.clear()
@@ -229,7 +231,8 @@ class FocusGate(AdaptiveGate):
                 del buf.data[:2*drop]
                 return bytes(2*drop)
             stage = "speech_duration"
-            if final and self.failures and not buf.ranges and not vad(np.frombuffer(bytes(buf.data), "<i2")):
+            if final and self.failures and not buf.ranges and (
+                    not total or not vad(np.frombuffer(bytes(buf.data), "<i2"))):
                 self.capture = None
                 self.cursor = self.leading+total//2
                 self.focus_error = "unclear"
