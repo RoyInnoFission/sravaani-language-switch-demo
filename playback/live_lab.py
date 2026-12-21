@@ -301,7 +301,10 @@ class LabEngine(server.Engine):
                     from playback.endpoint_lab import Session as EndpointSession
                     if "endpoint" not in config:
                         raise ValueError("Endpoint session required")
-                    if integrated:
+                    if getattr(self,"preservation_only",False):
+                        from playback.preservation import Protected
+                        self.session=Protected(self.model,config)
+                    elif integrated:
                         from playback.integrated import Integrated
                         self.session=Integrated(self.model,config)
                     else:
@@ -400,6 +403,8 @@ class LabEngine(server.Engine):
                     if type(value) in (float,int) and 0<=value<=600000:
                         record[field]=round(value,2)
                 phase="phase7a" if "integrated" in s.config else "phase6b"
+                if "protected" in s.config:
+                    phase="phase7b"
                 path=ROOT/".local-demo"/phase/"observations.jsonl"
                 path.parent.mkdir(parents=True,exist_ok=True)
             elif "realtime" in s.config:

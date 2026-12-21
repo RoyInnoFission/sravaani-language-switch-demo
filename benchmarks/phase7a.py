@@ -84,9 +84,9 @@ def config(arm,refs,kind="general"):
                 capture={},pair=str(uuid4()),replay=True,retain=True)
 
 
-def run(model,arm,test):
+def run(model,arm,test,*,create=Integrated,observe=None):
     name,x,spans,refs=test
-    s=Integrated(model,config(arm,refs,"confirmation" if name=="brief" else "general"))
+    s=create(model,config(arm,refs,"confirmation" if name=="brief" else "general"))
     start=clock()
     cpu=time.process_time()
     ends=[]
@@ -147,6 +147,8 @@ def run(model,arm,test):
             before=sisdr(patient,x[a:b])
             out.update(sisdr=after if label!="clean" or active else None,
                        improvement=after-before if label!="clean" and after is not None and before is not None else None)
+        if observe:
+            observe(s,out,chosen)
         rows.append(out)
     def calls(trace):
         return [dict(kind=e["kind"],ranges=e["ranges"]) for e in trace]

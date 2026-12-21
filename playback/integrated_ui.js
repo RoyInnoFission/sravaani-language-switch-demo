@@ -15,7 +15,7 @@ function integratedLab($,endpoint,getSaved){
   const label=document.querySelector('label[for="trusted"]');
   $("expected").after(label,field);
   field.insertAdjacentHTML("afterend",`
-    <p class="labNote">For fictional takes only. On replay, enter two confirmed solo replies in chronological order.
+    <p id="referenceHelp" class="labNote">For fictional takes only. On replay, enter two confirmed solo replies in chronological order.
     Include one continuous stretch of speech longer than 3 seconds. End each interval during the following pause.
     Leave blank to study uncertain enrollment. Never mark mixed speech as clean.</p>`);
   $("epCanvas").insertAdjacentHTML("beforebegin",`
@@ -38,6 +38,7 @@ function integratedLab($,endpoint,getSaved){
   $("integratedPanel").addEventListener("resetTake",reset);
   reset();
   function explain(){
+    if($("preserveMode"))return;
     const arm=$("trial").value;
     $("plan").textContent="7A · "+$("trial").selectedOptions[0].textContent+" · Held for review";
     $("models").textContent="SraVaani · Silero · Smart Turn · G"+(arm==="H0"?"":" · ECAPA + WeSpeaker + Pyannote")+

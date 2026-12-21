@@ -216,7 +216,7 @@ function endpointLab($,getSaved,isBusy){
       if(e.type==="end"){
         s.end=e;
         $("epWhy").classList.toggle("epEmpty",!!e.empty);
-        $("epWhy").textContent=(s.options.integrated?.[0]||s.options.endpoint[0])+" · "+types[e.context]+" · "+
+        $("epWhy").textContent=(s.options.protected?.[0]||s.options.integrated?.[0]||s.options.endpoint[0])+" · "+types[e.context]+" · "+
           (e.forced?"Manual stop":e.reason+" selected "+ms(e.wait))+" · "+
           sec(e.at)+(e.empty?" · EMPTY · "+e.disposition:" · text returned")+
           (e.forced?"":" · "+(e.draft_flags?.join(", ")||"draft unavailable")+" · Smart "+(e.score?.toFixed(3)??"—"));

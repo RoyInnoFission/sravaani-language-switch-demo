@@ -110,7 +110,8 @@ document.querySelector(".live-controls").insertAdjacentHTML("afterend",`
 <p class="labNote">Cosines compare the last completed probe with earlier enrollment anchors. 5A shows raw cosines averaged over two anchors. Expand a turn for both scores. A dash means no evidence. CPU uses 100% per logical core. Timing excludes assistant response.</p>
 </details>`);
 const endpoint=typeof endpointLab==="function"?endpointLab($,()=>saved,()=>!!current):null;
-const integrated=typeof integratedLab==="function"?integratedLab($,endpoint,()=>saved):null;
+const integrated=typeof preservationLab==="function"?preservationLab($,endpoint,()=>saved):
+  typeof integratedLab==="function"?integratedLab($,endpoint,()=>saved):null;
 const numeric=(x,d=0,unit="")=>Number.isFinite(x)?x.toFixed(d)+unit:"—";
 const status=(text,error=false)=>{$("micStatus").textContent=text;$("micStatus").dataset.error=error;};
 function preset(){
@@ -218,7 +219,8 @@ function config(s){
 }
 async function send(s,path,body){
   const headers={"X-Stream-Id":s.id,"X-Sequence":String(s.seq)};
-  if(path==="start")headers["X-Lab-Config"]=JSON.stringify(s.options);
+  if(path==="start")headers["X-Lab-Config"]=JSON.stringify(s.options)
+    .replace(/[^\x20-\x7e]/g,c=>"\\u"+c.charCodeAt(0).toString(16).padStart(4,"0"));
   const response=await fetch("/api/"+path,{method:"POST",headers,body});
   const out=await response.json();
   if(!response.ok)throw Error(out.error||"Local lab request failed.");
@@ -252,7 +254,7 @@ function card(s,t){
   const held=t.held||!t.text;
   box.dataset.held=held;
   const title=held?"Held · provisional":"Final ASR";
-  box.append(node("strong",title+" · "+(s.options.integrated?.[0]||s.options.endpoint?.[0]||s.options.mode)+" · "+t.end.toFixed(2)+" s"),
+  box.append(node("strong",title+" · "+(s.options.protected?.[0]||s.options.integrated?.[0]||s.options.endpoint?.[0]||s.options.mode)+" · "+t.end.toFixed(2)+" s"),
     node("p",t.text||"No final words"),node("small",[t.reason,t.speaker.status,t.language,
       ...(t.decoders||[])].filter(Boolean).join(" · "),"labNote"));
   if(s.options.ablation){
