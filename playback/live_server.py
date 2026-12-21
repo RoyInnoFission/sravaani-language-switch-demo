@@ -141,7 +141,7 @@ class Engine:
 
     def request(self, action, owner, seq, data, lang, observe=False, detect_language=True,
                 speaker_test=None, guard=False, browser_preview=False, during_playback=False,
-                isolate_caller=False, endpoint_context=None):
+                isolate_caller=False, endpoint_context=None, retry_opening=False):
         if action == "speech-check":
             check = self.voice_check
             return {"checks": check.snapshot() if check and check.owner == owner else []}
@@ -212,6 +212,12 @@ class Engine:
                 return self.last[2]
             if not self.stream or seq != self.sequence:
                 raise ClientError(409, "The audio sequence was interrupted. Start a new session.")
+            if retry_opening:
+                from playback.focus import FocusGate
+                gate = getattr(getattr(self.stream, "speaker_guard", None), "gate", None)
+                if (action != "audio" or not data or during_playback
+                        or not isinstance(gate, FocusGate) or not gate.retry_opening()):
+                    raise ClientError(409, "Opening retry unavailable.")
             if action == "enroll":
                 if not self.strict or seq or during_playback or self.stream.speaker_guard.gate.profile:
                     raise ClientError(409, "Start a fresh caller setup.")
@@ -348,6 +354,7 @@ class Handler(BaseHTTPRequestHandler):
                                                 guard=self.headers.get("X-Speech-Check") == "guard",
                                                 browser_preview=self.headers.get("X-Live-Preview") == "on",
                                                 endpoint_context=self.headers.get("X-Endpoint-Context"),
+                                                retry_opening=self.headers.get("X-Retry-Opening") == "on",
                                                 during_playback=self.headers.get("X-During-Playback") == "on",
                                                 isolate_caller=self.headers.get("X-Caller-Isolation") == "on",
                                                 detect_language=self.headers.get("X-Language-Detection") != "off",

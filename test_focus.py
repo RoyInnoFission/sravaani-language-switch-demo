@@ -103,6 +103,32 @@ class FocusTests(unittest.TestCase):
             self.assertEqual(gate.feed(audio, vad, 2, True), bytes(len(audio)))
             self.assertFalse(gate.matches)
 
+    def test_retry_packet_owner_sequence_and_replay(self):
+        from playback.live_server import Engine, ClientError
+        from time import monotonic
+        engine = Engine()
+        engine.owner = "caller"
+        engine.touched = monotonic()
+        g = self.gate()
+        g.focus_error = "unclear"
+        g.capture = None
+        engine.stream = Mock()
+        engine.stream.speaker_guard.gate = g
+        engine.stream.feed.return_value = {}
+        def packet(owner="caller", seq=0, playback=False):
+            return engine.request("audio", owner, seq, bytes(3200), "auto",
+                                  retry_opening=True, during_playback=playback)
+        for kwargs in [dict(owner="other"), dict(seq=1), dict(playback=True)]:
+            with self.assertRaises(ClientError):
+                packet(**kwargs)
+        self.assertIsNone(g.capture)
+        self.assertEqual(packet(), {})
+        self.assertIsNotNone(g.capture)
+        self.assertEqual(packet(), {})
+        engine.stream.feed.assert_called_once()
+        with self.assertRaises(ClientError):
+            packet(seq=1)
+
     def test_retry_requires_explicit_selection_and_fresh_checks(self):
         g = self.gate()
         self.assertFalse(g.retry_opening())
