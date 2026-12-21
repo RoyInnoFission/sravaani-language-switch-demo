@@ -16,3 +16,7 @@
 7. Node syntax, node benchmarks/test_direct_client.js and 353 Python tests passed. A separate 480 ms packet chain flushes on Stop, bounds unsent audio at 12 seconds, and removes excluded words after late decisions. No additional model copy. Draft inference shares CPU with caller processing.
 
 8. Run python run_live_test.py --caller-focus --port 18283 and visit http://127.0.0.1:18283/#microphone. Press Start microphone. The unverified draft can include nearby voices, including unresolved overlaps, and stays on the page after Stop. Only speaker-checked turns enter normal results. Diagnostic downloads carry draft timing and counts only. python -m benchmarks.direct_http replayed mixed onset plus caller at wall-clock pace. First draft response arrived at 598 ms, 164480/164480 samples processed, 23 draft words before final flush, 0 ms through guard and zero receipts. HTTP p50/95/99 draft 158/244/249 ms, guard 25/47/121 ms. This measures response time, not screen paint. Updated Node fixture to supply the browser clock after the first timing test failed. Node checks and 353 Python tests passed. Private session audio was unavailable for replay. No production rollout.
+
+## Restored microphone loop on 18284
+
+1. Compared d4415f1 (18279) with 4e6a46d (18283). The latter selects FocusGate and renders cumulative raw drafts instead of LiveCaption. The former selects AdaptiveGate and completes the opening without waiting for verification. Five direct-path tests passed. Neither version was rolled back.
