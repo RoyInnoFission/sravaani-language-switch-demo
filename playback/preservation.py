@@ -274,6 +274,8 @@ class Protected(Integrated):
         if self.auto and self.auto.ready:
             info["reference"]="two acoustic candidates · role unverified"
             out["stats"]["reference"]=info["reference"]
+        if final:
+            info["timings"]=self.profile.snapshot()
         self.work7=before+time.perf_counter()-start
         if final:
             self.drafts.clear()

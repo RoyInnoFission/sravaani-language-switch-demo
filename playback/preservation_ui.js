@@ -36,6 +36,21 @@ function preservationLab($,endpoint,saved){
   $("source7").insertAdjacentHTML("afterend",`
     <div id="progress7b" class="labNote" style="padding:12px;background:#edf6f3;border-radius:10px"></div>`);
   $("listen7").nextElementSibling.textContent="Activity bands show any speech and estimated target speech. The timeline below shows G decisions. Every transcript stays in review.";
+  if(window.unified){
+    document.title="SraVaani · Engineering";
+    document.querySelector("h1").textContent="SraVaani engineering lab";
+    $("modeStatus").textContent="Reference comparison · Held for review";
+    $("trial").add(new Option("I0 · Exact reuse candidate","reuse"),1);
+    $("trial").insertAdjacentHTML("beforebegin",'<label><input type="checkbox" id="advancedArms"> Advanced experiments</label>');
+    $("advancedArms").onchange=()=>{
+      for(const opt of $("trial").options)opt.hidden=!$("advancedArms").checked&&["I1","I2","I4"].includes(opt.value);
+      if($("trial").selectedOptions[0].hidden)$("trial").value="I0";
+      explain();
+    };
+    $("advancedArms").onchange();
+    $("start7b").textContent="Start with I0. Retain a fictional take with two clean replies. Confirm the intervals and replay I0, then the reuse candidate. Choose I3 for guided enrollment.";
+    $("integratedPanel").insertAdjacentHTML("beforeend",'<details><summary>Model timings after stop</summary><p id="timings" class="labNote"></p></details>');
+  }
   function explain(){
     const arm=$("trial").value,auto=arm==="I3",mode=$("preserveMode").value;
     $("opening7b").hidden=!auto;
@@ -44,7 +59,7 @@ function preservationLab($,endpoint,saved){
     }
     $("dialogue7b").hidden=mode!=="auto";
     expected.hidden=label("expected").hidden=mode!=="manual";
-    $("plan").textContent="7B · "+$("trial").selectedOptions[0].textContent+" · No delivery";
+    $("plan").textContent=(window.unified?"":"7B · ")+$("trial").selectedOptions[0].textContent+" · No delivery";
     $("models").textContent="SraVaani · Silero · Smart Turn · G · VoxLock · ECAPA · WeSpeaker · Pyannote";
     $("epPolicy").hidden=false;
     $("epPolicy").textContent="G · "+(mode==="manual"?expected.selectedOptions[0].textContent:
@@ -60,12 +75,14 @@ function preservationLab($,endpoint,saved){
     const arm=$("trial").value,mode=$("preserveMode").value;
     const role=arm==="I3"?$("enroll7b").value:"confirmed";
     const refs=role==="confirmed"?base.config(s,parse).integrated[1]:[];
-    return {integrated:["H3",refs],protected:[arm,mode,
+    return {integrated:["H3",refs],reuse:arm==="reuse",protected:[arm==="reuse"?"I0":arm,mode,
       mode==="auto"?$("preceding7b").value:"",mode==="auto"?$("slot7b").value:"",role==="guided"]};
   }
   function update(s,out){
     base.update(s,out);
     const i=out.integrated;
+    if($("timings"))$("timings").textContent=Object.entries(i.timings||{}).map(([k,v])=>k+" · "+v[0]+" calls / "+Math.round(v[1])+" ms").join(" | ");
+    if(s.options.reuse)$("source7").textContent+=" · Exact reuse";
     s.kind=i.context;
     const kind=Array.from(expected.options).find(o=>o.value===i.context)?.text;
     $("progress7b").textContent=[kind+" ("+i.origin+")",i.opening,i.anchor_count+"/2 anchors",

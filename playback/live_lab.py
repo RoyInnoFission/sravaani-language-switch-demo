@@ -303,7 +303,12 @@ class LabEngine(server.Engine):
                         raise ValueError("Endpoint session required")
                     if getattr(self,"preservation_only",False):
                         from playback.preservation import Protected
-                        self.session=Protected(self.model,config)
+                        selected=Protected
+                        if config.pop("reuse",False):
+                            from playback.economy import Economy
+                            selected=Economy
+                        self.session=selected(self.model,config)
+                        self.session.config["reuse"]=selected is not Protected
                     elif integrated:
                         from playback.integrated import Integrated
                         self.session=Integrated(self.model,config)
