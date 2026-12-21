@@ -27,6 +27,7 @@ class Separator:
         options = ort.SessionOptions()
         options.intra_op_num_threads = min(4, os.cpu_count() or 1) if name.endswith('-int8') else 2
         options.inter_op_num_threads = 1
+        options.add_session_config_entry("session.intra_op.allow_spinning", "0")
         self.net = ort.InferenceSession(str(path), options, providers=["CPUExecutionProvider"])
 
     def split(self, audio):

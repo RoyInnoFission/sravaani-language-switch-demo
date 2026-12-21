@@ -41,6 +41,7 @@ class RetryTests(unittest.TestCase):
             vad = lambda x: [dict(start=0, end=min(len(x), 24000))]
             self.assertEqual(gate.feed(pcm, vad, 1, False), b"")
             self.assertFalse(gate.matches)
+            self.assertEqual(checks.call_args.kwargs["wait"], 0.)
             out = gate.feed(bytes(3200), vad, 1, True)
             self.assertEqual([c.args[0] for c in checks.call_args_list], [pcm, pcm])
             self.assertEqual(out, (pcm if score == 1 else bytes(len(pcm))) + bytes(3200))

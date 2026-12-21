@@ -218,7 +218,8 @@ class SegmentGate:
                 queued=queued, completed=getattr(future, "finished_at", None), resolved=monotonic(),
                 similarity=scores, ecapa=raw, confidence=voice, overlap=overlap, enrolling=enrolling,
                 reason=reason, decoder=[start+left, start+right] if approved else [],
-                authorized=[start+left, start+right] if approved and not enrolling else []), default=float))
+                # Downstream permission is known only after turn resolution.
+                authorized=[]), default=float))
         if left:
             self.consume(left, output)
         self.consume(right-left, output, approved)
@@ -309,7 +310,9 @@ class SegmentGate:
                     try:
                         options = {}
                         if self.adaptive and self.wideband:
-                            options["wait"] = .15
+                            # Live packets get a deferred retry instead of a
+                            # 150 ms admission stall. Flush shares one budget.
+                            options["wait"] = max(0., min(.15, deadline-monotonic())) if final else 0.
                         if self.attribution and not enrolling and length >= RATE * 4 // 5:
                             options["check_edges"] = True
                         future = self.guard.checks.inspect_async(source,
