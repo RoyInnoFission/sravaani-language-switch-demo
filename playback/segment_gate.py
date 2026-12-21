@@ -92,6 +92,11 @@ class SegmentGate:
                 if self.adaptive:
                     self.collect_opening()
                     approved, reason = self.evaluate(vector, length, clean, voice)
+                    if clean and enrolling and reason == "other" and self.cursor >= self.playback_end:
+                        self.track_alternative(evidence)
+                    if (approved and clean and enrolling and self.cursor >= self.playback_end
+                            and len(details) >= 3 and reason == "match"):
+                        self.probe_solo(evidence, details[2], self.buffer[:length])
                     if (self.wideband and not approved and reason == "other"
                             and identity.reference is not None and identity.confirmation is not None):
                         scores = [float(a.joint @ vector.joint)

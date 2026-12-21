@@ -73,6 +73,67 @@ class RetryTests(unittest.TestCase):
         self.assertEqual(gate.timing()["uncertain_ms"], 500)
         self.assertFalse(gate.matches)
 
+    def test_underfilled_reply_needs_independent_clean_solo_recheck(self):
+        for clean in [True, False]:
+            gate = self.gate()
+            identity = gate.guard.identity
+            identity.provisional = identity.reference
+            identity.provisional_turn = (gate.session, 1)
+            identity.reference = identity.confirmation = None
+            gate.guard.turn = 2
+            probe = sample(.365, .351, telephone=False)
+            source = (probe, 0., .55, 24000, 0., False)
+            job = Future()
+            job.set_result((sample(.52, .49, telephone=False), 0., .95, 0., not clean, None))
+            gate.guard.checks.inspect_async.return_value = job
+            pcm = np.arange(24000, dtype="<i2")
+            gate.probe_solo(source, Mock(solo=[(1000, 12500)], overlap=[]), pcm)
+            self.assertEqual(gate.guard.checks.inspect_async.call_args.args[0], pcm[1000:12500].tobytes())
+            result = gate.decision([source], True)
+            self.assertEqual(result["reference_ready"], clean)
+            self.assertFalse(result["voice_match"])
+            self.assertEqual(result["model_scores"][0]["combined"], .357)
+            self.assertFalse(gate.solo_job)
+
+    def test_repeated_alternate_blocks_automatic_confirmation(self):
+        gate = self.gate()
+        identity = gate.guard.identity
+        first = identity.provisional = identity.reference
+        identity.reference = identity.confirmation = None
+        other = (sample(.01, .01, axis=2, telephone=False), 0., .99, 16000, 0., False)
+        gate.track_alternative(other)
+        gate.track_alternative(other)
+        self.assertFalse(gate.selection_required)
+        gate.cursor = 16000
+        gate.track_alternative(other)
+        self.assertTrue(gate.selection_required)
+        gate.guard.turn = 3
+        result = gate.decision([(first, 0., .99, 16000, 0., False)], True)
+        self.assertEqual(result["status"], "target_selection_required")
+        self.assertFalse(result["voice_match"])
+        self.assertIsNone(identity.reference)
+
+    def test_short_onset_gets_revision_without_a_neighbor_match(self):
+        gate = self.gate()
+        vad = lambda x: [dict(start=0, end=1800 if len(x) < 6000 else 4500)]
+        audio = np.ones(7000, dtype="<i2").tobytes()
+        self.assertEqual(gate.feed(audio[:10000], vad, 1, False), b"")
+        self.assertFalse(gate.guard.checks.inspect_async.called)
+        future = Future()
+        future.set_result((gate.guard.identity.reference, 0., .95, 0., False, None))
+        gate.guard.checks.inspect_async.return_value = future
+        out = gate.feed(audio[10000:], lambda x: [dict(start=0, end=len(x))], 1, True)
+        self.assertEqual(out, audio)
+
+    def test_uncertain_tail_grace_is_bounded(self):
+        gate = self.gate()
+        gate.filtered.append((10000, 16000, "busy"))
+        self.assertIsNone(gate.revise_endpoint(8000, 24000, 24000))
+        self.assertEqual(gate.revise_endpoint(8000, 24000, 30000), 24000)
+        gate.filtered.clear()
+        gate.filtered.append((10000, 16000, "competing_voice"))
+        self.assertEqual(gate.revise_endpoint(8000, 24000, 24000), 24000)
+
     def test_extracted_speech_cannot_train(self):
         gate = self.gate()
         gate.guard.turn = 4

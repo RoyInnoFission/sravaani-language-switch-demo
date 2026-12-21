@@ -17,8 +17,12 @@ class AdaptiveGate(SegmentGate):
         self.filtered = deque(maxlen=96)
         self.last_mismatch = None
         self.other_examples = deque(maxlen=24)
+        self.alternatives = deque(maxlen=3)
+        self.selection_required = False
+        self.solo_job = None
         self.supporting_turns = deque(maxlen=3)
         self.opening_examples = deque(maxlen=3)
+        self.opening_weights = deque(maxlen=3)
         self.extra_job = None
         self.sampled_until = 0
         self.latest_comparison = None
@@ -83,7 +87,8 @@ class AdaptiveGate(SegmentGate):
                     recovered_ms=self.recovered_samples//16, retried_ms=self.retried_samples//16,
                     anchor_ms=sum(identity.anchor_lengths)//16 if identity.reference is not None else 0,
                     references=2 if identity.reference is not None else 0,
-                    provisional=int(identity.provisional is not None), probe=self.last_probe)
+                    provisional=int(identity.provisional is not None), probe=self.last_probe,
+                    alternate_profiles=len(self.alternatives), selection_required=self.selection_required)
 
     def consume(self, length, output, keep=False):
         # Only VAD sees prior context. The speaker model and ASR receive each
@@ -111,6 +116,16 @@ class AdaptiveGate(SegmentGate):
             if limit <= duration < limit+self.minimum and ended:
                 return duration
         return duration//2 if ended and limit < duration < limit+self.minimum else limit
+
+    def revise_endpoint(self, previous, boundary, available):
+        if previous is None or available >= boundary+RATE//3:
+            return boundary
+        for start, end, reason in reversed(self.filtered):
+            if end <= previous:
+                break
+            if start < boundary and reason not in {"other", "competing_voice", "playback"}:
+                return None
+        return boundary
 
     def omissions(self, start, end):
         """Report only filtered candidate spans inside the completed turn."""
@@ -160,6 +175,7 @@ class AdaptiveGate(SegmentGate):
         if (isinstance(v, VoicePrint) and not v.telephone and self.clean(overlap, voice, details)
                 and overlap < .05 and voice >= .7 and self.supports(first, v, length, strong=True)):
             self.opening_examples.append(v)
+            self.opening_weights.append(self.quality(voice, overlap, length))
 
     def collect_opening(self):
         self.collect_extra()
@@ -177,6 +193,7 @@ class AdaptiveGate(SegmentGate):
         if not result["accepted"]:
             self.extra_job = None
             self.opening_examples.clear()
+            self.opening_weights.clear()
             self.guard.identity.opening_used = False
             self.opening = True
         return result
@@ -294,9 +311,19 @@ class AdaptiveGate(SegmentGate):
             self.feedback = "unavailable"
         return None
 
-    def model_scores(self, vector):
+    @staticmethod
+    def quality(voice, overlap, samples):
+        # Cap duration influence so a long phrase cannot dominate a profile.
+        return voice * (1-overlap) * min(1., samples/RATE)**.5
+
+    @classmethod
+    def rank(cls, evidence):
+        return cls.quality(evidence[2], evidence[1], evidence[3])
+
+    def model_scores(self, vector, first=None):
         identity = self.guard.identity
-        first = identity.reference if identity.reference is not None else identity.provisional
+        if first is None:
+            first = identity.reference if identity.reference is not None else identity.provisional
         if (not self.wideband or not isinstance(first, VoicePrint)
                 or not isinstance(vector, VoicePrint) or self.guard.during_playback):
             return None
@@ -315,9 +342,16 @@ class AdaptiveGate(SegmentGate):
                 or float(first.joint[192:] @ vector.joint[192:]) < .6*.13
                 or float(first.joint @ vector.joint) < .18):
             return False
-        members = [first, *examples]
-        raw = sum(v.original for v in members)
-        profile = combine(raw / np.linalg.norm(raw), sum(v.joint[192:] for v in members), None)
+        # Pool each encoder separately for caption support only. Neither
+        # the trusted anchors nor the action decision use this centroid.
+        weights = [1., *self.opening_weights]
+        members = [(v, weights[i] if i < len(weights) else 1.)
+                   for i, v in enumerate([first, *examples])]
+        raw = sum(w*v.original for v, w in members)
+        secondary = sum(w*v.joint[192:] for v, w in members)
+        if min(np.linalg.norm(raw), np.linalg.norm(secondary)) < 1e-6:
+            return False
+        profile = combine(raw / np.linalg.norm(raw), secondary, None)
         return (self.supports(profile, vector, length, strong=True)
                 and any(self.supports(v, vector, length) for v in examples))
 
@@ -348,7 +382,8 @@ class AdaptiveGate(SegmentGate):
         if not self.wideband or self.guard.during_playback or not all(
                 self.supports(first, e[0], min(n, e[3])) for e in evidence):
             return False
-        clean = [e for e in evidence if e[3] >= RATE//2 and e[1] < .08 and e[2] >= .6]
+        clean = [e for e in evidence if e[3] >= RATE//2 and e[1] < .08 and e[2] >= .6
+                 and not any(e[4:6]) and len(e) <= 6]
         if not clean:
             return False
         for turn, anchor, duration in self.supporting_turns:
@@ -362,7 +397,7 @@ class AdaptiveGate(SegmentGate):
                 self.supporting_turns.clear()
                 return True
         if not any(turn == self.guard.turn for turn, _, _ in self.supporting_turns):
-            best = max(clean, key=lambda e: e[3])
+            best = max(clean, key=self.rank)
             self.supporting_turns.append((self.guard.turn, best[0], best[3]))
         return False
 
@@ -391,7 +426,7 @@ class AdaptiveGate(SegmentGate):
                     and all(self.supports(a, e[0], e[3], strong=True)
                             for a in (identity.reference, identity.confirmation))]
         if eligible:
-            self.voice_examples.append((self.guard.turn, max(eligible, key=lambda e: e[3])[0]))
+            self.voice_examples.append((self.guard.turn, max(eligible, key=self.rank)[0]))
 
     def caption_match(self, vector, length):
         if self.opening_match(vector, length):
@@ -412,7 +447,7 @@ class AdaptiveGate(SegmentGate):
                 return None
             def pooled(x, y, probe):
                 total = x+y
-                return float(total @ probe) / max(1e-8, float(np.linalg.norm(total)))
+                return float(total @ probe) / max(1e-8, float(np.linalg.norm(total)*np.linalg.norm(probe)))
             first, second = float(a.joint @ vector.joint), float(b.joint @ vector.joint)
             if first < .18 or second < .08 or first < second:
                 return None
@@ -420,9 +455,10 @@ class AdaptiveGate(SegmentGate):
             # needs particularly clear evidence from the opening voice.
             raw = pooled(a.original, b.original, vector.original)
             secondary = pooled(a.joint[192:], b.joint[192:], vector.joint[192:])
+            # Preserve the historical decision boundary on the new unit scale.
             if ((first >= .30 and self.supports(a, vector, length)
-                 and raw >= .14 and secondary >= .24)
-                    or (second >= .15 and raw >= .25 and secondary >= .15
+                 and raw >= .14 and secondary >= .24/np.sqrt(.6))
+                    or (second >= .15 and raw >= .25 and secondary >= .15/np.sqrt(.6)
                         and pooled(a.joint, b.joint, vector.joint) >= .22)):
                 return "pooled_match"
         return None
@@ -458,6 +494,70 @@ class AdaptiveGate(SegmentGate):
             return False
         return (max(competitors) >= max(.38, strength+.04)
                 or sum(score >= max(.32, strength) for score in competitors) >= 2)
+
+    def probe_solo(self, evidence, activity, pcm):
+        """Recheck an underfilled turn using only one contiguous solo region."""
+        from time import monotonic
+        identity = self.guard.identity
+        if (self.solo_job or self.selection_required or self.guard.during_playback
+                or not self.wideband or identity.reference is not None or identity.provisional is None
+                or not activity or activity.overlap or evidence[1] >= .05 or any(evidence[4:])
+                or evidence[2] >= .6 or not self.supports(identity.provisional, evidence[0], evidence[3])):
+            return
+        spans = [(a, b) for a, b in activity.solo if 0 <= a < b <= len(pcm)
+                 and RATE//2 <= b-a < len(pcm)]
+        if not spans:
+            return
+        a, b = max(spans, key=lambda pair: pair[1]-pair[0])
+        try:
+            job = self.guard.checks.inspect_async(pcm[a:b].tobytes(), enrolling=True)
+        except RuntimeError:
+            return
+        if job is not None:
+            self.solo_job = (job, monotonic(), evidence, identity.provisional, b-a)
+
+    def solo_candidate(self, evidence):
+        from time import monotonic
+        if not self.solo_job:
+            return []
+        job, queued, source, prior, size = self.solo_job
+        self.solo_job = None
+        if (not job.done() or monotonic()-queued > 2 or self.guard.during_playback
+                or self.selection_required or prior is not self.guard.identity.provisional
+                or not any(source is item for item in evidence)):
+            job.cancel()
+            return []
+        try:
+            probe, overlap, voice, *details = job.result()
+        except Exception:
+            return []
+        if (not isinstance(probe, VoicePrint) or probe.telephone or not self.clean(overlap, voice, details)
+                or overlap >= .05 or voice < .7 or any(details[:2])
+                or not self.supports(prior, probe, size, strong=True)
+                or not self.supports(source[0], probe, size, strong=True)):
+            return []
+        # Replace the source as a learning candidate only. Full-span checks
+        # still apply to every caption. The crop is never counted as a turn.
+        return [(probe, overlap, voice, size, *details[:2])]
+
+    def track_alternative(self, evidence):
+        """Two independent, strongly agreeing probes can veto blind enrollment.
+        An alternate never becomes an identity or grants permission.
+        """
+        identity = self.guard.identity
+        probe, overlap, voice, length = evidence[:4]
+        if (not self.wideband or self.guard.during_playback or identity.reference is not None
+                or identity.provisional is None or not isinstance(probe, VoicePrint) or probe.telephone
+                or length < RATE//2 or overlap is None or overlap >= .05 or voice is None or voice < .7
+                or any(evidence[4:]) or float(identity.provisional.joint @ probe.joint) >= .16):
+            return
+        while self.alternatives and self.cursor-self.alternatives[0][0] > 30*RATE:
+            self.alternatives.popleft()
+        for end, anchor, size in self.alternatives:
+            if end <= self.cursor and self.supports(anchor, probe, min(length, size), strong=True):
+                self.selection_required = True
+                return
+        self.alternatives.append((self.cursor+length, probe, length))
 
     def evaluate(self, vector, length, clean, voice):
         identity = self.guard.identity
@@ -534,6 +634,11 @@ class AdaptiveGate(SegmentGate):
         # corroborate a reference but can never authorize an action.
         accepted = bool(evidence)
         ready = identity.reference is not None
+        # Snapshot comparisons before any reference update to avoid self scores.
+        comparisons = [score for e in evidence if (score := self.model_scores(e[0])) is not None]
+        confirmation_scores = ([self.model_scores(e[0], identity.confirmation) for e in evidence]
+                               if identity.confirmation is not None and self.wideband else [])
+        solo = self.solo_candidate(evidence)
         status = "no_transcript"
         if accepted and ready and any(len(e) > 6 and e[6] in {"isolated", "separated"} for e in evidence):
             # A separated caption never authorizes an action or trains the caller.
@@ -558,9 +663,10 @@ class AdaptiveGate(SegmentGate):
             if prior is None:
                 # A very short or mixed opening may have provided no anchor.
                 # Continue the conversation while looking for clean evidence.
-                candidates = [e for e in evidence if e[2] >= .6 and e[1] < .08]
+                candidates = [e for e in evidence if e[2] >= .6 and e[1] < .08
+                              and not any(e[4:6]) and len(e) <= 6]
                 if candidates and not self.first_job:
-                    best = max(candidates, key=lambda e: e[3])
+                    best = max(candidates, key=self.rank)
                     if all(self.supports(best[0], e[0], min(best[3], e[3])) for e in evidence):
                         identity.provisional = best[0]
                         identity.anchor_lengths = (best[3], best[3])
@@ -570,15 +676,18 @@ class AdaptiveGate(SegmentGate):
                 accepted = all(self.provisional_support(e[0], e[3]) for e in evidence)
                 if not accepted:
                     status = "unverified_speaker"
+                elif self.selection_required:
+                    status = "target_selection_required"
                 elif identity.provisional_turn != (self.session, self.guard.turn):
-                    candidates = [e for e in evidence if e[2] >= .6 and e[1] < .08
+                    candidates = [e for e in [*evidence, *solo] if e[2] >= .6 and e[1] < .08
+                                  and not any(e[4:6]) and len(e) <= 6
                                   and min(n, e[3]) >= self.minimum
                                   and max(n, e[3]) >= RATE//2
                                   and self.supports(prior, e[0], min(n, e[3]), strong=True)]
                     if not candidates and self.corroborate_turns(evidence):
                         status, ready = "reference_ready", True
                     elif candidates and all(self.supports(prior, e[0], min(n, e[3])) for e in evidence):
-                        best = max(candidates, key=lambda e: e[3])
+                        best = max(candidates, key=self.rank)
                         verifier = identity.verifier
                         if not verifier or verifier.enrollment_score(prior, best[0]) >= verifier.enrollment_min:
                             identity.reference, identity.confirmation = prior, best[0]
@@ -586,7 +695,11 @@ class AdaptiveGate(SegmentGate):
                             identity.provisional = None
                             status = "reference_ready"
                             ready = all(self.matches_caller(e[0], e[3]) for e in evidence)
-                            if not ready:
+                            if ready and any(best is crop for crop in solo):
+                                # A rescue can complete the acoustic profile.
+                                # Require a fresh turn before granting permission.
+                                ready, status = False, "reference_pending_match"
+                            elif not ready:
                                 identity.reference = identity.confirmation = None
                                 identity.provisional = prior
                                 identity.anchor_lengths = (n, n)
@@ -599,8 +712,8 @@ class AdaptiveGate(SegmentGate):
             self.pending_clips.clear()
         if not has_transcript:
             status, accepted = "no_transcript", False
-        comparisons = [score for e in evidence if (score := self.model_scores(e[0])) is not None]
         return dict(accepted=accepted, status=status, voice_match=accepted and ready,
+                    confirmation_scores=confirmation_scores,
                     model_scores=comparisons, opening_examples=len(self.opening_examples),
                     reference_ready=identity.reference is not None, caller_isolation=self.guard.isolation_status,
                     learned_examples=len(self.voice_examples),
