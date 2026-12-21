@@ -1425,6 +1425,8 @@ class TurnStream(Stream):
             if getattr(gate, "adaptive", False) is True:
                 result["voice_comparison"] = gate.latest_comparison
                 result["speaker_timing"] = gate.timing()
+                if final and "learning" in result["speaker_timing"]:
+                    result["focus_spans"] = list(gate.spans)
             if getattr(gate, "adaptive", False) is True and gate.filtered and gate.feedback:
                 a, b, reason = gate.filtered[-1]
                 result["last_filtered"] = dict(start_ms=a//16, end_ms=b//16, reason=reason)

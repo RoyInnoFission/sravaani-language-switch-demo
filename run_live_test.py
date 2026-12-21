@@ -48,6 +48,14 @@ el("replayMode").title="Saved recordings are not included in this microphone tes
         text = text.replace('<option value="original">Conversation preview',
                             '<option value="original" selected>Conversation preview')
         text = text.replace('<form id="dialogueForm"', '<form id="dialogueForm" data-first-reply="on"')
+    if os.getenv("SRAVAANI_CALLER_FOCUS") == "on":
+        text = text.replace('data-adaptive="on"', 'data-adaptive="on" data-focus="on"')
+        text = text.replace("Filter other voices", "Caller focus · I will speak first")
+        text = text.replace("Start the microphone when you’re ready to speak.",
+                            "Start when you can speak alone for the first three seconds.")
+        text = text.replace('<p id="micFileHelp"',
+                            '<button type="button" id="focusReport" hidden>Download filter report</button>'
+                            '<p id="micFileHelp"', 1)
     if os.getenv("SRAVAANI_ATTRIBUTED_ASR") == "on":
         text = text.replace('id="micDraftStatus">Checking who spoke',
                             'id="micDraftStatus">Matching words to the caller')
@@ -60,11 +68,18 @@ def main():
     parser.add_argument("--port", type=int, default=18249)
     parser.add_argument("--open", action="store_true")
     parser.add_argument("--target-only", action="store_true")
+    parser.add_argument("--caller-focus", action="store_true",
+                        help="Select the caller by speaking alone at the start of the actual question.")
     parser.add_argument("--parallel-ctc", action="store_true",
                         help="Experimentally decode private microphone spans while checking the speaker.")
     parser.add_argument("--checked", action="store_true",
                         help="Require the tested microphone model set and warm the separation stack.")
     args = parser.parse_args()
+    if args.caller_focus and (args.target_only or os.getenv("SRAVAANI_TARGET_ONLY") == "on"):
+        parser.error("Caller focus requires the adaptive microphone.")
+    os.environ["SRAVAANI_CALLER_FOCUS"] = "on" if args.caller_focus else "off"
+    if args.caller_focus:
+        args.checked = True
     if args.checked:
         if (args.target_only or os.getenv("SRAVAANI_TARGET_ONLY") == "on"
                 or os.getenv("SRAVAANI_SEPFORMER", "on") != "on"):

@@ -63,3 +63,105 @@ held-out calibration in benchmarks.fusion_ablation again yielded 17/68
 wideband impostor accepts and 3/34 genuine rejects for fixed single-pair
 fusion at the development cutoff, with approximate EER 14.71%. No tested
 alternative met the 1% held-out cap. No deployment cutoffs changed.
+
+## 7. Regression and latency checks
+
+The first revision dropped a short lexical response from the focus panel
+because it disabled every supplemental caption path. Restoring the existing
+corroborated caption path for longer speech recovered the original 49 errors,
+17 deletions, 9 exact first words and 0/34 non-target admissions. Single-anchor
+caption rescue remains off. The two failures with fixed references remain.
+A clean opening prefix can be rechecked once if the tail fails. Disjoint
+ordinary agreement can provide provisional text only. Confirmation still
+requires the existing strong checks. Long initial silence now drains with
+500 ms of pre-roll and an absolute sample offset.
+
+One of three synthetic two-voice openings passed the initial split check.
+FocusGate.check_track now requires Sortformer to find one dominant track
+over the complete opening before releasing any part. An unheated run
+rejected two genuine openings while the models loaded. The checked launcher
+and challenge harness prewarm the networks. Warm Kathbath results were
+3/3 solo openings admitted, 3/3 returning voices admitted, 0/6 distractor
+clips, 0/3 two-person starts and 0/3 three-person starts admitted. These
+are gate checks, not word accuracy. The same-speaker first-word unit test
+requires exact PCM equality from the first sample.
+
+| Continuous NOTSOFAR development stream | d4415f1 | Caller focus |
+|---|---:|---:|
+| Caller turns retained | 4/5 | 5/5 |
+| Word deletions | 5/30 | 1/30 |
+| WER | 40% | 26.7% |
+| Exact first words | 1/5 | 2/5 |
+| Bystander final captions / authorized | 0/2, 0/2 | 0/2, 0/2 |
+| Packet processing p50 / p95 / p99, ms | 3 / 184 / 404 | 3 / 41 / 388 |
+
+With whole-window tracking, the warm VAANI Malda sample had 50/150 word
+errors, 25 deletions, 151/713 character errors and one blank clip versus
+42/150, 15, 102/713 and zero blanks in the default mode. The rejected
+opening showed multiple tracks and estimated 62% overlap on the whole
+probe. The gold data has no target-speaker labels. Whether this was a
+false rejection is unknown. An earlier cold run had 63 errors and three
+blank clips. The warm packet p50/95/99 was 2/347/1763 ms versus 8/378/1082
+in ordinary mode. Initial focus also waits for up to three seconds of
+speech plus verification. Raw opening PCM is bounded to 224,000 bytes
+excluding short-lived copies and model memory. CPU load affects timing.
+The Bengali regression is a reason to keep this feature opt-in. No new
+checkpoints or production fusion thresholds were introduced.
+
+## 8. Test site and reproduction
+
+Before: microphone → unverified opening bypass → initial anchor → later
+turn verification or prolonged provisional state → decoder → permission.
+
+Focus: caller starts alone → indexed first words → two encoders on each
+half plus full-window diarization → provisional text or confirmed profile
+→ matched later speech / verified extraction → decoder → separate permission.
+Mixed or unclear openings stop the browser trial. A bystander speaking
+alone first can still be selected. This is voice selection, not identity
+authentication. There is no guarantee against background leakage or first
+word ASR errors. The opt-in browser path leaves the trained telephone worker
+and the ordinary microphone launcher unchanged.
+
+Implementation map: playback/focus.py (OpeningBuffer and FocusGate),
+playback/speech_check.py (SpeakerGuard initialization),
+playback/adaptive_caller.py (note_clean and add_clean_audio),
+playback/turn_routing.py (TurnStream.feed final diagnostics),
+run_live_test.py (main and build_page), playback/mic.js (selection help,
+progress, stop/retry and report download). The download contains counters,
+up to 128 recent post-opening decisions, sample boundaries and turn status.
+It omits audio, words, embeddings and authorization tokens. Tests live in
+test_focus.py. No source recording is persisted by this test server.
+
+PowerShell from the sravaani-evidence worktree with the same local fixtures
+and paths as caller-validation.md:
+
+```powershell
+$env:PYTHONPATH=(Resolve-Path ../language-change-detector/.venv/Lib/site-packages).Path
+$env:PYTHONPATH+=";"+(Resolve-Path ../.venv-data/Lib/site-packages).Path
+python -m unittest discover -q
+node --check playback/mic.js
+$env:SRAVAANI_CALLER_FOCUS="off"
+python -m benchmarks.focus_panel
+python -m benchmarks.focus_stream
+python -m benchmarks.malda_eval --stream --stride 400
+$env:SRAVAANI_CALLER_FOCUS="on"
+python -m benchmarks.focus_panel
+python -m benchmarks.focus_stream
+python -m benchmarks.focus_challenge
+python -m benchmarks.fusion_ablation
+python -m benchmarks.malda_eval --stream --stride 400
+python run_live_test.py --caller-focus --port 18280 --open
+```
+
+The final suite passed 341 tests. For the live test, start only when the
+intended caller can speak first alone, then say the actual question. Wait for
+focus confirmation before adding another voice. Use Stop microphone and
+Download filter report to review the run. The original site remains on 18279.
+No merge or production rollout is recommended.
+
+Live HTTP smoke test on 18280: the first caption ended at 5.312 s without
+permission. Its display was delayed into the following pause/bystander
+interval. All three bystander spans at 7.828–11.592 s were rejected. Caller
+replies ended at 15.648 and 18.997 s with permission. A genuine 732 ms
+candidate at 3.128–3.860 s was still classified as a mismatch. The first
+utterance therefore retained its onset but was not completely preserved.

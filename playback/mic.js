@@ -108,6 +108,7 @@
   }
   const targetOnly = el("dialogueForm")?.dataset.targetOnly === "on";
   const adaptive = el("dialogueForm")?.dataset.adaptive === "on";
+  const focus = el("dialogueForm")?.dataset.focus === "on";
   function updateModeControls() {
     const detector = el("micLanguageDetection");
     if (targetOnly || adaptive) detector.checked = true;
@@ -126,7 +127,9 @@
       modeHelp.original = "The first reply goes to the local assistant while the filter learns your voice. Let the caller speak first. Replies play automatically when a local voice is available.";
     }
     if (adaptive) {
-      modeHelp.guard = "Speak naturally from the first word. Voice learning runs in the background. Early replies may include nearby voices.";
+      modeHelp.guard = focus
+        ? "Speak first, alone for about 3 seconds. Use your actual question. Your first words are buffered while the voice check runs."
+        : "Speak naturally from the first word. Voice learning runs in the background. Early replies may include nearby voices.";
       modeHelp.original = modeHelp.guard + " Only voice-matched replies go to the local assistant.";
     }
     if (targetOnly) {
@@ -283,6 +286,8 @@
         : "Waiting for another sample";
       const t = s.speakerTiming;
       if (t) {
+        if (focus && t.learning) el("micVoiceStatus").textContent = "Checking your opening voice…";
+        if (focus && t.references === 2) el("micVoiceStatus").textContent = "Caller focus active";
         if (t.selection_required) {
           el("micVoiceStatus").textContent = "Multiple possible callers. Restart with the intended caller alone to confirm.";
         }
@@ -468,7 +473,7 @@
     if (!held && s.conversation && (!adaptive || turn.receipt)) window.dispatchEvent(new CustomEvent("mic-turn-final", {detail:turn}));
     if (turn.speaker?.reference_ready) s.callerReady = true;
     if (turn.speaker) s.voiceHint = s.callerReady ? "" : speakerResult(turn.speaker);
-    if (["first_reply", "learning_caller"].includes(turn.speaker?.status)) s.voiceHint = "Learning your voice";
+    if (!s.callerReady && ["first_reply", "learning_caller"].includes(turn.speaker?.status)) s.voiceHint = "Learning your voice";
     const row = node("article", undefined, "live-turn");
     row.dataset.kept = String(!held);
     const top = node("div", undefined, "live-turn-top");
@@ -600,6 +605,24 @@
         s.isolation = result.caller_isolation;
         if ("voice_comparison" in result) s.voiceComparison = result.voice_comparison;
         if (result.speaker_timing) s.speakerTiming = result.speaker_timing;
+        if (focus && s.speakerTiming) {
+          const t = s.speakerTiming;
+          if (t.focus_error) {
+            abandon(s, t.focus_error === "unclear"
+              ? "Could not isolate one clear opening voice. Start again and speak alone for about 3 seconds."
+              : "Voice check unavailable. Wait a moment and start again.", true);
+            return;
+          }
+          if (!t.learning && !s.focusStarted) {
+            s.focusStarted = true;
+            message(t.references ? "Caller focus active. Continue speaking normally."
+              : "Opening kept. Speak alone for another reply to confirm your voice.");
+          }
+          if (final) {
+            s.focusSpans = result.focus_spans || [];
+            el("focusReport").hidden = false;
+          }
+        }
         if (result.voice_hold_reason) {
           const hints = {short: "Latest fragment too brief to check.",
             uncertain: "Uncertain voice match on the latest fragment.",
@@ -702,6 +725,7 @@
     const recentSound = s.samples - s.lastSound < rate * .25;
     let status = "Listening for your reply";
     if (s.stopping) status = "Finishing the recording…";
+    else if (focus && !s.focusStarted) status = "Capturing your opening words. Keep speaking alone…";
     else if (s.samples - s.acknowledged >= rate * .75) status = "Catching up with your audio…";
     else if (s.filterNotice && s.samples < s.noticeUntil && !s.preview?.text) status = s.filterNotice + " Still listening.";
     else if (recentSound) status = "Writing as you speak…";
@@ -767,6 +791,7 @@
   }
   async function begin() {
     if (!hosted) { location.assign("http://127.0.0.1:17863/#microphone");return; }
+    if (focus) el("focusReport").hidden = true;
     const mode = corrections ? "off" : el("micSpeechCheck").value;
     const detectLanguage = corrections || el("micLanguageDetection").checked;
     const isolatedTrial = detectLanguage && mode === "isolate";
@@ -839,7 +864,8 @@
       if (s.setup) {
         stage("Voice setup", "waiting");
         message("Speak alone for 7 seconds.");
-      } else message("Speak naturally, then pause to finish your reply.");
+      } else message(focus ? "Speak now. Start your question alone for about 3 seconds."
+                           : "Speak naturally, then pause to finish your reply.");
     } catch (error) {
       let reason = error.message;
       if (error.name === "NotAllowedError") reason = "Microphone access was denied. Allow it in your browser’s site settings and try again.";
@@ -874,6 +900,19 @@
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
   }
+  if (focus) el("focusReport").onclick = () => {
+    const s = displayedSession;
+    if (!s?.finished) return;
+    const report = {sample_rate:rate, recorded_samples:s.samples, totals:s.speakerTiming,
+      note:"Last 128 checked spans after opening. Sample boundaries exclude the end sample. No audio or text.",
+      spans:s.focusSpans, turns:s.turns.map(t=>({id:t.id,end_s:t.endpoint_s,
+        status:t.speaker?.status,verified:!!t.receipt}))};
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}));
+    link.download = "caller-focus.json";
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+  };
   el("micToggle").onclick = ()=>current ? stop(current) : begin();
   if (!hosted) {
     el("micFileHelp").hidden = false;el("micStatus").hidden = true;button("Open live player");
