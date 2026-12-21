@@ -268,6 +268,11 @@ class SpeakerGuard:
         self.activity = []
         self.status = "short"
         self.caller_audio = CallerIsolation(identity.audio_reference) if identity.audio_reference else None
+        self.gate = None
+        self.enrollment_only = False
+        if self.require_match and not self.caller_audio and os.getenv("SRAVAANI_SEGMENT_GATE") == "on":
+            from playback.segment_gate import SegmentGate
+            self.gate = SegmentGate(self)
         self.isolation_fallback = "unavailable" if identity.isolation_enabled else "off"
 
     @property
@@ -339,6 +344,9 @@ class SpeakerGuard:
         if turn != self.turn:
             self.reset_turn()
             self.turn = turn
+        if self.gate:
+            self.gate.observe(base, regions)
+            return
         self.collect()
         end = regions[-1]["end"]
         start = max(regions[0]["start"], end - PROBE_SIZE)
@@ -430,7 +438,7 @@ class SpeakerGuard:
     def suppress_preview(self):
         """Withhold a draft when completed probes show interference."""
         self.collect()
-        if not self.evidence:
+        if self.enrollment_only or not self.evidence:
             return self.require_match
         if self.identity.reference is None and not self.require_match:
             return False
@@ -441,7 +449,7 @@ class SpeakerGuard:
 
     def verified_interruption(self, turn):
         """A non-enrolling check for yielding playback. Never authorize a transcript here."""
-        if not self.during_playback or self.turn != turn or self.identity.reference is None:
+        if self.enrollment_only or not self.during_playback or self.turn != turn or self.identity.reference is None:
             return False
         self.collect()
         if not self.evidence or not self.corroborated(self.evidence):
@@ -498,6 +506,9 @@ class SpeakerGuard:
             result["status"] = ("verification_unavailable" if self.status == "unavailable"
                                 else "verification_pending" if self.status in ("pending", "busy")
                                 else "insufficient_voice_evidence")
+        if self.enrollment_only:
+            result.update(accepted=False, voice_match=False,
+                          status="reference_ready" if result["reference_ready"] else "reference_required")
         return result
 
 
@@ -719,6 +730,7 @@ class SpeechChecks:
         identity = Future()
         future = self.work.submit(self.inspect_guard, pcm, on_embedding=identity.set_result, enrolling=enrolling)
         future.identity_result = identity
+        future.add_done_callback(lambda f: setattr(f, "finished_at", time.monotonic()))
         future.add_done_callback(lambda _: self.slot.release())
         return future
 

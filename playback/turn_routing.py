@@ -1080,6 +1080,10 @@ class TurnStream(Stream):
         started = perf_counter()
         packet_seconds = len(data) / (2 * RATE)
         self.input_samples += len(data) // 2
+        gate = getattr(self.speaker_guard, "gate", None)
+        if gate is not None and getattr(type(gate), "feed", None):
+            with self.blas.limit(limits=1, user_api="blas"):
+                data = gate.feed(data, self.model.speech_regions, self.turn_id, final)
         silence = self.silence.feed(np.frombuffer(data, dtype="<i2"), final)
         if self.caller_audio:
             self.source_pcm = np.concatenate((self.source_pcm, np.frombuffer(data, dtype="<i2")))
@@ -1340,6 +1344,8 @@ class TurnStream(Stream):
                       "हाँ", "हां", "अच्छा", "हम्म", "जी"}
             if len(words) >= 2 or words & {"stop", "wait", "থামুন", "দাঁড়ান", "रुकिए", "रुको"}:
                 interrupt = self.speaker_guard.verified_interruption(self.turn_id)
+        if gate is not None and getattr(self.speaker_guard, "enrollment_only", False) is True:
+            partial, live, preview = [], None, None
         if self.detect_language and (partial or preview):
             live = self.preview_language(partial, live, preview, observed)
         if self.speaker_guard:
@@ -1369,4 +1375,6 @@ class TurnStream(Stream):
         isolation_status = getattr(self.speaker_guard, "isolation_status", None)
         if isinstance(isolation_status, str):
             result["caller_isolation"] = isolation_status
+        if gate is not None and getattr(type(gate), "log_output", None):
+            gate.log_output(self.turn_id, self.base, result)
         return result

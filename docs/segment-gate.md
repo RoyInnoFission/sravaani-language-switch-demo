@@ -1,0 +1,57 @@
+# Experimental caller segment gate
+
+Keep disabled for production. The replay missed both draft latency targets, lost some genuine speech and exposed a no-gap boundary error. No consented recording of the reported two-person exchange was identified.
+
+## Reproduction and scope
+
+Baseline main 428cfb8fd5d67ef17dd27de426c63111cacbcc28. In test_segment_gate.SegmentTests.test_tail, A ends at 1.000 s, B starts at 1.350 s and stop occurs at 1.800 s. Before the change SpeakerGuard.observe had only checked through 1.000 s. Both suppress_preview and decision allowed the extended turn. The test failed before implementation. With the flag on, the second 450 ms probe fails and the decoder gets A followed by 800 ms of zeros. This is synthetic evidence of a backend release error independent of browser rendering.
+
+* playback/speech_check.py collects one job at a time. Baseline checks up to 3 s after 800 ms voiced or, after 125 ms quiet, 600 ms for enrollment or 440 ms for a known caller. Progress must be 1 s or 500 ms paused. A busy slot, late result or smaller increment can leave just an old match. corroborated searches all evidence. The early embedding lacks overlap evidence. Playback uses a separate decision but can also see earlier evidence.
+* playback/turn_routing.py limits probes at candidate pauses, then can extend them after pause_boundary. The optional change path requires 380–999 ms quiet, at least 1 s preceding speech, 2 s elapsed and 900 ms right context. Tentative regions, playback at startup, fields and short-answer mode limit it. Normal contextual endpointing, capacity rollover and stop are separate. Baseline ASR, cached pause candidates and language decisions see the input before final speaker selection. mic.js shows live_preview and dispatches kept finals. Clearing a draft cannot undo that exposure.
+* run_live_test.py sets required matching, trained fusion and isolation off. mic.js needs language detection and Filter other voices. Direct, observe and fixed-language paths do not enforce this protection. The isolation trial can explicitly select extraction. voicebot_worker.py selects the caller track and reuses identity by call ID. No call ID means no guard. Use a unique call ID per caller. A fresh player session resets identity.
+* Models.inspect_guard combines ECAPA and WeSpeaker using telephone_mean.npy in trained mode. voice_fusion.combine marks this as telephone based on the calibration, regardless of physical microphone. telephone_verifier accepts a trained score without raw agreement outside playback. The microphone therefore exercises telephone scoring. Actual phone transport, codec and stereo channels were not replayed.
+
+## Experiment
+
+Set SRAVAANI_SEGMENT_GATE=on before launching run_live_test.py. It requires strict matching without active extraction. Unset it and restart to roll back. SRAVAANI_SEGMENT_TRACE=on emits local JSON metadata on stderr with monotonic seconds, random stream ID, input turn, absolute 16 kHz ranges, scores, speech fraction, overlap, queue submission, completion, resolution, decoder permission and output spans. Input turn is the turn at submission, which can differ from output IDs in batched packets. Preview context is an upper bound. Keep logs private. No audio, text or vectors in this trace.
+
+SegmentGate filters before silence tracking, CTC, cached readings, language, preview, interruption and final events. It resolves one non-overlapping VAD range at a time, up to one second. Unresolved audio stays private. After three seconds of backlog it forces resolution. The async deadline is 1.2 s with a shared 250 ms flush wait budget. Busy, expired, short, mixed or unmatched intervals become equal-length silence. Only the pending future may release its own immutable prefix. Late results cannot mutate a later segment. The last 128 accepted ranges supply evidence. No full-call re-decode. A trained match with both original anchor scores below the existing 0.30 other-speaker cutoff is held. This disagreement rule needs independent calibration.
+
+Enrollment turns remain private, including the confirmation turn. Inconsistent windows are excluded from enrollment. Fixed anchors do not adapt. Two consistent samples establish a repeated speaker, not proof of caller intent. Ask A alone for two brief clean phrases separated by clear pauses. Restart if the wrong person enrolled. A local HTTP check with 1.375 s excerpts and 5 s of padding returned reference_required, reference_ready and two caller_match finals. Longer excerpts with 2 s padding did not reliably enroll.
+
+## Measurements
+
+Run from the repository root with dependencies installed. The replay expects the four public Kathbath WAVs named in the script. It prints counts and scores only.
+
+    python -B -m unittest discover
+    python -B -m unittest test_segment_gate
+    python -B -m benchmarks.replay_segments .local-demo/multispeaker-holdout
+    $env:SRAVAANI_SEGMENT_GATE='on'
+    python -B -m benchmarks.replay_segments .local-demo/multispeaker-holdout
+
+255 tests passed. Synthetic sample labels cover 12 gaps from 0 to 5000 ms × 3 packet sizes × 3 middle conditions. All 36 A–B–A inputs removed every B sample and all 108 preserved exact expected PCM. No-gap changes here align with window edges. A mocked TurnStream also checked A preview, final, blocked B and A return. These checks do not measure acoustic recognition.
+
+Real-time paced 200 ms packets on the same CPU, one run per condition per profile, no live microphone. A is public reader 647 with two distinct forced clean anchors and B is reader 834. A single pair is insufficient for calibration. Times are ms from stream start, including buffering. Each cell shows baseline / candidate. Endpoint is the last reported input boundary. Final is wall time to the last returned transcript. Word counts are totals, not WER.
+
+| Splice | First draft | Endpoint | Final | Words | CPU seconds | Wall RTF |
+|---|---:|---:|---:|---:|---:|---:|
+| A, cold |2172 / 2703|5026 / 5112|13719 / 8359|9 / 9|32.02 / 19.20|2.120 / 1.291|
+| ABA 350 ms |2468 / 2735|5796 / 5896|6265 / 7407|11 / 8|25.25 / 17.12|1 / 1.033|
+| A silence A |1625 / 2828|5650 / 5266|7032 / 6797|9 / 8|16.86 / 10.59|1.001 / 1.003|
+| AAA 350 ms |1640 / 2984|5794 / 5266|6750 / 6859|9 / 8|32.19 / 10.53|1.002 / 1|
+| B after close |2516 / 2781|8346 / 7986|11156 / 9328|11 / 9|42.66 / 11.56|1.178 / 1|
+| A 600 ms |— / —|2180 / 2212|2219 / 2407|1 / 1|8.98 / 7.09|1.003 / 1.004|
+| B only |2391 / —|4000 / —|4625 / —|5 / 0|9.47 / 0.53|1.156 / 1|
+| ABA no gap |2032 / 2797|5026 / 5456|6282 / 5797|11 / 8|25.19 / 12.78|1.002 / 1|
+
+Paired candidate minus baseline p50/p95/p99 in ms using linear interpolation. Draft +648/+1309/+1337 (6 pairs), endpoint +32/+331/+410 and last final −235/+856/+1085 (7 pairs). CPU time sums across threads. RTF includes paced waiting. Cold loading, changing turn counts, reduced audio and scheduling make speedups inconclusive. A first attempt timed out twice on ABA. Limiting BLAS during filtering and allowing longer asynchronous completion restored the prefix. Waiting for a full probe still delays drafts. AAA split into two turns and lost two short pieces. The 600 ms reply survived both profiles but neither showed a draft.
+
+B-only draft and final leakage each went from 1/1 to 0/1. In the 350 ms ABA run the 2560–3456 ms probe was held. No-gap A's second accepted range extended to 2128 ms, 128 ms into B's clip. Clip boundaries include possible silence. Mixed word attribution, erased draft contents, SSE, dialogue delivery, false barge-ins, actual audible response, memory, speaker-independent false rejection and WER remain unmeasured. No claim of zero real leakage. Similar voices, live noise, prolonged calls, overlap, bilingual short replies and telephone audio need labeled validation. Existing pause targets remain 200/450/800/1000 ms with pace adaptation. The symptom endpoint alone consumes one second before ASR or playback.
+
+ECAPA cosine to first A anchor for A-only 2 s, B-only 1 s, A 2 s plus B 500 ms and B-only 500 ms was 0.541, 0.069, 0.497 and −0.097. Baseline trained qualification was yes, yes, yes and no. This independently demonstrates a false score and dilution with clean anchors. It cannot diagnose the original enrollment.
+
+## Alternatives
+
+* [SpeechBrain verification](https://speechbrain.readthedocs.io/en/latest/API/speechbrain.inference.speaker.html) compares utterances. Reusing the current embeddings is low integration cost but requires enough new speech and cannot label individual words.
+* [pyannote.audio](https://github.com/pyannote/pyannote-audio) supports local change and overlap detection. Reusing segmentation avoids another encoder, but short changes can be missed. [NeMo streaming diarization](https://docs.nvidia.com/nemo-framework/user-guide/latest/nemotoolkit/asr/speaker_diarization/models.html) adds ongoing speaker tracking and context. Labels still need binding to A. [Azure real-time diarization](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/get-started-stt-diarization) illustrates speaker labels in streaming results without establishing caller authority.
+* [Target-speaker VAD](https://arxiv.org/abs/2005.07272) could localize activity using enrolled profiles at extra continuous inference cost. [SpEx](https://arxiv.org/abs/2004.08326) estimates a waveform, adding reconstruction work and potential distortion. Neither CPU cost nor accuracy transfers directly to this hardware. The [existing local panel](GOLD-EVAL-2026-12-18.md) found filter vs isolation other-speaker acceptance 10/12 vs 11/12 and overlap WER 62.5% vs 86.11%. No new isolation benchmark or heavier model in this experiment.
