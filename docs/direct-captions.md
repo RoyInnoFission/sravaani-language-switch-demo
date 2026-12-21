@@ -56,3 +56,5 @@
 ## Live wording retention on 18286
 
 1. At ecfa553, a synthetic five-word multilingual result became two single-letter tokens under TurnStream.select. This reproduces a mechanism consistent with the 23.96–26.20 s timeline discrepancy. No private text or audio in tests. One test passed.
+
+2. Session totals showed no missing draft samples. The old report lacked draft history. Added metadata-only counts of draft word count decreases and protected revisions and turns. Counts measure changes, not ASR accuracy. Node baseline passed.

@@ -640,6 +640,10 @@
         if (result.rows.length && s.firstDraftMs == null) {
           s.firstDraftMs = Math.round(performance.now()-s.captureStartMs);
         }
+        if (classic) {
+          const prior = s.draftWords.filter(w=>w.start >= result.replace_from).length;
+          if (prior > result.rows.length) s.revisedAway = (s.revisedAway || 0)+prior-result.rows.length;
+        }
         s.draftWords = s.draftWords.filter(w=>w.start < result.replace_from);
         s.draftWords.push(...result.rows);
         paintDraft(s);
@@ -1064,7 +1068,10 @@
              last_word_sample:s.lastWordSample ?? null, packets:s.draftSeq,
              missing_samples:Math.max(s.draftMissed||0,s.samples-(s.draftThrough||0)),
              failed:!!s.draftFailed, visible_words:classic ? remainingWords(s).length : s.draftWords.length,
-             local_provisional_replies:s.localReplies?.size || 0},
+             local_provisional_replies:s.localReplies?.size || 0,
+             revision_word_decreases:s.revisedAway || 0,
+             protected_revisions:s.protectedRevisions || 0,
+             protected_turns:s.protectedTurns || 0},
       note:"Passed duration applies only to the caller filter. Live words are separate. Last 128 checked spans after opening. No audio or text.",
       spans:s.focusSpans, turns:s.turns.map(t=>({id:t.id,end_s:t.endpoint_s,
         status:t.speaker?.status,verified:!!t.receipt}))};
