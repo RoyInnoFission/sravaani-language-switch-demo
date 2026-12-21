@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 const js = fs.readFileSync("playback/mic.js","utf8");
-const audio = [], ui = {micDraft:{}, micCaption:{}, micEmpty:{}};
+const audio = [], ui = {micDraft:{}, micCaption:{}, micEmpty:{}, micKeptCount:{}, micHeldCount:{}};
 const current = {draftQueue:[], draftSamples:0, draftSeq:0, draftWords:[], exclusions:[]};
 current.captureStartMs = performance.now();
 const sandbox = {current, performance, focus:true, classic:false, rate:16000, el:id=>ui[id], message:t=>assert.fail(t),
@@ -56,4 +56,25 @@ vm.runInNewContext(js.slice(js.indexOf("  function queueDraft"),js.indexOf("  as
   ui.micCaption.textContent="";
   sandbox.paintDraft(current);
   assert.equal(ui.micCaption.textContent,"");
+  // Simulate an unconfirmed reply long after turn 1. A normal result
+  // supersedes it, while the last short reply survives Stop.
+  sandbox.node = (tag,text)=>({textContent:text,dataset:{},children:[],
+    append(...kids){this.children.push(...kids);},
+    remove(){ui.micTurns.children=ui.micTurns.children.filter(r=>r!==this);}});
+  ui.micTurns={children:[],insertBefore(r,b){
+    this.children.splice(b?this.children.indexOf(b):this.children.length,0,r);
+  }};
+  current.draftThrough=115*16000;
+  current.draftWords=[{start:100*16000,text:"return"},{start:114.8*16000,text:"short"}];
+  sandbox.paintDraft(current);
+  assert.equal(ui.micTurns.children[0].children[1].textContent,"return");
+  assert.equal(ui.micCaption.textContent,"short");
+  current.committed.push({start:99,end:101});
+  current.finished=true;
+  sandbox.paintDraft(current);
+  assert.equal(ui.micTurns.children.length,1);
+  assert.equal(ui.micTurns.children[0].children[1].textContent,"short");
+  current.exclusions=[[114*16000,115*16000]];
+  sandbox.paintDraft(current);
+  assert.equal(ui.micTurns.children.length,0);
 })().catch(e=>{console.error(e);process.exitCode=1;});

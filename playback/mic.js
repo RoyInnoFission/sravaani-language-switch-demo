@@ -272,7 +272,7 @@
     el("micEmpty").textContent = final ? "No finished replies in this recording." : "Start the microphone to see your words here.";
     if (focus && (!final || !classic)) paintDraft(s);
     paintProgress(s, final);
-    el("micKeptCount").textContent = s.turns.length;
+    el("micKeptCount").textContent = s.turns.length+(s.localReplies?.size || 0);
     el("micHeldCount").textContent = s.heldCount;
     updateVoiceStatus(s);
     if (el("micTimeline").open) paintTimeline(s);
@@ -298,7 +298,8 @@
         if (focus && t.focus_error) el("micVoiceStatus").textContent = "Voice unconfirmed";
         if (focus && t.references === 2) el("micVoiceStatus").textContent = "Caller focus active";
         if (t.selection_required) {
-          el("micVoiceStatus").textContent = "Multiple possible callers. Restart with the intended caller alone to confirm.";
+          el("micVoiceStatus").textContent = classic ? "Multiple voices · continuing with provisional replies"
+            : "Multiple possible callers. Restart with the intended caller alone to confirm.";
         }
         const p = t.probe;
         if (!match && p) el("micMatchScores").textContent = "No comparison at " + (p.end/16000).toFixed(1) + " s";
@@ -549,7 +550,8 @@
 
   function speakerResult(speaker) {
     const labels = {
-      target_selection_required: "Multiple possible callers. Restart with the intended caller alone.",
+      target_selection_required: classic ? "Multiple voices detected. Speaker unconfirmed."
+        : "Multiple possible callers. Restart with the intended caller alone.",
       reference_pending_match: "Voice profile ready. Waiting for an independent reply.",
       verification_pending: "The voice check was not ready when this reply ended.",
       verification_unavailable: "The voice check could not finish. Try Direct microphone mode.",
@@ -708,6 +710,8 @@
     for (const [start,row] of previous) if (!next.has(start)) row.remove();
     s.localReplies = next;
     if (next.size) el("micEmpty").hidden = true;
+    el("micHeldCount").textContent = s.heldCount;
+    el("micKeptCount").textContent = s.turns.length+next.size;
     return live;
   }
 
@@ -825,7 +829,7 @@
           if (!s.checkRows.size) release(s);
           current = null;
           button("Start microphone");
-          if (focus && s.draftFailed) message("Recording finished. The live draft may be incomplete.", true);
+          if (focus && (s.draftFailed || s.draftMissed)) message("Recording finished. The live draft may be incomplete.", true);
           else if (focus && s.speakerTiming?.focus_error) message(s.draftText
             ? "Recording finished. Live words remain unverified."
             : "Recording finished. No words recognized. Filter report available.");
@@ -1059,7 +1063,8 @@
       draft:{processed_samples:s.draftThrough || 0, first_display_ms:s.firstDraftMs ?? null,
              last_word_sample:s.lastWordSample ?? null, packets:s.draftSeq,
              missing_samples:Math.max(s.draftMissed||0,s.samples-(s.draftThrough||0)),
-             failed:!!s.draftFailed, visible_words:s.draftWords.length},
+             failed:!!s.draftFailed, visible_words:classic ? remainingWords(s).length : s.draftWords.length,
+             local_provisional_replies:s.localReplies?.size || 0},
       note:"Passed duration applies only to the caller filter. Live words are separate. Last 128 checked spans after opening. No audio or text.",
       spans:s.focusSpans, turns:s.turns.map(t=>({id:t.id,end_s:t.endpoint_s,
         status:t.speaker?.status,verified:!!t.receipt}))};
