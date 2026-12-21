@@ -177,3 +177,5 @@ utterance therefore retained its onset but was not completely preserved.
 4. Only an explicit retry can rearm a rejected opening. Fresh track checks and absolute sample positions are required. Paused crops require strong agreement. All 13 focus tests passed.
 
 5. Wait for a complete second crop or endpoint. Tests cover paused speech, overlap, handoff and weak agreement with gap masking. All 14 focus tests passed.
+
+6. With the commands above, focus_challenge passed 3/3 solo and 3/3 returning, 0/6 mixtures and 0/6 other voices. focus_stream reproduced 8/30 errors, 1 deletion, 2/5 exact first words and no leakage in two trials. VAANI Malda stride 400 reproduced 50/150 errors, 25 deletions, 1 blank in 12 clips, RTF 0.509, packet p50/95/99 2/315/1735 ms. New python -m benchmarks.focus_pause kept 2/3 same-speaker pairs and 0/6 switches. Third solo failed voice agreement. Six switches from three speakers do not justify threshold relaxation.
