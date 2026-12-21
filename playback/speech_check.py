@@ -274,8 +274,12 @@ class SpeakerGuard:
         if self.require_match and not self.caller_audio and os.getenv("SRAVAANI_SEGMENT_GATE") == "on":
             from playback.segment_gate import SegmentGate
             if os.getenv("SRAVAANI_ADAPTIVE_CALLER") == "on":
-                from playback.adaptive_caller import AdaptiveGate
-                self.gate = AdaptiveGate(self)
+                if os.getenv("SRAVAANI_CALLER_FOCUS") == "on" and os.getenv("SRAVAANI_CALLER_FUSION") == "wideband":
+                    from playback.focus import FocusGate
+                    self.gate = FocusGate(self)
+                else:
+                    from playback.adaptive_caller import AdaptiveGate
+                    self.gate = AdaptiveGate(self)
             else:
                 self.gate = SegmentGate(self)
         self.isolation_fallback = "unavailable" if identity.isolation_enabled else "off"

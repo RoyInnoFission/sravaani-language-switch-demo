@@ -50,3 +50,43 @@ class BufferTests(unittest.TestCase):
         buf.append(bytes(96000))
         with self.assertRaises(ValueError):
             buf.plan(lambda _: [dict(start=0, end=10000), dict(start=20000, end=48000)], True)
+
+
+class FocusTests(unittest.TestCase):
+    def gate(self):
+        from playback.speech_check import CallerIdentity
+        from playback.focus import FocusGate
+        from unittest.mock import patch
+        with patch.dict("os.environ", SRAVAANI_CALLER_FUSION="wideband"):
+            return FocusGate(Mock(identity=CallerIdentity(isolate_caller=False), during_playback=False,
+                                  isolation_status="off", turn=1))
+
+    def probe(self, similarity=1., overlap=0.):
+        from test_caller_fusion import sample
+        from playback.speech_check import ProbeActivity
+        return (sample(similarity, similarity, telephone=False), overlap, .9, 0., False,
+                ProbeActivity(((100, 23000),), ()))
+
+    def test_first_sample_released_once_never_self_authorizes(self):
+        gate = self.gate()
+        gate.guard.checks.inspect_async.side_effect = [done(self.probe()), done(self.probe(.55))]
+        audio = np.full(48000, 333, "<i2").tobytes()
+        self.assertEqual(gate.feed(audio[:48000], vad, 1, False), b"")
+        self.assertEqual(gate.feed(audio[48000:], vad, 1, True), audio)
+        self.assertEqual(gate.cursor, 48000)
+        result = gate.decision([item[2] for item in gate.matches], True)
+        self.assertTrue(result["accepted"])
+        self.assertFalse(result["voice_match"])
+        self.assertEqual(result["model_scores"], [])
+        self.assertIsNone(gate.capture)
+
+    def test_disagreeing_or_mixed_opening_stays_private(self):
+        for probe in (self.probe(.01), self.probe(.9, .25)):
+            gate = self.gate()
+            gate.guard.checks.inspect_async.side_effect = [done(self.probe()), done(probe)]
+            audio = np.full(48000, 333, "<i2").tobytes()
+            self.assertEqual(gate.feed(audio, vad, 1, True), bytes(len(audio)))
+            self.assertIsNone(gate.guard.identity.reference)
+            self.assertEqual(gate.focus_error, "unclear")
+            self.assertEqual(gate.feed(audio, vad, 2, True), bytes(len(audio)))
+            self.assertFalse(gate.matches)
