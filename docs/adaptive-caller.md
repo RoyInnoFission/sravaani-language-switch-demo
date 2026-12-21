@@ -305,3 +305,28 @@ with the local Kathbath fixtures. The replay uses two different competing
 speakers and a mixture of their voices, separated by 1.2-second gaps.
 It checks for nonempty caller turns and missing background turns. It
 does not measure word accuracy or simultaneous caller and crowd speech.
+
+### Captions immediately after confirmation
+
+Right after the second reply, the gate switches from one provisional
+reference to two confirmed references. The example bank cannot help
+until it has two trusted later replies. A weak confirmation sample can
+therefore silence a phrase that matched the original voice. The new
+caption path scores the normalized sum of the original embeddings and
+the sum of the secondary embeddings separately. It requires evidence
+from both references, prioritizes the opening speaker and leaves existing
+overlap, playback, training and assistant permission checks in place.
+Rejected comparisons now populate the existing microphone score display.
+
+The averaging baseline discussed by Mingote et al. (Interspeech 2020,
+https://www.isca-archive.org/interspeech_2020/mingote20_interspeech.pdf)
+motivated this comparison. The thresholds here are local heuristics.
+
+Run python -m benchmarks.post_confirmation with the development fixtures.
+Six speakers, two fixed enrollment clips per speaker, 72 subsequent
+non-overlapping 0.5 to 1 second probes, each compared against all six
+identities. Relative to 2bd4278, caller rejection fell from 16/72 to
+11/72. Other-speaker acceptance stayed at 4/360. Five recovered samples
+were caption-only. Mean scoring time was 0.028 ms versus 0.022 ms,
+excluding model inference, audio buffering and transcription. This panel
+was used for tuning and cannot establish generalization to an office.

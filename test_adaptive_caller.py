@@ -101,6 +101,25 @@ class AdaptiveTests(unittest.TestCase):
         self.assertFalse(g.gate.evaluate(first, 16000, False, .95)[0])
         self.assertTrue(self.decide(g, 14, first)["voice_match"])
 
+    def test_third_reply_survives_weak_second_anchor_without_permission(self):
+        g = self.guard()
+        g.gate.opening = False
+        self.decide(g, 1, sample(1, 1, telephone=False))
+        second = sample(.4, .4, axis=2, telephone=False)
+        self.assertTrue(self.decide(g, 2, second)["voice_match"])
+        phrase = sample(.19, .43, telephone=False)
+        self.assertFalse(g.gate.matches_caller(phrase, 16000))
+        self.assertEqual(g.gate.evaluate(phrase, 16000, True, .9), (True, "pooled_match"))
+        result = self.decide(g, 3, phrase)
+        self.assertTrue(result["accepted"])
+        self.assertFalse(result["voice_match"])
+        self.assertFalse(g.gate.voice_examples)
+        self.assertIs(g.identity.confirmation, second)
+        self.assertFalse(g.gate.evaluate(phrase, 16000, False, .9)[0])
+        self.assertFalse(g.gate.evaluate(sample(.05, .05, axis=3, telephone=False),
+                                         16000, True, .9)[0])
+        self.assertTrue(self.decide(g, 4, second)["voice_match"])
+
     def test_confirmed_short_word_still_requires_both_anchors(self):
         g = self.guard()
         a = sample(1, 1, telephone=False)

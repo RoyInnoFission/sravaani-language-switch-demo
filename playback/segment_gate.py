@@ -72,6 +72,10 @@ class SegmentGate:
                 if self.adaptive:
                     self.collect_opening()
                     approved, reason = self.evaluate(vector, length, clean, voice)
+                    if (self.wideband and not approved and reason == "other"
+                            and identity.reference is not None and identity.confirmation is not None):
+                        scores = [float(a.joint @ vector.joint)
+                                  for a in (identity.reference, identity.confirmation)]
                     if not clean and (overlap or (len(details) >= 2 and details[1])):
                         recovered = self.recover(self.buffer[:length], result)
                         if recovered is not None:

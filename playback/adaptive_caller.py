@@ -232,6 +232,28 @@ class AdaptiveGate(SegmentGate):
                 and sum(self.supports(a, vector, length, strong=True)
                         for _, a in self.voice_examples) >= 2):
             return "profile_match"
+        # Immediately after confirmation no trusted examples exist yet.
+        # Score the same span against the normalized mean of both anchors.
+        if (self.wideband and not self.guard.during_playback and length >= RATE//2
+                and isinstance(vector, VoicePrint) and not vector.telephone):
+            a, b = identity.reference, identity.confirmation
+            if a is None or b is None:
+                return None
+            def pooled(x, y, probe):
+                total = x+y
+                return float(total @ probe) / max(1e-8, float(np.linalg.norm(total)))
+            first, second = float(a.joint @ vector.joint), float(b.joint @ vector.joint)
+            if first < .18 or second < .08 or first < second:
+                return None
+            # Require agreement from both encoders. A weak second sample
+            # needs particularly clear evidence from the opening voice.
+            raw = pooled(a.original, b.original, vector.original)
+            secondary = pooled(a.joint[192:], b.joint[192:], vector.joint[192:])
+            if ((first >= .30 and self.supports(a, vector, length)
+                 and raw >= .14 and secondary >= .24)
+                    or (second >= .15 and raw >= .25 and secondary >= .15
+                        and pooled(a.joint, b.joint, vector.joint) >= .22)):
+                return "pooled_match"
         return None
 
     def evaluate(self, vector, length, clean, voice):
