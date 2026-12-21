@@ -55,7 +55,10 @@ class LiveCaption:
         while True:
             a = max(self.start, self.left - 2 * self.CONTEXT)
             b = min(end, self.left + self.CORE + self.CONTEXT + HOP)
-            scores = self.asr.emissions(pcm[a:b].tobytes())
+            if getattr(self, "trace", None):
+                scores = self.trace.emissions("caption", a, b, pcm[a:b].tobytes())
+            else:
+                scores = self.asr.emissions(pcm[a:b].tobytes())
             ids = allowed[scores[:, allowed].argmax(axis=1)]
             centers = a + (np.arange(len(ids)) + .5) * (b - a) / max(1, len(ids))
             path = np.concatenate((self.prefix, ids[centers >= self.left]))

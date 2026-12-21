@@ -7,7 +7,7 @@ const paths = [
   "E · C + conditional speaker checks", "F · Full guarded ASR"
 ];
 const trials = {A:["dual","on"], B:["ecapa","on"], C:["wespeaker","on"],
-  D:["ecapa","conditional"], E:["wespeaker","conditional"], F:["native","on"]};
+  D:["ecapa","conditional"], E:["wespeaker","conditional"], F:["native","on"],XA:["dual","on"],XB:["dual","on"],XC:["dual","on"],XD:["dual","on"],XE:["dual","on"]};
 const scenarios = [
   ["Solo", "আজকে ডাক্তার কখন বসবেন?"],
   ["Alternating voices", "১: কাল কি সময় আছে?  ২: বিকেলে হবে?  ১: সকালে চাই।"],
@@ -29,7 +29,7 @@ const rate=16000, packet=2560;
 let current=null, saved=null, inventory={}, dirty=new Set();
 document.title="SraVaani · Live ASR lab";
 $("micView").hidden=false;
-$("modeStatus").textContent="Local only · Phase 5A";
+$("modeStatus").textContent="Local only · Phase 5B";
 document.querySelector("h1").textContent="Live ASR lab";
 document.querySelector(".intro").textContent="Use fictional details and consenting speakers. All transcripts stay in this lab. No assistant actions.";
 const settings=document.querySelector(".live-settings");
@@ -38,6 +38,15 @@ settings.innerHTML=`
 <fieldset id="labOptions">
 <label for="trial">Experiment</label>
 <select id="trial">
+<optgroup label="Phase 5B · instrumented">
+<option value="XS">S · SraVaani + Silero + Smart Turn</option>
+<option value="XR">R · Strict 4B + VoxLock</option>
+<option value="XA">A · Dual 5A + VoxLock</option>
+<option value="XB">B · VoxLock one thread</option>
+<option value="XC">C · Streaming ASR two threads + reuse</option>
+<option value="XD">D · Combined</option>
+<option value="XE">E · Combined + current audio check</option>
+</optgroup>
 <option value="">Phase 4B · original controls</option>
 <option value="R">Reference · 4B F + VoxLock</option>
 <option value="A">5A A · Both + VoxLock</option>
@@ -97,6 +106,7 @@ $("micDraftStatus").textContent="Provisional";
 document.querySelector(".live-controls").insertAdjacentHTML("afterend",`
 <details id="labDetails" class="panel labBox"><summary>Live diagnostics · models, voice and timing</summary>
 <div class="labGrid" id="metrics"></div>
+<details id="routing"><summary>5B decoder trace · 16 kHz sample ranges</summary><div id="calls" style="max-height:16rem;overflow:auto"></div></details>
 <p class="labNote">Cosines compare the last completed probe with earlier enrollment anchors. 5A shows raw cosines averaged over two anchors. Expand a turn for both scores. A dash means no evidence. CPU uses 100% per logical core. Timing excludes assistant response.</p>
 </details>`);
 const numeric=(x,d=0,unit="")=>Number.isFinite(x)?x.toFixed(d)+unit:"—";
@@ -113,9 +123,10 @@ function chooseTrial(){
   if(trials[t]){
     [$("encoder").value,$("vox").value]=trials[t];
     $("architecture").value="C";
-  } else if(t==="R") $("architecture").value="F";
+  } else if(t==="R"||t==="XR") $("architecture").value="F";
+  else if(t==="XS") $("architecture").value="C";
   preset();
-  if(t==="R")$("isolate").checked=true;
+  if(t==="R"||t==="XR")$("isolate").checked=true;
 }
 function intervals(){
   const raw=$("trusted").value.trim();
@@ -131,7 +142,8 @@ function refresh(){
   $("variants").hidden=!variant;
   $("architecture").disabled=!!t;
   $("labSettings").hidden=!!t;
-  $("vox").disabled=$("encoder").value==="native";
+  $("encoder").disabled=t.startsWith("X");
+  $("vox").disabled=$("encoder").disabled||$("encoder").value==="native";
   if($("vox").disabled)$("vox").value="on";
   const mode=$("architecture").value, direct="AB".includes(mode);
   for(const c of [track,$("adaptive"),$("speaker")]) c.disabled=direct;
@@ -148,6 +160,7 @@ function refresh(){
     const code=Object.keys(trials).find(k=>trials[k].join()==[$("encoder").value,$("vox").value].join());
     $("plan").textContent="5A "+(code||"custom")+" · Adaptive + Smart Turn · "+$("encoder").value+" · VoxLock "+$("vox").value;
   }
+  if(t.startsWith("X"))$("plan").textContent="5B · "+$("trial").selectedOptions[0].textContent+" · lab only";
   $("models").textContent="Loaded: SraVaani 1.0 · Silero v6"+
     (inventory.precision?" · precision reread":"")+(inventory.english?" · Whisper Base (English finals)":"")+
     (inventory.smart?" · Smart Turn 3.2":" · Smart Turn unavailable")+
@@ -159,6 +172,7 @@ async function models(){
   if(!response.ok) throw Error("Local model inventory unavailable.");
   inventory=await response.json();
 }
+$("trial").value="";
 $("architecture").value="C";
 $("architecture").onchange=preset;
 $("trial").onchange=chooseTrial;
@@ -183,7 +197,8 @@ function config(s){
     opt.ablation={encoder:$("encoder").value,isolation:$("vox").value,trusted:s.replay?intervals():[]};
     if(opt.ablation.isolation!=="off"&&!inventory.vox)throw Error("VoxLock unavailable.");
   }
-  if($("trial").value==="R"&&!opt.isolate)throw Error("VoxLock unavailable.");
+  if($("trial").value.startsWith("X"))opt.realtime=$("trial").value[1];
+  if(($("trial").value==="R"||opt.realtime==="R")&&!opt.isolate)throw Error("VoxLock unavailable.");
   return opt;
 }
 async function send(s,path,body){
@@ -202,7 +217,7 @@ function report(s,t){
   box.querySelector("strong").textContent=title+" · "+a.encoder+" / "+a.isolation+" · "+t.end.toFixed(2)+" s";
   if(t.id===s.cards.size)$("micEndpointDetail").textContent=v.status;
   const label=box.querySelector(".evidence");
-  label.replaceChildren(node("small",v.status+" · coverage "+numeric(v.coverage,1,"%")+" · endpoint "+numeric(t.endpoint_ms,0," ms"),"labNote"));
+  label.replaceChildren(node("small",v.status+" · coverage "+numeric(v.coverage,1,"%")+" · endpoint "+numeric(t.endpoint_ms,0," ms")+" · speaker wait "+numeric(t.authorization_ms,0," ms"),"labNote"));
   if(v.probes){
     const details=node("details",undefined,"labNote");
     details.append(node("summary","Turn "+t.id+" · "+v.probes.length+" probes · "+t.isolation+" / "+t.activation));
@@ -213,6 +228,7 @@ function report(s,t){
       details.append(node("div",p.id+" · "+(p.start/rate).toFixed(2)+"–"+(p.end/rate).toFixed(2)+" s · ECAPA "+pair("ecapa")+
         " · WeSpeaker "+pair("wespeaker")+" · overlap "+numeric(p.overlap_pct,1,"%")+" · "+(p.skip||(!p.clean?"impure":p.match==null?"no anchors":p.match?"match":"conflict"))));
     }
+    for(const b of t.checks||[])details.append(node("div","Current audio "+b.start+"–"+b.end+" · "+b.reason));
     label.append(details);
   }
 }
@@ -229,6 +245,10 @@ function card(s,t){
     box.querySelector("small").textContent=t.reason+" · "+(t.language||"—");
     box.append(node("div",undefined,"evidence"));
     s.cards.set(t.id,t);
+  }
+  if(t.waveform){
+    const paths=t.waveform.map(r=>r.source+" "+r.start+"–"+r.end).join(", ");
+    box.append(node("div",paths+(t.restored?" · matched original reread":"")+" · VAD to card "+numeric(t.clientDelay,0," ms"),"labNote"));
   }
   const form=node("details",undefined,"labReview labBox");
   const summary=node("summary","Rate this reply");
@@ -298,6 +318,7 @@ function paint(s,result){
         node("b",wall+" ms wall / "+cpu+" ms thread CPU"));$("metrics").append(div);
     }
   }
+  if(d.trial)diagnostics(s,result);
   for(const t of result.cards)card(s,t);
   if(s.options.ablation){
     for(const t of result.cards)report(s,t);
@@ -308,6 +329,57 @@ function paint(s,result){
     const held=[...s.cards.values()].filter(c=>c.held).length;
     $("micHeldCount").textContent=held;
     $("micKeptCount").textContent=s.cards.size-held;
+  }
+}
+function diagnostics(s,result){
+  const d=result.stats,c=d.voxCounts,now=performance.now();
+  const value=(label,v)=>{
+    const div=node("div");div.append(node("small",label),node("b",v));$("metrics").append(div);
+  };
+  for(const t of result.cards){
+    if(t.last!=null){
+      t.clientDelay=now-s.origin-1000*t.last;
+      if(t.text)s.finalTimes.push(t.clientDelay);
+    }
+  }
+  for(const u of result.updates||[])s.waits.push(u.authorization_ms);
+  if(result.draft&&result.draft!==s.previous){
+    s.partials.push(now-s.origin-(s.sent-d.buffered)/16);
+    if(result.draftStart!=null&&s.firstTurn!==result.draftTurn){
+      s.firstTurn=result.draftTurn;s.onsets.push(now-s.origin-result.draftStart/16);
+    }
+  }
+  s.previous=result.draft;
+  const depth=s.queued/16;
+  s.depths.push(depth);
+  s.run=depth>160?s.run+s.size/16:0;
+  s.longest=Math.max(s.longest,s.run);
+  const distribution=xs=>{
+    if(!xs.length)return "—";
+    const v=[...xs].sort((x,y)=>x-y);
+    return [.5,.95,.99].map(q=>Math.round(v[Math.ceil(q*v.length)-1])).join(" / ")+" ms";
+  };
+  value("Input · mono 16 kHz","20 ms capture · "+(s.replay?"replay":"live")+" · "+s.samples+" samples");
+  value("Capture clock drift",numeric(s.drift,1," ms"));
+  value("5B lab only","No assistant actions");
+  value("Queue depth · last 12 packets (ms)",s.depths.slice(-12).map(Math.round).join(" · "));
+  value("Maximum queue / sustained >160 ms",Math.round(Math.max(...s.depths))+" / "+Math.round(s.longest)+" ms");
+  value("Oldest unsent audio",depth?numeric(now-s.origin-s.sent/16,0," ms"):"—");
+  value("Transport + serialization",numeric(Math.max(0,s.roundTrip-d.ms),1," ms"));
+  value("Sustained RTF · includes pacing",numeric((now-s.origin)/Math.max(1,s.sent/16),3));
+  for(const [k,xs] of [["Packet",s.times],["Routed audio edge to draft",s.partials],["VAD onset to first draft",s.onsets],["VAD to text",s.finalTimes],["Speaker wait",s.waits]])
+    value(k+" · p50 / 95 / 99",distribution(xs));
+  for(const [label,key] of [["Push","push"],["Neural runs","neural"],["Buffer only","buffer"],["Flush","flush"],
+      ["Streams","streams"],["Zero packets","digital_silence"]])value("VoxLock · "+label,String(c[key]||0));
+  value("Routing · pending samples",d.activation+" · "+d.buffered);
+  value("Exact span hits / reused",(c.duplicate||0)+" / "+(c.reused||0));
+  for(const [k,[n,w,cpu]] of Object.entries(d.timings)){
+    if(!d.profile||!d.profile[k])value(k+" · "+n+" calls",w+" ms wall / "+cpu+" ms thread CPU");
+  }
+  for(const event of result.decodes){
+    const ranges=event.ranges.map(r=>r.source+" "+r.start+"–"+r.end).join(", ");
+    $("calls").prepend(node("div","T"+event.turn+" · "+event.kind+" · "+ranges+" · "+event.samples+
+      " samples · "+event.active+" · "+event.ms+" ms "+(event.fallback||"")+(event.cache?" reused":"")+(event.error?" failed":""),"labNote"));
   }
 }
 function free(s){
@@ -346,7 +418,7 @@ async function pump(s){
       const t=performance.now();
       const result=await send(s,n?"audio":"finish",n?data.buffer:undefined);
       if(s!==current)return;
-      s.roundTrip=performance.now()-t;s.seq++;paint(s,result);
+      s.roundTrip=performance.now()-t;s.seq++;s.sent+=n;s.size=n;s.times.push(s.roundTrip);paint(s,result);
       if(!n){
         if(s.keep&&!s.replay&&s.samples)$("trusted").value="";
         if(s.keep&&!s.replay&&s.samples)saved={id:s.pair,blocks:s.blocks,samples:s.samples,capture:s.capture,scenario:s.scenario};
@@ -360,6 +432,7 @@ async function pump(s){
 function add(s,data){
   if(s!==current)return;
   s.queue.push(data);s.queued+=data.length;s.samples+=data.length;
+  s.drift=performance.now()-s.origin-s.samples/16;
   $("micClock").textContent=(s.samples/rate).toFixed(2);
   if(s.queued>rate*30)return cancel(s,"Processing backlog exceeded 30 seconds.");
   if(!s.replay&&s.samples>=rate*180)stop(s);
@@ -369,7 +442,8 @@ async function begin(take){
   if(current||dirty.size&&!confirm("Discard unsaved ratings?"))return;
   if(!take&&saved&&$("retain").checked&&!confirm("Replace the previous take on successful capture?"))return;
   dirty.clear();
-  const s=current={cards:new Map(),id:crypto.randomUUID(),pair:take?.id||crypto.randomUUID(),replay:!!take,
+  $("calls").replaceChildren();
+  const s=current={sent:0,run:0,longest:0,depths:[],onsets:[],times:[],partials:[],finalTimes:[],waits:[],cards:new Map(),id:crypto.randomUUID(),pair:take?.id||crypto.randomUUID(),replay:!!take,
     keep:!!take||$("retain").checked,blocks:[],queue:[],queued:0,samples:0,seq:0,
     scenario:take?.scenario??$("scenario").selectedIndex,capture:take?.capture||{}};
   $("scenario").selectedIndex=s.scenario;$("scenario").onchange();
@@ -396,8 +470,9 @@ async function begin(take){
     if(s!==current)return;
     $("micStage").textContent=take?"Replaying":"Listening";
     status(take?"Replaying the same PCM in real time.":"Speak naturally. Stop to finish. Maximum 3 minutes.");
+    s.origin=performance.now();
     if(take){
-      let due=performance.now();
+      let due=s.origin;
       for(const block of take.blocks){
         due+=block.length/16;
         await new Promise(resolve=>setTimeout(resolve,Math.max(0,due-performance.now())));

@@ -291,7 +291,22 @@ class LabEngine(server.Engine):
                 config = json.loads(lang)
                 if not isinstance(config,dict):
                     raise ValueError("Invalid options")
-                if "ablation" in config:
+                if "realtime" in config or "_original_stream" in vars(self.model):
+                    from playback.realtime import lab_encoder
+                    lab_encoder(self.model,config.get("realtime"))
+                if "realtime" in config:
+                    from playback.realtime import create
+                    arm=config.pop("realtime")
+                    experiment=config.pop("ablation",{})
+                    if not isinstance(experiment,dict):
+                        raise ValueError("Invalid controls")
+                    if arm!="R" and self.speech_checks.models:
+                        from playback.speech_check import speaker_encoder
+                        self.speech_checks.models=None
+                        speaker_encoder.cache_clear()
+                        isolation_model.cache_clear()
+                    self.session=create(self.model,self.speech_checks,config,arm,experiment.get("trusted",[]),tuned=self.model)
+                elif "ablation" in config:
                     from playback.ablation import AblationSession
                     experiment = config.pop("ablation")
                     if (config.get("mode")!="C" or config.get("speaker")!="off"
@@ -354,7 +369,10 @@ class LabEngine(server.Engine):
                           inventory=s.inventory, turn=card, tags=tags, expected=expected)
             LOG.parent.mkdir(parents=True,exist_ok=True)
             path = LOG
-            if "ablation" in s.config:
+            if "realtime" in s.config:
+                path = ROOT/".local-demo/phase5b/observations.jsonl"
+                path.parent.mkdir(parents=True,exist_ok=True)
+            elif "ablation" in s.config:
                 path = ROOT/".local-demo/phase5a/observations.jsonl"
                 path.parent.mkdir(parents=True,exist_ok=True)
             with path.open("a",encoding="utf8") as f:

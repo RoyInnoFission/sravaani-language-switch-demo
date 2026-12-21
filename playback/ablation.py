@@ -287,15 +287,17 @@ class Isolation:
         ev = self.ev
         frames=[]
         if between_turns and pcm:
-            want = ev.opts["isolation"]=="on" or ev.risk
+            want = getattr(self,"force",ev.opts["isolation"]=="on" or ev.risk)
             if not want and self.stream:
                 frames.append(ev.profile.run("VoxLock",self.stream.flush))
                 self.stream=None
             if want and ev.sample is not None and self.stream is None:
                 if ev.vox is None:
                     from voxlock import VoxLock
-                    ev.vox=ev.profile.run("Vox init",VoxLock,model_dir=DIR/"voxlock",threads=2,precision="int8")
+                    ev.vox=ev.profile.run("Vox init",VoxLock,model_dir=DIR/"voxlock",threads=getattr(self,"threads",2),precision="int8")
                 self.stream=ev.profile.run("Vox enrollment",ev.vox.stream,ev.sample)
+                if getattr(self,"observe_stream",None):
+                    self.stream=self.observe_stream(self.stream)
                 self.count+=1
             self.reason = ("awaiting trusted 3 s" if ev.sample is None else
                            "prior conflict" if want and ev.opts["isolation"]=="conditional" else
@@ -397,7 +399,7 @@ class AblationSession(lab.Session):
                 card["speaker"]["status"]="worker_busy"
             else:
                 x=np.frombuffer(bytes(self.history[2*(start-left):2*(end-left)]),"<i2")
-                job=self.worker.submit(self.ev.inspect,key,key,x,CLOCK())
+                job=self.worker.submit(self.profile.run,"speaker worker",self.ev.inspect,key,key,x,CLOCK())
                 self.pending.append((card,job))
         updates.extend(self.drain(final))
         result["updates"]=updates

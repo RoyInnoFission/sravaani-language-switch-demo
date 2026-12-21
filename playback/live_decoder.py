@@ -123,6 +123,10 @@ class Stream:
                 slices.append(padded[center:center+WIDTH])
                 jobs.append((i,left,right,center))
         for at in range(0,len(jobs),4):
+            if getattr(self, "trace", None):
+                self.trace.crops = [(self.base+max(-len(prior),int(center)-pad),
+                                     self.base+min(len(pcm),int(center)+pad))
+                                    for _,_,_,center in jobs[at:at+4]]
             predictions = self.crop_predictions(slices[at:at+4])
             for (i,left,right,center),(odds,tokens) in zip(jobs[at:at+4],predictions,strict=True):
                 n = len(next(iter(tokens.values())))
@@ -133,6 +137,11 @@ class Stream:
 
     def crop_predictions(self, crops):
         def analyze(batch):
+            if getattr(self, "trace", None):
+                spans = [span for span,crop in zip(self.trace.crops,crops)
+                         if any(crop is item for item in batch)]
+                return self.trace.call("routing crops", spans, self.model.analyze)(
+                    np.stack(batch), detect_language=self.detect_language)
             waveform = np.stack(batch)
             return (self.model.analyze(waveform) if self.detect_language
                     else self.model.analyze(waveform, detect_language=False))

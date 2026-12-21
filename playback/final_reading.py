@@ -166,6 +166,11 @@ def prepare_reading(stream, pcm, regions, rows, decision):
     # Only these two rescoring paths use immutable audio and no stream caches.
     # The stream may resume or finish while this worker is still running.
     snapshot = SimpleNamespace(fixed=False, field=None, detect_language=True)
+    if getattr(stream,"trace",None):
+        snapshot.trace, snapshot.base = stream.trace, stream.base
+        snapshot.trace_turn = stream.turn_id
+        snapshot.trace_state = getattr(stream.caller_audio,"status","off")
+        snapshot.route_reason = stream.trace.fallback
     return submit_early(rescore, snapshot, pcm[:end+tail].copy(), regions, rows, decision)
 
 
@@ -190,7 +195,11 @@ def rescore(stream, pcm, regions, rows, decision):
         if mode == "whisper":
             if lang != "en" or end - start < 12000:
                 return rows, decision
-            new = english_reading(pcm[max(0,start-4000):end+4000], text)
+            fn = english_reading
+            if getattr(stream,"trace",None):
+                fn = stream.trace.call("en reread",[(stream.base+max(0,start-4000),
+                    stream.base+min(len(pcm),end+4000))],fn,stream=stream)
+            new = fn(pcm[max(0,start-4000):end+4000], text)
             return apply_reading(row, decision, new, "en_whisper")
         if mode == "beam":
             scores = stream.refined.get((max(0, start-2000), min(len(pcm), end+2000), "emissions"))
@@ -205,7 +214,11 @@ def rescore(stream, pcm, regions, rows, decision):
                 return rows, decision
             model, allowed, _ = resources
             audio = np.pad(pcm[max(0,start-8000):end+8000], (2560,5120))
-            scores = model.emissions(audio.tobytes())
+            fn = model.emissions
+            if getattr(stream,"trace",None):
+                fn = stream.trace.call("hi precision",[(stream.base+max(0,start-8000),
+                    stream.base+min(len(pcm),end+8000))],fn,stream=stream)
+            scores = fn(audio.tobytes())
         ids, weights = compact_frames(scores, allowed, model.blank, alternatives=8)
         pieces = {int(i):model.sp.id_to_piece(int(i)) for i in np.unique(ids)}
         new = prefix_decode(ids, weights, width=12, render=model.sp.decode,

@@ -329,12 +329,18 @@ class TurnStream(Stream):
                                  scores.argmax(axis=1))
         return self.refined[key]
 
+    def traced(self, kind, start, end, fn):
+        trace = getattr(self, "trace", None)
+        return trace.call(kind, [(self.base+start,self.base+end)], fn) if trace else fn
+
     def frame_scores(self, pcm, start, end):
         key = (start, end, "emissions")
         if key not in self.refined:
             if self.audit:
                 self.audit.ctc(self.base+start, self.base+end)
-            self.refined[key] = self.model.asr.emissions(pcm[start:end].tobytes())
+            raw = pcm[start:end].tobytes()
+            self.refined[key] = (self.trace.emissions("span", start, end, raw)
+                                 if getattr(self,"trace",None) else self.model.asr.emissions(raw))
         return self.refined[key]
 
     def refine_span(self, pcm, start, end, language, complete):
@@ -548,7 +554,8 @@ class TurnStream(Stream):
                     and end - regions[0]["start"] >= RATE * 5 // 2):
                 audio = self.bengali_snapshot(pcm, regions, proposal_ms * RATE // 1000)
                 if audio is not None:
-                    self.early_bengali = submit_early(bengali_final.decode, audio)
+                    self.early_bengali = submit_early(self.traced("bn proposal", max(0,regions[0]["start"]-2*RATE),
+                        min(len(pcm),end), bengali_final.decode), audio)
                     if self.early_bengali is not None:
                         self.proposal_pcm = audio
             saved = self.cells
@@ -805,7 +812,7 @@ class TurnStream(Stream):
             start, end, _, fragment = window
             if end <= len(pcm) and english_verifier_available():
                 verify = partial(verify_english, strong_probe=probe, fragment=fragment)
-                job = submit_early(verify, pcm[start:end].copy())
+                job = submit_early(self.traced("en early",start,end,verify), pcm[start:end].copy())
                 if job is not None:
                     self.early_verify = window, job
         elif self.early_bengali is None:
@@ -823,7 +830,7 @@ class TurnStream(Stream):
                     and reason == "pause" and rows is self.pause_result[0] and decision is self.pause_result[1]):
                 heard = self.early_verify[1].result()
             else:
-                heard = verify_english(pcm[start:end], strong_probe=probe, fragment=fragment)
+                heard = self.traced("en check",start,min(len(pcm),end),verify_english)(pcm[start:end], strong_probe=probe, fragment=fragment)
             if heard and not polarity(heard):
                 revised = dict(rows[0], language="en", text=heard, decoder="en_verified", roman_bangla=None)
                 revised.pop("edits", None)
@@ -906,7 +913,9 @@ class TurnStream(Stream):
         audio = self.bengali_snapshot(pcm, regions, self.pause_samples)
         if audio is None:
             return None
-        return submit_early(self.model.bengali_precision, audio, " ".join(r["text"] for r in selected))
+        left = max(0,regions[0]["start"]-2*RATE)
+        right = min(len(pcm), regions[-1]["end"]+(RATE*4//5 if self.pause_samples>RATE else RATE//8))
+        return submit_early(self.traced("bn early",left,right,self.model.bengali_precision), audio, " ".join(r["text"] for r in selected))
 
     def final_bengali_reading(self, pcm, regions, selected, decision, *, use_prepared=False):
         """Only publish the precision pass after a confirmed boundary."""
@@ -926,7 +935,7 @@ class TurnStream(Stream):
             if self.proposal_pcm is not None:
                 text = bengali_final.validate(self.proposal_pcm, text, original)
         else:
-            text = self.model.bengali_precision(pcm[start:end], original)
+            text = self.traced("bn precision", start, end, self.model.bengali_precision)(pcm[start:end], original)
         if not text:
             return None
         if text == original:
@@ -974,7 +983,8 @@ class TurnStream(Stream):
                 scores = self.refined.get((start, end, "emissions"))
                 if a < start:
                     padded = np.pad(pcm[a:end], RATE * 16 // 100)
-                    scores = self.model.asr.emissions(padded.tobytes())
+                    scores = (self.trace.emissions("bn onset",a,end,padded.tobytes())
+                              if getattr(self,"trace",None) else self.model.asr.emissions(padded.tobytes()))
                 if scores is None:
                     continue
                 self.refined[key] = bengali.rescore(self.model.asr, scores, text)
@@ -1033,6 +1043,8 @@ class TurnStream(Stream):
         self.pcm = self.pcm[n:]
         if self.caller_audio:
             self.source_pcm = self.source_pcm[n:]
+        if getattr(self,"trace",None):
+            self.trace.fallback = ""
         self.base += n
         self.cells.clear()
         self.crop_cache.clear()
@@ -1093,6 +1105,8 @@ class TurnStream(Stream):
         if self.audit:
             self.audit.append(data)
             self.audit.probability = None
+        if getattr(self,"trace",None):
+            self.trace.fallback = ""
         self.input_samples += len(data) // 2
         silence = self.silence.feed(np.frombuffer(data, dtype="<i2"), final)
         if self.caller_audio:
@@ -1233,6 +1247,8 @@ class TurnStream(Stream):
                             # rejected, overlapping or playback turn.
                             self.cells.clear()
                             self.refined.clear()
+                            if getattr(self,"trace",None):
+                                self.trace.fallback = "matched_original"
                             pcm = source
                             selected, decision = self.select(self.candidates(pcm[:n], observed, True))
                             speaker["recognition_audio"] = "matched_original"
