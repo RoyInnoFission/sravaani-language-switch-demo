@@ -88,7 +88,7 @@ class FocusGate(AdaptiveGate):
         self.capture = OpeningBuffer() if self.opening else None
         self.opening = False  # Never bypass speaker checks on the first turn.
         self.focus_error = None
-        self.startup = ()
+        self.initial_end = 0
 
     def timing(self):
         stats = super().timing()
@@ -111,7 +111,7 @@ class FocusGate(AdaptiveGate):
         identity.reference, identity.confirmation = a[0], b[0]
         identity.anchor_lengths = lengths
         identity.opening_used = True
-        self.startup = (a[0], b[0])
+        self.initial_end = buf.ranges[-1][1]
         for (left, right), (v, overlap, voice, *details) in zip(buf.ranges, buf.results):
             evidence = (v, overlap, voice, right-left, *details[:2], "opening")
             self.matches.append((left, right, evidence, True))
@@ -144,11 +144,37 @@ class FocusGate(AdaptiveGate):
             return bytes(total)
         start, end = buf.ranges[0][0], buf.ranges[-1][1]
         original = bytes(buf.data)
+        if all(result[2] >= .7 and result[1] == 0 for result in buf.results):
+            # Seed tracking from the explicitly selected, cross-checked opening.
+            # Do not train on a fragment recovered by separation.
+            self.add_clean_audio(np.frombuffer(original[2*start:2*end], "<i2"))
         self.capture = None
         buf.clear()
         self.cursor = end
         self.vad_tail = np.frombuffer(original[2*max(start, end-8192):2*end], "<i2")
         return bytes(2*start)+original[2*start:2*end]+super().feed(original[2*end:], vad, turn, final)
+
+    def clean(self, overlap, voice, details):
+        # Any confident pair interval must take the overlap path even if its
+        # mean occupancy over the whole probe falls below the legacy cutoff.
+        return (super().clean(overlap, voice, details)
+                and not (len(details) >= 3 and details[2] and details[2].overlap))
+
+    def evaluate(self, vector, length, clean, voice):
+        ok, reason = super().evaluate(vector, length, clean, voice)
+        # Do not display a local caption based only on the opening exemplar.
+        # A brief acknowledgement needs evidence against BOTH anchors.
+        if ok and reason != "match":
+            return False, "uncertain"
+        return ok, reason
+
+    def use_separator(self, length, source):
+        # Recheck short partial overlaps against the persistent target first.
+        profile = getattr(self.guard.identity, "extraction", None)
+        if (profile is not None and profile.done() and not profile.cancelled()
+                and profile.exception() is None and max(source[1] or 0., source[3] or 0.) < .5):
+            return False
+        return super().use_separator(length, source)
 
     def decision(self, evidence, has_transcript):
         opening = [e for e in evidence if len(e) > 6 and e[6] == "opening"]

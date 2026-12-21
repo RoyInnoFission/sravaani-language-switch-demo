@@ -224,6 +224,10 @@ class AdaptiveGate(SegmentGate):
         if not all(self.supports(a, evidence[0], len(samples), strong=True)
                    for a in (identity.reference, identity.confirmation)):
             return
+        self.add_clean_audio(samples)
+
+    def add_clean_audio(self, samples):
+        identity = self.guard.identity
         from playback.caller_isolation import isolation_available, ENROLLMENT
         if not isolation_available():
             return

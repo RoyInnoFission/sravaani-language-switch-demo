@@ -90,3 +90,15 @@ class FocusTests(unittest.TestCase):
             self.assertEqual(gate.focus_error, "unclear")
             self.assertEqual(gate.feed(audio, vad, 2, True), bytes(len(audio)))
             self.assertFalse(gate.matches)
+
+    def test_one_anchor_cannot_rescue_bystander_caption(self):
+        gate = self.gate()
+        gate.guard.identity.reference = self.probe()[0]
+        gate.guard.identity.confirmation = self.probe(.01)[0]
+        self.assertFalse(gate.evaluate(self.probe()[0], 4000, True, .99)[0])
+
+    def test_brief_overlap_cannot_ride_on_clean_mean(self):
+        from playback.speech_check import ProbeActivity
+        gate = self.gate()
+        activity = ProbeActivity(((0, 15000),), ((15000, 16000),))
+        self.assertFalse(gate.clean(.04, .95, (0., False, activity)))
