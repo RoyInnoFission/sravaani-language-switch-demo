@@ -58,8 +58,10 @@ class FocusTests(unittest.TestCase):
         from playback.focus import FocusGate
         from unittest.mock import patch
         with patch.dict("os.environ", SRAVAANI_CALLER_FUSION="wideband"):
-            return FocusGate(Mock(identity=CallerIdentity(isolate_caller=False), during_playback=False,
+            gate = FocusGate(Mock(identity=CallerIdentity(isolate_caller=False), during_playback=False,
                                   isolation_status="off", turn=1))
+            gate.check_track = Mock()
+            return gate
 
     def probe(self, similarity=1., overlap=0.):
         from test_caller_fusion import sample
@@ -83,13 +85,25 @@ class FocusTests(unittest.TestCase):
     def test_disagreeing_or_mixed_opening_stays_private(self):
         for probe in (self.probe(.01), self.probe(.9, .25)):
             gate = self.gate()
-            gate.guard.checks.inspect_async.side_effect = [done(self.probe()), done(probe)]
+            gate.guard.checks.inspect_async.side_effect = [
+                done(self.probe()), done(probe), done(self.probe()), done(self.probe(.01))]
             audio = np.full(48000, 333, "<i2").tobytes()
             self.assertEqual(gate.feed(audio, vad, 1, True), bytes(len(audio)))
             self.assertIsNone(gate.guard.identity.reference)
             self.assertEqual(gate.focus_error, "unclear")
             self.assertEqual(gate.feed(audio, vad, 2, True), bytes(len(audio)))
             self.assertFalse(gate.matches)
+
+    def test_silent_lead_in_preserves_clock_and_first_sample(self):
+        gate = self.gate()
+        gate.guard.checks.inspect_async.side_effect = [done(self.probe()), done(self.probe(.6))]
+        x = bytes(64000)
+        y = gate.feed(x, lambda _: [], 1, False)
+        speech = np.full(48000, 777, "<i2").tobytes()
+        tail = gate.feed(speech, lambda pcm: [dict(start=8000, end=len(pcm))], 1, True)
+        self.assertEqual(y+tail, x+speech)
+        self.assertEqual(gate.cursor, 80000)
+        self.assertEqual(gate.matches[-1][1], 80000)
 
     def test_one_anchor_cannot_rescue_bystander_caption(self):
         gate = self.gate()
@@ -102,3 +116,24 @@ class FocusTests(unittest.TestCase):
         gate = self.gate()
         activity = ProbeActivity(((0, 15000),), ((15000, 16000),))
         self.assertFalse(gate.clean(.04, .95, (0., False, activity)))
+
+    def test_whole_track_veto_precedes_any_release(self):
+        gate = self.gate()
+        gate.check_track.side_effect = ValueError("two voices")
+        gate.guard.checks.inspect_async.side_effect = [done(self.probe()), done(self.probe(.8))]
+        x = np.full(48000, 321, "<i2").tobytes()
+        self.assertEqual(gate.feed(x, vad, 1, True), bytes(len(x)))
+        self.assertFalse(gate.matches)
+        self.assertIsNone(gate.guard.identity.reference)
+        self.assertEqual(gate.timing()["focus_error"], "unclear")
+
+    def test_single_track_ordinary_agreement_never_confirms(self):
+        gate = self.gate()
+        gate.guard.checks.inspect_async.side_effect = [done(self.probe()), done(self.probe(.30))]
+        x = np.full(48000, 321, "<i2").tobytes()
+        self.assertEqual(gate.feed(x, vad, 1, True), x)
+        result = gate.decision([m[2] for m in gate.matches], True)
+        self.assertTrue(result["accepted"])
+        self.assertFalse(result["reference_ready"])
+        self.assertFalse(result["voice_match"])
+        self.assertIsNone(gate.guard.identity.reference)

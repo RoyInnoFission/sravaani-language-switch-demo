@@ -16,6 +16,7 @@ class OpeningBuffer:
         self.ranges = []
         self.results = []
         self.job = self.started = None
+        self.rechecked = False
 
     def clear(self):
         if self.job is not None:
@@ -89,6 +90,8 @@ class FocusGate(AdaptiveGate):
         self.opening = False  # Never bypass speaker checks on the first turn.
         self.focus_error = None
         self.initial_end = 0
+        self.track_checked = False
+        self.leading = 0
 
     def timing(self):
         stats = super().timing()
@@ -96,27 +99,65 @@ class FocusGate(AdaptiveGate):
             stats["buffered_ms"] = len(self.capture.data)//32
         return dict(stats, focus_error=self.focus_error, learning=bool(self.capture))
 
-    def bind_opening(self, buf):
+    def suitable(self, result):
         from playback.voice_fusion import VoicePrint
-        a, b = buf.results
-        for v, overlap, speech, *details in buf.results:
-            if (not isinstance(v, VoicePrint) or v.telephone or not self.clean(overlap, speech, details)
-                    or overlap >= .05 or speech < .6 or len(details) < 3 or any(details[:2])
-                    or not details[2] or details[2].overlap):
-                return False
+        v, overlap, speech, *details = result
+        return (isinstance(v, VoicePrint) and not v.telephone and self.clean(overlap, speech, details)
+                and overlap < .05 and speech >= .6 and len(details) >= 3 and not any(details[:2])
+                and bool(details[2]) and not details[2].overlap)
+
+    def refine(self, buf):
+        # If the tail is contaminated, recheck two disjoint crops of the
+        # clean prefix. The entire tail goes back through speaker verification.
+        if buf.rechecked or not self.suitable(buf.results[0]):
+            return False
+        start, mid = buf.ranges[0]
+        b = buf.results[1]
+        if not self.suitable(b) and mid-start >= RATE*1.5:
+            end = start+RATE*3//2
+            edges = [start, (start+end)//2, end]
+        else:
+            return False
+        buf.rechecked = True
+        buf.ranges = list(zip(edges, edges[1:]))
+        buf.results.clear()
+        return True
+
+    def bind_opening(self, buf):
+        if not all(map(self.suitable, buf.results)):
+            return False
         lengths = tuple(right-left for left, right in buf.ranges)
-        if not self.supports(a[0], b[0], min(lengths), strong=True):
+        a, b = buf.results
+        if not self.supports(a[0], b[0], min(lengths)):
             return False
         identity = self.guard.identity
-        identity.reference, identity.confirmation = a[0], b[0]
+        if self.supports(a[0], b[0], min(lengths), strong=True):
+            identity.reference, identity.confirmation = a[0], b[0]
+        else:
+            # Clean, single-track, ordinary agreement only permits a local
+            # opening caption. A new turn still has to meet enrollment rules.
+            identity.provisional = a[0]
+            identity.provisional_turn = (self.session, 1)
+            self.opening_examples.append(b[0])
+            self.opening_weights.append(self.quality(b[2], b[1], lengths[1]))
         identity.anchor_lengths = lengths
         identity.opening_used = True
-        self.initial_end = buf.ranges[-1][1]
+        self.initial_end = self.leading+buf.ranges[-1][1]
         for (left, right), (v, overlap, voice, *details) in zip(buf.ranges, buf.results):
             evidence = (v, overlap, voice, right-left, *details[:2], "opening")
-            self.matches.append((left, right, evidence, True))
+            self.matches.append((self.leading+left, self.leading+right, evidence, True))
             self.passed_samples += right-left
         return True
+
+    def check_track(self, buf):
+        from playback.speaker_tracks import enroll_track
+        from playback.target_speaker import bounded
+        left, right = buf.ranges[0][0], buf.ranges[-1][1]
+        audio = np.frombuffer(bytes(buf.data[2*left:2*right]), "<i2")
+        remaining = buf.started+buf.deadline-monotonic()
+        if remaining <= 0:
+            raise TimeoutError
+        bounded(self.guard.checks, enroll_track, audio, timeout=remaining)
 
     def feed(self, data, vad, turn, final):
         if self.focus_error:
@@ -130,9 +171,22 @@ class FocusGate(AdaptiveGate):
             if self.guard.during_playback:
                 raise ValueError("Playback")
             buf.append(data)
+            if not buf.ranges and not final and total >= 4*RATE and not vad(np.frombuffer(bytes(buf.data), "<i2")):
+                # Do not time out a silent microphone before speech starts.
+                drop = total//2-RATE//2
+                self.leading += drop
+                self.cursor += drop
+                del buf.data[:2*drop]
+                return bytes(2*drop)
             if not buf.plan(vad, final):
                 return b""
-            if not buf.inspect(self.guard.checks, final or total >= 12*RATE):
+            flush = final or total >= 12*RATE
+            if not buf.inspect(self.guard.checks, flush):
+                return b""
+            if not self.track_checked:
+                self.check_track(buf)
+                self.track_checked = True
+            if self.refine(buf) and not buf.inspect(self.guard.checks, flush):
                 return b""
             if not self.bind_opening(buf):
                 raise ValueError("Multiple or unclear voices")
@@ -140,17 +194,18 @@ class FocusGate(AdaptiveGate):
             self.focus_error = "unclear" if isinstance(exc, ValueError) else "unavailable"
             self.capture = None
             buf.clear()
-            self.cursor = total//2
+            self.cursor = self.leading+total//2
             return bytes(total)
         start, end = buf.ranges[0][0], buf.ranges[-1][1]
         original = bytes(buf.data)
-        if all(result[2] >= .7 and result[1] == 0 for result in buf.results):
+        if (self.guard.identity.reference is not None
+                and all(result[2] >= .7 and result[1] == 0 for result in buf.results)):
             # Seed tracking from the explicitly selected, cross-checked opening.
             # Do not train on a fragment recovered by separation.
             self.add_clean_audio(np.frombuffer(original[2*start:2*end], "<i2"))
         self.capture = None
         buf.clear()
-        self.cursor = end
+        self.cursor = self.initial_end
         self.vad_tail = np.frombuffer(original[2*max(start, end-8192):2*end], "<i2")
         return bytes(2*start)+original[2*start:2*end]+super().feed(original[2*end:], vad, turn, final)
 
@@ -164,7 +219,7 @@ class FocusGate(AdaptiveGate):
         ok, reason = super().evaluate(vector, length, clean, voice)
         # Do not display a local caption based only on the opening exemplar.
         # A brief acknowledgement needs evidence against BOTH anchors.
-        if ok and reason != "match":
+        if ok and reason != "match" and (length < RATE//2 or reason == "opening_match"):
             return False, "uncertain"
         return ok, reason
 
@@ -186,7 +241,8 @@ class FocusGate(AdaptiveGate):
         accepted = bool(has_transcript and not self.guard.during_playback)
         if rest:
             accepted = accepted and super().decision(rest, has_transcript)["accepted"]
-        return dict(accepted=accepted, reference_ready=True, voice_match=False,
+        return dict(accepted=accepted, reference_ready=self.guard.identity.reference is not None,
+                    voice_match=False,
                     status="first_reply" if accepted else "unverified_speaker",
                     probe_ms=[e[3]//16 for e in evidence], model_scores=[],
                     caller_isolation=self.guard.isolation_status)

@@ -71,6 +71,8 @@ def decode_stream(model, checks, audio, timings):
         result = stream.feed(audio[start:start+2560].tobytes(), final=start+2560 >= len(audio))
         timings.append(1000*(perf_counter()-before))
         turns.extend(result["turns"])
+    if os.getenv("REPORT_CASES") and getattr(guard.gate, "focus_error", None):
+        print("opening held", guard.gate.focus_error, flush=True)
     return " ".join(t["transcript"] for t in turns)
 
 
@@ -87,6 +89,9 @@ def main():
                       SRAVAANI_CALLER_FUSION="wideband", SRAVAANI_ATTRIBUTED_ASR="off",
                       SRAVAANI_CALLER_ISOLATION="off", SRAVAANI_MATCH_TRANSCRIPT_LANGUAGE="on",
                       SRAVAANI_HI_FINAL="precision", SRAVAANI_EN_FINAL="whisper")
+    if os.getenv("SRAVAANI_CALLER_FOCUS") == "on":
+        from playback.speaker_tracks import networks
+        networks()
     model = TurnModel()
     if args.stream and model.completion_model is None and os.getenv("SRAVAANI_SMART_TURN") != "off":
         raise RuntimeError("Missing Smart Turn checkpoint in streaming comparison")
