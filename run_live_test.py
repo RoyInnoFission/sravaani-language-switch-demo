@@ -8,7 +8,7 @@ import webbrowser
 ROOT = Path(__file__).resolve().parent
 
 
-def build_page(destination, port):
+def build_page(destination, port, *, lab=False):
     here = ROOT / "playback"
     # The replay view is disabled in this microphone-only build.
     helpers = """
@@ -23,11 +23,14 @@ el("replayMode").disabled=true;
 el("replayMode").title="Saved recordings are not included in this microphone test.";
 """
     text = (here / "template.html").read_text("utf8")
+    if lab:
+        text = text.replace("<body>", '<body data-lab>')
+        text = text.replace("</style>", (here/"lab.css").read_text("utf8") + "</style>")
     for token, value in {
         "__PLAYER_STYLES__": (here / "player.css").read_text("utf8"),
         "__PLAYER_SCRIPT__": helpers,
-        "__DIALOGUE_SCRIPT__": (here / "dialogue.js").read_text("utf8"),
-        "__MIC_SCRIPT__": (here / "mic.js").read_text("utf8"),
+        "__DIALOGUE_SCRIPT__": "" if lab else (here / "dialogue.js").read_text("utf8"),
+        "__MIC_SCRIPT__": (here / ("lab.js" if lab else "mic.js")).read_text("utf8"),
         "__RECORDINGS__": "[]",
     }.items():
         assert text.count(token) == 1
@@ -41,7 +44,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=18249)
     parser.add_argument("--open", action="store_true")
+    parser.add_argument("--lab", action="store_true", help="Local experimental microphone laboratory")
     args = parser.parse_args()
+    if args.lab:
+        os.environ.update(HF_HUB_OFFLINE="1", SRAVAANI_SMART_TURN="on")
     os.environ.update(SRAVAANI_HI_FINAL="precision", SRAVAANI_EN_FINAL="whisper",
                       SRAVAANI_REQUIRE_CALLER_MATCH="on", SRAVAANI_CALLER_FUSION="trained",
                       SRAVAANI_MATCH_TRANSCRIPT_LANGUAGE="on", SRAVAANI_CALLER_ISOLATION="off")
@@ -51,13 +57,19 @@ def main():
     from voicebot_worker import warm_final_models
     filename = "player.html" if args.port == 18249 else f"player-{args.port}.html"
     ls.PLAYER = ROOT / ".local-demo/live-test" / filename
-    build_page(ls.PLAYER, args.port)
-    with ls.Server(("127.0.0.1", args.port), ls.Handler) as server:
+    Server, Handler, Engine = ls.Server, ls.Handler, ls.Engine
+    if args.lab:
+        from playback.live_lab import LabServer, LabHandler, LabEngine
+        Server, Handler, Engine = LabServer, LabHandler, LabEngine
+        ls.PLAYER = ls.PLAYER.with_name(f"lab-{args.port}.html")
+    build_page(ls.PLAYER, args.port, lab=args.lab)
+    with Server(("127.0.0.1", args.port), Handler) as server:
         server.authority = f"127.0.0.1:{args.port}"
-        server.engine = ls.Engine()
+        server.engine = Engine()
         server.engine.model = TurnModel()
         server.engine.speech_checks = SpeechChecks(ROOT / "models/speech-selection")
-        server.engine.speech_checks.load_models()
+        if not args.lab:
+            server.engine.speech_checks.load_models()
         warm_final_models()
         url = f"http://{server.authority}/#microphone"
         print("Ready " + url, flush=True)
