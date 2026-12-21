@@ -164,6 +164,10 @@ class SegmentGate:
             if self.adaptive and reason == "match" and not enrolling:
                 self.note_clean(evidence, self.buffer[:length])
             self.matches.append((start+left, start+right, evidence, enrolling))
+        if self.adaptive and evidence is not None:
+            comparison = self.model_scores(evidence[0])
+            if comparison:
+                self.latest_comparison = dict(comparison, kept=approved, end_ms=end//16)
         if self.adaptive and not approved:
             self.filtered.append((start, end, reason))
         if self.wideband or self.adaptive:

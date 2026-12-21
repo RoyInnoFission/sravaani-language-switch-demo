@@ -73,6 +73,10 @@ def replay(port, clips, timings, expected=None, gap_ms=5000, pace_overlap=False)
         for index, (label, start, end) in enumerate(intervals):
             hits = [t for t in events if start <= t["last_speech_s"] <= end+.35]
             print(label, [(t["speaker"]["status"], bool(t.get("receipt"))) for t in hits], flush=True)
+            for hit in hits:
+                info = hit["speaker"]
+                if info.get("model_scores"):
+                    print("Opening examples", info["opening_examples"], "scores", info["model_scores"])
             if label == "all three" and hits:
                 earlier = [t for t in events if intervals[1][1] <= t["last_speech_s"] <= intervals[1][2]+.35]
                 caller_words = {w for t in earlier for w in t["transcript"].split()}

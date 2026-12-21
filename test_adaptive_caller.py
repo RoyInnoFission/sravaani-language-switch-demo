@@ -55,6 +55,65 @@ class AdaptiveTests(unittest.TestCase):
             self.assertIs(g.identity.provisional, first)
         self.assertFalse(self.decide(g, 8, sample(.02, .02, axis=2, telephone=False))["accepted"])
 
+    def test_long_opening_grows_profile_without_self_confirmation(self):
+        g = self.guard()
+        g.turn = 1
+        first = sample(1, 1, telephone=False)
+        same = sample(.42, .45, telephone=False)
+        other = sample(.01, .02, axis=2, telephone=False)
+        jobs = []
+        for voice, overlap in [(first, 0.), (same, 0.), (other, 0.), (same, .3)]:
+            job = Future()
+            job.set_result((voice, overlap, .95, 0., False, None))
+            jobs.append(job)
+        g.checks.inspect_async.side_effect = jobs
+        pcm = np.repeat(np.arange(4, dtype="<i2"), 24000)
+        for end in range(24000, len(pcm)+1, 24000):
+            g.gate.observe_opening(pcm[:end], [dict(start=0, end=end)], 0)
+        self.assertTrue(g.gate.finish_opening(True)["accepted"])
+        self.assertEqual([c.args[0] for c in g.checks.inspect_async.call_args_list],
+                         [part.tobytes() for part in np.split(pcm, 4)])
+        self.assertIs(g.identity.provisional, first)
+        self.assertEqual(list(g.gate.opening_examples), [same])
+        self.assertIsNone(g.identity.reference)
+        weak = sample(.20, .24, telephone=False)
+        self.assertFalse(g.gate.supports(first, weak, 16000))
+        self.assertTrue(g.gate.evaluate(weak, 16000, True, .95)[0])
+        result = self.decide(g, 2, weak)
+        self.assertTrue(result["accepted"])
+        self.assertFalse(result["voice_match"])
+        self.assertEqual(result["model_scores"], [dict(ecapa=.2, wespeaker=.24, combined=.224)])
+        self.assertFalse(self.decide(g, 3, other)["accepted"])
+        self.assertTrue(self.decide(g, 4, same)["voice_match"])
+        self.assertIs(g.identity.reference, first)
+
+    def test_extra_probe_does_not_delay_opening_or_replace_reference(self):
+        g = self.guard()
+        first = g.identity.provisional = sample(1, 1, telephone=False)
+        job = Future()
+        g.gate.extra_job = (job, first, 24000)
+        result = g.gate.finish_opening(True)
+        self.assertTrue(result["accepted"])
+        self.assertFalse(result["voice_match"])
+        self.assertFalse(job.done())
+        g.identity.provisional = None
+        job.set_result((first, 0., .99, 0., False, None))
+        g.gate.collect_extra()
+        self.assertFalse(g.gate.opening_examples)
+
+    def test_filtered_voice_has_separate_diagnostics(self):
+        g = self.guard()
+        g.gate.opening = False
+        self.decide(g, 1, sample(1, 1, telephone=False))
+        job = Future()
+        job.set_result((sample(.03, .08, telephone=False), 0., .95, 0., False, None))
+        g.checks.inspect_async.return_value = job
+        pcm = np.ones(16000, dtype="<i2")
+        out = g.gate.feed(pcm.tobytes(), lambda x: [dict(start=0, end=len(x))], 2, True)
+        self.assertEqual(out, bytes(pcm.nbytes))
+        self.assertEqual(g.gate.latest_comparison, dict(ecapa=.03, wespeaker=.08, combined=.06,
+                                                       kept=False, end_ms=1000))
+
     def test_first_quarter_second_can_anchor_without_waiting(self):
         g = self.guard()
         voice = sample(1, 1, telephone=False)

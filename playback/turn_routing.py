@@ -1407,6 +1407,8 @@ class TurnStream(Stream):
         if isinstance(isolation_status, str):
             result["caller_isolation"] = isolation_status
         if gate is not None and getattr(type(gate), "log_output", None):
+            if getattr(gate, "adaptive", False) is True and gate.latest_comparison:
+                result["voice_comparison"] = gate.latest_comparison
             if getattr(gate, "adaptive", False) is True and gate.filtered and gate.feedback:
                 a, b, reason = gate.filtered[-1]
                 result["last_filtered"] = dict(start_ms=a//16, end_ms=b//16, reason=reason)

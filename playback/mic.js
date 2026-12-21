@@ -273,6 +273,15 @@
     const checkOn = ["guard", "observe"].includes(s.speechMode);
     el("micVoiceStatus").textContent = s.speechMode === "observe" ? "Direct microphone · diagnostic check" : !checkOn ? "Voice check off" :
       s.voiceHint || (s.callerReady ? "Voice learned" : adaptive ? "Learning during conversation" : "Waiting to learn your voice");
+    const matchRow = el("micMatchRow");
+    if (matchRow) {
+      matchRow.hidden = !adaptive || s.speechMode !== "guard";
+      const match = s.voiceComparison;
+      el("micMatchScores").textContent = match
+        ? modelScores(match) + " · " + (match.kept ? "Passed filter" : "Filtered") +
+          " at " + (match.end_ms / 1000).toFixed(1) + " s"
+        : "Waiting for another sample";
+    }
     const isolationLabels = {active: "On", learning_voice: "Waiting for a clear voice sample",
       unavailable: "Unavailable"};
     el("micIsolation").textContent = adaptive
@@ -370,9 +379,19 @@
     list.append(item);
   }
 
+  function modelScores(score) {
+    return "ECAPA " + score.ecapa.toFixed(3) + " · WeSpeaker " + score.wespeaker.toFixed(3) +
+      " · Combined " + score.combined.toFixed(3);
+  }
+
   function speakerFacts(list, speaker) {
     if (!speaker) return;
     fact(list, "Voice check", speakerResult(speaker), "The player’s estimate of who spoke.");
+    speaker.model_scores?.forEach((score, i) => {
+      fact(list, "Voice match · fragment " + (i + 1), modelScores(score),
+        "Cosine similarity to the opening sample. Higher means closer. These scores are not probabilities.");
+    });
+    if (speaker.opening_examples != null) fact(list, "Additional opening samples", String(speaker.opening_examples));
     if (speaker.fragment_scores) fact(list, "Voice scores by fragment", speaker.fragment_scores.join(" / "),
       "Each value compares a fragment against the initial voice sample. These scores are not probabilities.");
     if (speaker.reference_count != null) fact(list, "Voice samples retained", String(speaker.reference_count));
@@ -548,6 +567,7 @@
         s.preview = result.live_preview;
         s.languagePending = result.live_language_pending;
         s.isolation = result.caller_isolation;
+        if (result.voice_comparison) s.voiceComparison = result.voice_comparison;
         if (result.voice_hold_reason) {
           const hints = {short: "Latest fragment too brief to check.",
             uncertain: "Uncertain voice match on the latest fragment.",

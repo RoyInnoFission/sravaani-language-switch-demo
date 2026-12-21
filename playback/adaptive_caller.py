@@ -18,6 +18,10 @@ class AdaptiveGate(SegmentGate):
         self.last_mismatch = None
         self.other_examples = deque(maxlen=24)
         self.supporting_turns = deque(maxlen=3)
+        self.opening_examples = deque(maxlen=3)
+        self.extra_job = None
+        self.sampled_until = 0
+        self.latest_comparison = None
         self.voice_examples = deque(maxlen=6)
         self.pending_clips = deque(maxlen=6)
         self.vad_tail = np.empty(0, dtype="<i2")
@@ -32,6 +36,8 @@ class AdaptiveGate(SegmentGate):
             data = bytes(len(data))
         # An accelerated gateway can finish a turn while its first probe
         # still owns the sole worker. Buffer the next span until it completes.
+        if self.extra_job:
+            self.collect_extra()
         if not self.opening and self.first_job:
             self.collect_opening()
             if self.first_job:
@@ -78,7 +84,52 @@ class AdaptiveGate(SegmentGate):
         return [dict(start_ms=max(a, start)//16, end_ms=min(b, end)//16, reason=why)
                 for a, b, why in self.filtered if b > start and a < end]
 
+    def observe_opening(self, pcm, regions, base, final=False):
+        if not self.wideband or self.guard.during_playback:
+            return super().observe_opening(pcm, regions, base, final)
+        self.collect_opening()
+        identity = self.guard.identity
+        if identity.provisional is None:
+            super().observe_opening(pcm, regions, base, final)
+            if self.first_job:
+                self.sampled_until = self.first_job[-1]
+            return
+        # Additional windows never delay a reply or confirm the opening turn.
+        if final or self.extra_job or len(self.opening_examples) >= 3:
+            return
+        for region in regions:
+            start = max(region["start"], self.sampled_until - base)
+            end = min(start + self.opening_samples, region["end"], len(pcm))
+            if region.get("tentative") or end-start < RATE//2:
+                continue
+            if end-start < self.opening_samples and len(pcm)-end < RATE//8:
+                continue
+            try:
+                future = self.guard.checks.inspect_async(pcm[start:end].tobytes(), enrolling=True)
+            except RuntimeError:
+                return
+            if future is not None:
+                self.extra_job = (future, identity.provisional, end-start)
+                self.sampled_until = base+end
+            break
+
+    def collect_extra(self):
+        if not self.extra_job or not self.extra_job[0].done():
+            return
+        future, first, length = self.extra_job
+        self.extra_job = None
+        if first is not self.guard.identity.provisional or self.guard.during_playback:
+            return
+        try:
+            v, overlap, voice, *details = future.result()
+        except Exception:
+            return
+        if (isinstance(v, VoicePrint) and not v.telephone and self.clean(overlap, voice, details)
+                and overlap < .05 and voice >= .7 and self.supports(first, v, length, strong=True)):
+            self.opening_examples.append(v)
+
     def collect_opening(self):
+        self.collect_extra()
         identity = self.guard.identity
         job = self.first_job
         prior = identity.provisional
@@ -91,6 +142,8 @@ class AdaptiveGate(SegmentGate):
     def finish_opening(self, has_transcript):
         result = super().finish_opening(has_transcript)
         if not result["accepted"]:
+            self.extra_job = None
+            self.opening_examples.clear()
             self.guard.identity.opening_used = False
             self.opening = True
         return result
@@ -207,6 +260,33 @@ class AdaptiveGate(SegmentGate):
             self.feedback = "unavailable"
         return None
 
+    def model_scores(self, vector):
+        identity = self.guard.identity
+        first = identity.reference if identity.reference is not None else identity.provisional
+        if (not self.wideband or not isinstance(first, VoicePrint)
+                or not isinstance(vector, VoicePrint) or self.guard.during_playback):
+            return None
+        return dict(ecapa=round(float(first.original @ vector.original), 3),
+                    wespeaker=round(float(first.joint[192:] @ vector.joint[192:]) / .6, 3),
+                    combined=round(float(first.joint @ vector.joint), 3))
+
+    def profile_support(self, first, vector, length):
+        # Keep the original speaker fixed. A new phrase needs evidence from
+        # both encoders against the opening AND the pooled voice profile.
+        from playback.voice_fusion import combine
+        examples = [*self.opening_examples, *(v for turn, v, _ in self.supporting_turns
+                                              if turn != self.guard.turn)]
+        if (not examples or length < RATE//2 or self.guard.during_playback
+                or float(first.original @ vector.original) < .08
+                or float(first.joint[192:] @ vector.joint[192:]) < .6*.13
+                or float(first.joint @ vector.joint) < .18):
+            return False
+        members = [first, *examples]
+        raw = sum(v.original for v in members)
+        profile = combine(raw / np.linalg.norm(raw), sum(v.joint[192:] for v in members), None)
+        return (self.supports(profile, vector, length, strong=True)
+                and any(self.supports(v, vector, length) for v in examples))
+
     def provisional_support(self, vector, length):
         """Keep a plausible caption while the first sample is still uncertain."""
         identity = self.guard.identity
@@ -218,6 +298,8 @@ class AdaptiveGate(SegmentGate):
             return True
         if not self.wideband or length < RATE//2 or self.guard.during_playback:
             return False
+        if self.profile_support(prior, vector, length):
+            return True
         # Supplementary matches can restore captions, never grant permission
         # for assistant actions or replace the original sample.
         return (float(prior.joint @ vector.joint) >= .15
@@ -483,7 +565,9 @@ class AdaptiveGate(SegmentGate):
             self.pending_clips.clear()
         if not has_transcript:
             status, accepted = "no_transcript", False
+        comparisons = [score for e in evidence if (score := self.model_scores(e[0])) is not None]
         return dict(accepted=accepted, status=status, voice_match=accepted and ready,
+                    model_scores=comparisons, opening_examples=len(self.opening_examples),
                     reference_ready=identity.reference is not None, caller_isolation=self.guard.isolation_status,
                     learned_examples=len(self.voice_examples),
                     probe_ms=[e[3]//16 for e in evidence])

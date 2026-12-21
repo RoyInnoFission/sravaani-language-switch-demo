@@ -393,3 +393,34 @@ lost the simultaneous caller. These remain development results.
 Design references include [VoiceFilter-Lite](https://arxiv.org/abs/2009.04323)
 for selective suppression and [target-absent evaluation](https://arxiv.org/abs/2204.04811)
 for independent voice checks. Neither paper's trained model ran here.
+
+## Progressive microphone profile
+
+The first reply streams immediately. The first eligible speech region
+anchors the comparison. While that turn continues, up to three more
+non-overlapping clean windows of 0.5–1.5 seconds can supplement it if
+both models support the opening voice strongly. These examples and
+supporting replies form a normalized profile for recovering provisional
+captions. A recovered fragment alone cannot confirm the voice, train
+the verified profile or authorize an action. Confirmation still requires
+an independent reply. Later verified replies supply up to six examples.
+
+The microphone dashboard shows the latest scored fragment, its filter
+outcome and audio time. Turn details show per-fragment ECAPA, WeSpeaker
+and combined cosine scores against the original sample. The combined
+score weights the encoders 40% and 60%. These are similarities, not
+probabilities. The first sample has no prior comparison.
+
+Run `python -m benchmarks.opening_profile` with the local three-speaker
+Kathbath recordings. Rotating the opening phrase and speaker yielded
+71/82 eligible caller fragment matches with a single sample and 74/82
+with pooling. Both admitted 7/164 other-speaker fragments at the
+provisional stage. These correlated development comparisons were used
+to tune the rule and do not establish accuracy for new speakers.
+
+The HTTP side-by-side replay collected two extra opening examples,
+confirmed on the second reply, kept four solo caller clips and produced
+no final transcripts for five bystander-only clips. The 3.90 s simultaneous
+clip produced a two-word provisional caption at 9.433 s from onset.
+Only one word matched the earlier solo transcript. Overlap accuracy and
+latency remain unsuitable for production.
