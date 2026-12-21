@@ -46,3 +46,5 @@
 4. Retain isolated provisional mismatches only in the unverified draft. A repeated high-confidence alternate suppresses both crops. The trusted reference, verified transcript and permission rules are unchanged. Eight tests passed.
 
 5. Time-aligned drafts appear in the same live area, then become provisional local rows on a pause or Stop. Normal committed segments supersede overlapping drafts. No local rows enter event or action channels. Node tests passed.
+
+6. python -m benchmarks.continuous_replies processed 114.46 s (one opener, four repetitions of six clips). Nonempty caller turns rose from 16 to 17/17 with 31/69 word edits, 2 deletions and 7 exact first words. Four of eight other clips left one local token each. None authorized. Combined p50/95/99 75/409/561 ms per 480 ms, RTF 0.248. Malda stride 400 guarded streaming unchanged at 42/150 edits, 15 deletions, 0 blank (12 clips). Repeated clips cannot establish a population false accept rate.
