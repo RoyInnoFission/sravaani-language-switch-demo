@@ -118,11 +118,12 @@ class Engine:
 
     def request(self, action, owner, seq, data, lang, observe=False, detect_language=True,
                 speaker_test=None, guard=False, browser_preview=False, during_playback=False,
-                isolate_caller=False, endpoint_context=None):
+                isolate_caller=False, endpoint_context=None, retention=False):
         if action == "speech-check":
             check = self.voice_check
             return {"checks": check.snapshot() if check and check.owner == owner else []}
         from playback.turn_routing import TurnModel, TurnStream
+        from playback.retention import Ledger
         from playback.turn_endpoint import CONTEXT_MS
         from playback.microphone_stream import MicrophoneStream
         if endpoint_context is not None and endpoint_context not in CONTEXT_MS:
@@ -168,6 +169,8 @@ class Engine:
                                                  senior_events=self.asr_events if detect_language else None,
                                                  speaker_guard=speaker_guard, browser_preview=browser_preview,
                                                  endpoint_context=endpoint_context)
+                        if retention:
+                            self.stream.audit = Ledger()
                     else:
                         self.stream = MicrophoneStream(self.model, lang)
                     self.owner = owner
@@ -179,9 +182,18 @@ class Engine:
             if action == "release":
                 self.clear()
                 return {}
+            audit = getattr(self.stream, "audit", None)
+            if not isinstance(audit, Ledger):
+                audit = None
             if self.last and (seq, action) == self.last[:2]:
+                if audit:
+                    audit.duplicates += 1
+                    return {**self.last[2], "retention": {**self.last[2]["retention"],
+                                                         "duplicates": audit.duplicates}}
                 return self.last[2]
             if not self.stream or seq != self.sequence:
+                if audit and seq > self.sequence:
+                    audit.gaps += seq-self.sequence
                 raise ClientError(409, "The audio sequence was interrupted. Start a new session.")
             try:
                 if endpoint_context and isinstance(self.stream, TurnStream) and not self.stream.open_turn:
@@ -196,6 +208,9 @@ class Engine:
                     self.playback_seen = during_playback
                 if self.asr_events:
                     self.asr_events.publish(result, round((time.perf_counter()-started)*1000), len(data)/32)
+                if audit:
+                    result = {**result, "retention": {**audit.snapshot(),
+                              "ms": round((time.perf_counter()-started)*1000, 1)}}
             except Exception:
                 self.clear()
                 raise
@@ -296,6 +311,7 @@ class Handler(BaseHTTPRequestHandler):
             if len(data) != size:
                 raise ClientError(400, "Audio chunk was incomplete.")
             result = self.server.engine.request(action, owner, seq, data, self.headers.get("X-Language"),
+                                                retention=self.headers.get("X-Retention") == "on",
                                                 observe=self.headers.get("X-Speech-Check") == "observe",
                                                 guard=self.headers.get("X-Speech-Check") == "guard",
                                                 browser_preview=self.headers.get("X-Live-Preview") == "on",

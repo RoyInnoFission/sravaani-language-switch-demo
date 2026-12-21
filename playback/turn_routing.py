@@ -41,13 +41,14 @@ def rising_at_cutoff(pcm, end):
     return bool(power[-1] > max(185**2, 8 * np.median(power[:6])))
 
 
-def turn_speech_regions(probabilities, audio_samples):
+def turn_speech_regions(probabilities, audio_samples, *, onset_threshold=.38,
+                        offset_threshold=.16, hangover=5, minimum=2):
     """Find firm or corroboratable quiet speech in the same Silero output."""
-    starts = np.flatnonzero(probabilities >= .38)
-    low = probabilities < .16
+    starts = np.flatnonzero(probabilities >= onset_threshold)
+    low = probabilities < offset_threshold
     edges = np.flatnonzero(np.diff(np.r_[False, low, False]))
     stops = np.array([left for left, right in zip(edges[::2], edges[1::2], strict=True)
-                      if right - left >= 5], dtype=int)
+                      if right - left >= hangover], dtype=int)
     regions = []
     cursor = stop_index = 0
     for onset in starts:
@@ -57,13 +58,13 @@ def turn_speech_regions(probabilities, audio_samples):
             stop_index += 1
         stop = stops[stop_index] if stop_index < len(stops) else len(probabilities)
         start, end = int(onset) * VAD_FRAME, min(audio_samples, int(stop) * VAD_FRAME)
-        if end - start > 2 * VAD_FRAME:
+        if end - start > minimum * VAD_FRAME:
             regions.append({"start": start, "end": end})
         elif regions and stop == len(probabilities) and end - start >= VAD_FRAME and probabilities[onset] >= .65:
             # Keep an already audible resumption at the right edge of the
             # packet. The next VAD pass can confirm the full minimum duration.
             regions.append({"start": start, "end": end})
-        cursor = int(stop) + 5
+        cursor = int(stop) + hangover
     if regions:
         return regions
 
@@ -99,14 +100,17 @@ class TurnModel(LiveModel):
         english_word_weight("speech")  # Load the lexicon before the first microphone packet.
         bengali.word_weight("কথা")
 
-    def speech_regions(self, pcm, *, start=0):
+    def speech_regions(self, pcm, *, start=0, audit=None):
         audio = pcm.astype("float32") / 32768
         rms = float(np.sqrt(np.mean(audio**2)))
         audio = np.clip(audio[start:] * min(20.0, .03 / max(rms, 1e-8)), -1, 1)
         if not len(audio):
             return []
         padded = np.pad(audio, (0, VAD_FRAME - len(audio) % VAD_FRAME))
-        return turn_speech_regions(self.turn_vad(padded), len(audio))
+        scores = self.turn_vad(padded)
+        if audit is not None:
+            audit.probability = round(float(scores[(len(audio)-1)//VAD_FRAME]), 4)
+        return turn_speech_regions(scores, len(audio))
 
     def same_pause(self, pcm, speech_end):
         # Verify a cached pause on Silero's original sample grid. Match the
@@ -229,6 +233,8 @@ def span_decision(rows, incumbent=None):
 
 
 class TurnStream(Stream):
+    audit = None
+
     def __init__(self, model, speech_check=None, *, detect_language=True, senior_events=None,
                  field=None, expecting_short=False, speaker_guard=None, browser_preview=False,
                  endpoint_context=None, endpoint_target_ms=None):
@@ -326,6 +332,8 @@ class TurnStream(Stream):
     def frame_scores(self, pcm, start, end):
         key = (start, end, "emissions")
         if key not in self.refined:
+            if self.audit:
+                self.audit.ctc(self.base+start, self.base+end)
             self.refined[key] = self.model.asr.emissions(pcm[start:end].tobytes())
         return self.refined[key]
 
@@ -1015,7 +1023,9 @@ class TurnStream(Stream):
         return preview_supported(self.cells, self.model.languages, regions, start, language,
                                  corroborated=confirmed)
 
-    def advance(self, n):
+    def advance(self, n, disposition="no_vad"):
+        if self.audit:
+            self.audit.resolve(self.base+n, disposition)
         self.discard_early_reading()
         if self.caption:
             self.caption.reset()
@@ -1039,12 +1049,13 @@ class TurnStream(Stream):
     def speech_regions(self, pcm):
         if not len(pcm):
             return []
+        options = {"audit": self.audit} if self.audit else {}
         if self.last_voice is None:
-            return self.model.speech_regions(pcm)
+            return self.model.speech_regions(pcm, **options)
         # An internal ASR buffer rollover can land in the middle of a word.
         # Give VAD 32 of its 512-sample frames as context for the tail.
         prior = np.frombuffer(self.lead, dtype="<i2")[-32*512:]
-        regions = self.model.speech_regions(np.concatenate((prior, pcm)))
+        regions = self.model.speech_regions(np.concatenate((prior, pcm)), **options)
         return [{**r, "start": max(0, r["start"]-len(prior)), "end": r["end"]-len(prior)}
                 for r in regions if r["end"] > len(prior)]
 
@@ -1079,6 +1090,9 @@ class TurnStream(Stream):
     def feed(self, data, final=False):
         started = perf_counter()
         packet_seconds = len(data) / (2 * RATE)
+        if self.audit:
+            self.audit.append(data)
+            self.audit.probability = None
         self.input_samples += len(data) // 2
         silence = self.silence.feed(np.frombuffer(data, dtype="<i2"), final)
         if self.caller_audio:
@@ -1133,6 +1147,8 @@ class TurnStream(Stream):
                 closing = boundary is not None or (final and len(pcm) == len(self.pcm))
                 n = min(len(pcm), max(0, boundary-self.base)) if boundary is not None else len(pcm)
                 observed = [r for r in regions if r["start"] < n]
+                if self.audit:
+                    self.audit.observe(self.base, n, observed)
                 if observed:
                     self.open_turn = True
                 if self.speaker_guard and observed and min(len(observed), probe_limit) > len(probe_regions):
@@ -1190,7 +1206,7 @@ class TurnStream(Stream):
                         if raw_tokens < 2 and (evidence is None or evidence[1] < 1.5):
                             if self.speaker_guard:
                                 self.speaker_guard.reset_turn()
-                            self.advance(n)
+                            self.advance(n, "weak_evidence")
                             self.route = self.previous_turn_language
                             partial, live, samples_to_endpoint = [], None, None
                             continue
@@ -1278,7 +1294,12 @@ class TurnStream(Stream):
                         self.silence_window_start = self.base+n
                     self.senior_probe = "insufficient_speech"
                     self.senior_probe_start = None
-                    self.advance(n)
+                    disposition = "no_transcript"
+                    if speaker and not speaker["accepted"]:
+                        disposition = speaker["status"]
+                    elif selected:
+                        disposition = "verified" if speaker and getattr(self.speaker_guard, 'require_match', False) else "unguarded"
+                    self.advance(n, disposition)
                     self.measured_speech = self.damaged_speech = 0
                     self.fixed, self.route, self.block_prior, self.last_voice, self.lead = [], None, None, None, b""
                     self.held_pause_samples = RATE
@@ -1302,7 +1323,7 @@ class TurnStream(Stream):
                         self.held_policy = contextual_policy(self.held_policy, selected, self.endpoint_context,
                                                              self.endpoint_target_ms, field=self.field)
                     self.held_pause_samples = self.held_policy["wait_ms"] * RATE // 1000
-                    self.advance(n)
+                    self.advance(n, "pending_turn")
                     partial, live = selected, decision
                     continue
                 partial, live = selected, decision
