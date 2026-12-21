@@ -181,6 +181,46 @@ class AdaptiveTests(unittest.TestCase):
         with patch("playback.target_speaker.bounded", return_value=source):
             self.assertIsNone(g.gate.solo_remainder(pcm, source))
 
+    def test_one_dominant_output_is_not_three_speakers(self):
+        from playback.separate import isolate
+        checks = Mock()
+        pcm = np.tile(np.array([3000, -3000], "<i2"), 8000)
+        with patch("playback.separate.separator") as model:
+            model.return_value.split.return_value = np.stack([pcm, pcm//25, pcm//50])
+            self.assertIsNone(isolate(checks, pcm, ()))
+        checks.inspect_guard.assert_not_called()
+
+    def test_separation_needs_two_anchors_and_unique_winner(self):
+        from playback.separate import select
+        self.assertEqual(select([[.1, .1], [.35, .38], [.13, .12]]), 1)
+        self.assertIsNone(select([[.1, .1], [.5, .1], [.12, .1]]))
+        self.assertIsNone(select([[.3, .31], [.32, .3], [.1, .1]]))
+        self.assertIsNone(select([[.3, .31], [.1, np.nan], [.1, .1]]))
+
+    @patch.dict(os.environ, SRAVAANI_SEPFORMER="on")
+    def test_separated_audio_only_reaches_local_caption(self):
+        from playback.speech_check import ProbeActivity
+        g = self.guard()
+        g.gate.opening = False
+        g.turn = 3
+        v = g.identity.reference = g.identity.confirmation = sample(1, 1, telephone=False)
+        job = Future()
+        job.set_result((v, .8, .95, .7, False, ProbeActivity((), ((0, 16000),))))
+        g.checks.inspect_async.return_value = job
+        source = np.full(16000, 100, "<i2")
+        part = np.full_like(source, 40)
+        probe = (v, 0., .95, 0., False, ProbeActivity(((0, 16000),), ()))
+        with patch("playback.target_speaker.bounded", return_value=(part, probe)):
+            out = g.gate.feed(source.tobytes(), lambda x: [dict(start=0, end=len(x))], 3, True)
+        self.assertEqual(out, part.tobytes())
+        result = g.gate.decision([g.gate.matches[0][2]], True)
+        self.assertEqual(result["status"], "separated_caption")
+        self.assertTrue(result["accepted"])
+        self.assertFalse(result["voice_match"])
+        self.assertFalse(g.gate.voice_examples)
+        g.during_playback = True
+        self.assertIsNone(g.gate.separate_overlap(source, job.result()))
+
     def test_confirmed_short_word_still_requires_both_anchors(self):
         g = self.guard()
         a = sample(1, 1, telephone=False)

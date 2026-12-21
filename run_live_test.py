@@ -61,6 +61,8 @@ def main():
     parser.add_argument("--open", action="store_true")
     parser.add_argument("--target-only", action="store_true")
     args = parser.parse_args()
+    if (ROOT / ".local-demo" / "libri3mix.onnx").is_file():
+        os.environ.setdefault("SRAVAANI_SEPFORMER", "on")
     if args.target_only or os.getenv("SRAVAANI_TARGET_ONLY") == "on":
         os.environ.update(SRAVAANI_ADAPTIVE_CALLER="off", SRAVAANI_TARGET_ONLY="on", SRAVAANI_FIRST_REPLY="off",
                           SRAVAANI_ATTRIBUTED_ASR="off", SRAVAANI_SEGMENT_GATE="on")

@@ -92,6 +92,15 @@ class SegmentGate:
                                 v, o, speech, confirmed, _, _ = verified
                                 evidence = (v, o, speech, right-left, confirmed, False)
                                 approved, reason = True, "verified_solo"
+                            else:
+                                separated = self.separate_overlap(self.buffer[:length], result)
+                                if separated is not None:
+                                    isolated, verified = separated
+                                    self.buffer = self.buffer.copy()
+                                    self.buffer[:length] = isolated
+                                    v, o, speech, confirmed, _, _ = verified
+                                    evidence = (v, o, speech, length, confirmed, False, "separated")
+                                    approved, reason = True, "separated"
                 elif enrolling and identity.reference is None:
                     approved = bool(clean and voice >= .6)
                     if approved:

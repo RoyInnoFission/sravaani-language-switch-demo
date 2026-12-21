@@ -488,6 +488,7 @@
       insufficient_voice_evidence: "Not enough voice evidence to verify this reply. Try Direct microphone mode.",
       reference_pending: "First sample received. Please repeat your answer after a short pause.",
       learning_caller: "Reply kept while learning your voice. Speaker not yet verified.",
+      separated_caption: "Separated from overlapping voices. Provisional caption only.",
       pooled_match: "Your two reference samples jointly support this caption. Speaker verification is pending.",
       profile_match: "Matched your earlier replies. Caption only while verification is uncertain.",
       opening_match: "Opening voice matched. Caption only while the second voice check is uncertain.",

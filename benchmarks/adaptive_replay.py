@@ -52,12 +52,21 @@ def replay(port, clips, timings, expected=None, gap_ms=5000):
                 events.extend(result["turns"])
         events.extend(post("finish")["turns"])
         print("Initial draft at input ms", draft)
+        mismatches = []
         for index, (label, start, end) in enumerate(intervals):
             hits = [t for t in events if start <= t["last_speech_s"] <= end+.35]
             print(label, [(t["speaker"]["status"], bool(t.get("receipt"))) for t in hits], flush=True)
+            if label == "all three" and hits:
+                earlier = [t for t in events if intervals[1][1] <= t["last_speech_s"] <= intervals[1][2]+.35]
+                caller_words = {w for t in earlier for w in t["transcript"].split()}
+                overlap_words = [w for t in hits for w in t["transcript"].split()]
+                print("Overlap words matching earlier caller transcript", sum(w in caller_words for w in overlap_words),
+                      "of", len(overlap_words))
             if expected is not None and expected[index] is not None:
-                assert bool(hits) == expected[index], label
+                if bool(hits) != expected[index]:
+                    mismatches.append(label)
                 assert all(t["transcript"].strip() for t in hits), label
+        assert not mismatches, mismatches
         for turn in events:
             assert turn["speaker"]["accepted"]
             assert bool(turn.get("receipt")) == bool(turn["speaker"]["voice_match"] and turn["speaker"]["reference_ready"])

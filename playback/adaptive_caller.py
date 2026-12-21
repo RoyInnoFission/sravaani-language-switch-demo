@@ -163,6 +163,23 @@ class AdaptiveGate(SegmentGate):
         except Exception:
             return None
 
+    def separate_overlap(self, samples, source):
+        import os
+        identity = self.guard.identity
+        if (not self.wideband or self.guard.during_playback or identity.reference is None
+                or identity.confirmation is None or len(samples) < RATE
+                or os.getenv("SRAVAANI_SEPFORMER") != "on"
+                or max(source[1] or 0., source[3] or 0.) < .12):
+            return None
+        from playback.target_speaker import bounded
+        from playback.separate import isolate
+        try:
+            return bounded(self.guard.checks, isolate, self.guard.checks, samples.copy(),
+                           (identity.reference, identity.confirmation), timeout=4.)
+        except Exception:
+            self.feedback = "unavailable"
+            return None
+
     def recover(self, samples, source):
         """Only an isolated, independently verified waveform can rescue overlap."""
         identity = self.guard.identity
@@ -397,7 +414,12 @@ class AdaptiveGate(SegmentGate):
         accepted = bool(evidence)
         ready = identity.reference is not None
         status = "no_transcript"
-        if accepted and ready:
+        if accepted and ready and any(len(e) > 6 and e[6] == "separated" for e in evidence):
+            # A separated caption never authorizes an action or trains the caller.
+            accepted = all((len(e) > 6 and e[6] == "separated") or
+                           self.matches_caller(e[0], e[3]) for e in evidence)
+            status, ready = "separated_caption" if accepted else "unverified_speaker", False
+        elif accepted and ready:
             accepted = all(self.matches_caller(e[0], e[3]) for e in evidence)
             status = "caller_match" if accepted else "unverified_speaker"
             if accepted and has_transcript:

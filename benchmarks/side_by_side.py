@@ -37,7 +37,7 @@ def session(port):
             ("caller returns", mix(a[2])), ("left again", mix(b[2])),
             ("right again", mix(c[2])), ("all three", mix(a[1], b[1], c[1])),
             ("caller last", mix(a[0]))]
-    replay(port, rows, dict(packet=[], replay_to_final=[]), gap_ms=1600,
+    replay(port, rows, dict(packet=[], replay_to_final=[]), gap_ms=int(os.getenv("REPLAY_GAP_MS", "1600")),
            expected=[True, True, False, False, False, True, False, False, None, True])
 
 

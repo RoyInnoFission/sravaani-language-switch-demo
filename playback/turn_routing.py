@@ -600,6 +600,15 @@ class TurnStream(Stream):
             self.pause_policy = contextual_policy(self.pause_policy, self.pause_result[0],
                                                   self.endpoint_context, self.endpoint_target_ms,
                                                   field=self.field, gaps=gaps)
+            # A tentative separated phrase must not absorb the next clean
+            # reply just because its last words sounded incomplete.
+            gate = getattr(self.speaker_guard, "gate", None)
+            if (getattr(gate, "adaptive", False) is True and self.pause_policy["wait_ms"] > 900
+                    and any(len(e) > 6 and e[6] == "separated"
+                            and right > self.base + regions[-1]["start"]
+                            and left < self.base + regions[-1]["end"]
+                            for left, right, e, _ in gate.matches)):
+                self.pause_policy = dict(self.pause_policy, wait_ms=900, cue="separated_caption")
             self.pause_samples = self.pause_policy["wait_ms"] * RATE // 1000
             if self.proposal_pcm is not None and (
                     self.pause_policy["wait_ms"] != proposal_ms
