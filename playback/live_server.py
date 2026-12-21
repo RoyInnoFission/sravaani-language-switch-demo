@@ -305,7 +305,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(403, {"error": "Use the local player address."})
         if self.path == "/health":
             return self.send_json(200, {"app": APP, "adaptive_caller": self.server.engine.adaptive,
-                                        "setup_required": self.server.engine.strict})
+                                        "setup_required": self.server.engine.strict,
+                                        "sepformer_ready": getattr(self.server.engine, "sepformer_ready", False)})
         if urlsplit(self.path).path == "/api/events":
             if self.headers.get("Origin") not in (None, "http://" + self.server.authority):
                 return self.send_json(403, {"error": "Open the microphone in the local player."})

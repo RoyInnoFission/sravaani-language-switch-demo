@@ -2,6 +2,31 @@
 
 See [wrong-script recognition and reply-language tests](docs/SCRIPT-CONFLICTS.md) for the English, Hindi and Bengali replay results, the optional local English check and the remaining errors.
 
+## Verified microphone startup
+
+Use Python 3.12 from the repository root and install requirements.txt.
+Provision the local files listed in [the model manifest](assets/microphone-models.json)
+from the tested model bundle. Keep model weights outside Git. See the
+[three-speaker setup](docs/three-speaker-models.md) and
+[tracking model instructions](docs/target-only.md). For the same setup
+as the tested microphone, run these commands.
+
+```powershell
+python -m unittest discover
+python verify_microphone.py
+python run_live_test.py --checked --port 18272
+```
+
+The verifier reports missing files and digest differences. Checked startup
+loads the microphone models and exercises the separator before serving
+requests. Check [health](http://127.0.0.1:18272/health) for
+`adaptive_caller=true`, `setup_required=false` and `sepformer_ready=true`.
+Then open [the local microphone](http://127.0.0.1:18272/#microphone).
+The local service binds to loopback. Health indicates model readiness only.
+Production rollout remains blocked by overlap transcription accuracy,
+caller rejection and CPU latency. Run the [three-person replay](docs/three-speaker-models.md)
+on the target hardware with the test fixtures before evaluating a release.
+
 ## Automatic caller learning
 
 [Implementation, measurements and limitations](docs/adaptive-caller.md) covers automatic

@@ -60,7 +60,18 @@ def main():
     parser.add_argument("--port", type=int, default=18249)
     parser.add_argument("--open", action="store_true")
     parser.add_argument("--target-only", action="store_true")
+    parser.add_argument("--checked", action="store_true",
+                        help="Require the tested microphone model set and warm the separation stack.")
     args = parser.parse_args()
+    if args.checked:
+        if (args.target_only or os.getenv("SRAVAANI_TARGET_ONLY") == "on"
+                or os.getenv("SRAVAANI_SEPFORMER", "on") != "on"):
+            parser.error("--checked requires the adaptive microphone and SepFormer")
+        os.environ["SRAVAANI_SORTFORMER_DIR"] = str(ROOT / ".local-demo/sortformer-test")
+        from verify_microphone import verify
+        issues = verify()
+        if issues:
+            parser.error("\n".join(issues))
     if (ROOT / ".local-demo" / "libri3mix.onnx").is_file():
         os.environ.setdefault("SRAVAANI_SEPFORMER", "on")
     if args.target_only or os.getenv("SRAVAANI_TARGET_ONLY") == "on":
@@ -92,11 +103,22 @@ def main():
         server.engine.speech_checks.load_models()
         warm_final_models()
         if server.engine.adaptive:
+            if args.checked:
+                from playback.speaker_tracks import networks
+                from playback.caller_isolation import warm_isolation
+                from playback.final_reading import english_model
+                networks()
+                warm_isolation().result(timeout=60)
+                english_model()
             # Exercise the actual speaker worker before a patient's first word.
             # The synthetic probe has no identity or enrollment side effects.
             import numpy as np
             probe = np.random.default_rng(1).integers(-500, 500, 16000, dtype=np.int16)
             server.engine.speech_checks.inspect_async(probe.tobytes(), enrolling=True).result(timeout=30)
+            if os.getenv("SRAVAANI_SEPFORMER") == "on":
+                from playback.separate import separator
+                separator().split(probe)
+                server.engine.sepformer_ready = True
         url = f"http://{server.authority}/#microphone"
         print("Ready " + url, flush=True)
         if args.open:
