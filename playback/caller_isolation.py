@@ -36,9 +36,7 @@ def warm_isolation():
 def prepare_reference(clips):
     audio = np.concatenate(clips)[:REFERENCE_SAMPLES]
     if len(audio) < REFERENCE_SAMPLES:
-        # VoxLock takes exactly three seconds. Repeat only corroborated voice
-        # when the opening replies together contain less than three seconds.
-        audio = np.resize(audio, REFERENCE_SAMPLES)
+        raise ValueError("Insufficient clean caller speech")
     return isolation_model().stream(audio.astype(np.float32) / 32768)
 
 
@@ -71,7 +69,7 @@ class CallerReference:
         clips = [max((self.samples[id(vector)] for vector in bank if id(vector) in self.samples),
                      key=len, default=None) for bank in banks]
         self.samples.clear()
-        if all(clip is not None for clip in clips) and sum(map(len, clips)) >= RATE * 8 // 5:
+        if all(clip is not None for clip in clips) and sum(map(len, clips)) >= REFERENCE_SAMPLES:
             self.prepared = ENROLLMENT.submit(prepare_reference, clips)
 
 
@@ -97,7 +95,7 @@ class CallerIsolation:
                 self.status = "unavailable"
                 LOGGER.exception("Could not start caller voice isolation")
         if self.stream is None:
-            return pcm
+            return bytes(len(pcm)) if self.status == "unavailable" else pcm
         self.pending += pcm
         try:
             source = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768
@@ -111,9 +109,9 @@ class CallerIsolation:
             self.stream = None
             self.status = "unavailable"
             LOGGER.exception("Caller voice isolation stopped")
-            data = self.pending
+            data = bytes(len(self.pending))
         self.pending = self.pending[len(data):]
         if final and self.pending:
-            data += self.pending
+            data += bytes(len(self.pending))
             self.pending = b""
         return data

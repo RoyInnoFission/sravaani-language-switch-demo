@@ -106,9 +106,11 @@
     el("micToggle").disabled = disabled;
     if (!corrections) updateModeControls();
   }
+  const targetOnly = el("dialogueForm")?.dataset.targetOnly === "on";
   function updateModeControls() {
     const detector = el("micLanguageDetection");
-    detector.disabled = current !== null;
+    if (targetOnly) detector.checked = true;
+    detector.disabled = targetOnly || current !== null;
     el("micSpeechCheck").disabled = current !== null || !detector.checked;
     const speechMode = el("micSpeechCheck").value;
     const modeHelp = {
@@ -121,6 +123,11 @@
     if (el("dialogueForm")?.dataset.firstReply === "on") {
       modeHelp.guard = "The first reply is kept while the filter learns the voice. Let the caller speak first.";
       modeHelp.original = "The first reply goes to the local assistant while the filter learns your voice. Let the caller speak first. Replies play automatically when a local voice is available.";
+    }
+    if (targetOnly) {
+      const setup = "Speak alone for the first 7 seconds to set up your voice. Wait for Ready before your first reply. Setup audio is never transcribed.";
+      modeHelp.guard = setup;
+      modeHelp.original = setup + " Only verified replies go to the local assistant. Use headphones.";
     }
     el("micModeHelp").textContent = detector.checked
       ? modeHelp[speechMode] : "The player writes the words with language tracking and the voice filter turned off.";
@@ -263,7 +270,7 @@
       s.voiceHint || (s.callerReady ? "Voice learned" : "Waiting to learn your voice");
     const isolationLabels = {active: "On", learning_voice: "Waiting for a clear voice sample",
       unavailable: "Unavailable"};
-    el("micIsolation").textContent = s.isolatedTrial
+    el("micIsolation").textContent = targetOnly ? (s.callerReady ? "On" : "Voice setup required") : s.isolatedTrial
       ? isolationLabels[s.isolation] || "Waiting for a clear voice sample" : "Off";
   }
 
@@ -497,6 +504,7 @@
           const blocks = [];
           let length = 0;
           while (s.queue.length && length + s.queue[0].pcm.length <= maxPacket) {
+            if (targetOnly && length && s.packetDuringPlayback !== s.queue[0].duringPlayback) break;
             const {pcm:part, duringPlayback} = s.queue.shift();
             s.packetDuringPlayback ||= duringPlayback;
             blocks.push(part); length += part.length;
@@ -524,7 +532,9 @@
         if (result.voice_hold_reason) {
           const hints = {short: "Latest fragment too brief to check.",
             uncertain: "Uncertain voice match on the latest fragment.",
-            playback: "Ignoring assistant playback while learning the voice.",
+            other: "Another voice was filtered out.",
+            overlap: "Could not verify your voice after separating overlapping speech.",
+            playback: "Ignoring assistant playback.",
             timeout: "The last voice check timed out.",
             busy: "The voice checker was busy.",
             unverified: "Low voice match on the latest fragment."};
@@ -621,8 +631,29 @@
     if (current !== s) return;
     if (event.data.end) { finishCapture(s);return; }
     const part = new Int16Array(event.data.pcm);
+    if (s.setup) {
+      if (s.checking) return;
+      const count = Math.min(part.length, s.setup.length - s.filled);
+      s.setup.set(part.subarray(0, count), s.filled);
+      s.filled += count;
+      el("micLevel").value = Math.min(1,event.data.peak * 3);
+      const left = Math.ceil((s.setup.length - s.filled) / rate);
+      if (left) { message("Voice setup · speak alone for " + left + " more seconds."); return; }
+      s.checking = true;
+      message("Checking your voice. Wait before speaking.");
+      request(s,"enroll",s.setup.buffer,false).then(result => {
+        if (current !== s) return;
+        if (!result.reference_ready) throw Error("Voice setup failed.");
+        s.setup = null;
+        s.callerReady = true;
+        updateVoiceStatus(s);
+        stage("Listening", "listening");
+        message("Ready. Speak naturally, then pause after each reply.");
+      }).catch(error => { if (current === s) abandon(s,error.message,true); });
+      return;
+    }
     if (s.captureStartMs === undefined) s.captureStartMs = performance.now() - part.length / rate * 1000;
-    s.queue.push({pcm:part, duringPlayback:!!(s.conversation && window.speechSynthesis?.speaking)});
+    s.queue.push({pcm:part, duringPlayback:!!((targetOnly || s.conversation) && window.speechSynthesis?.speaking)});
     s.queued += part.length;s.samples += part.length;
     if (event.data.peak >= .018) s.lastSound = s.samples;
     el("micLevel").value = Math.min(1,event.data.peak * 3);
@@ -641,7 +672,7 @@
     pump(s);
   }
   function stop(s, text = "Microphone off. Finishing the last words…") {
-    if (!s.listening) { abandon(s,"Microphone setup cancelled.",false);return; }
+    if (s.setup || !s.listening) { abandon(s,"Microphone setup cancelled.",false);return; }
     if (s.stopping) return;
     s.stopping = true;
     message(text);button("Finishing…",false,true);
@@ -662,7 +693,7 @@
       conversation:detectLanguage && mode === "original",
       samples:0,acknowledged:0,lastSound:-Infinity,processed:0,committed:[],partial:[],turns:[],
       heldCount:0,callerReady:false,route:null,preview:undefined};
-    if (s.conversation && el("dialogueForm")?.dataset.firstReply === "on") {
+    if (s.conversation && (targetOnly || el("dialogueForm")?.dataset.firstReply === "on")) {
       el("dialogueReset").click();
       el("dialogueForm").closest("details").open = true;
       window.speechSynthesis?.getVoices();
@@ -689,6 +720,11 @@
       if (s !== current) return;
       const ready = await request(s,"start");
       if (s !== current) { release(s); return; }
+      if (ready.setup_required) {
+        window.speechSynthesis?.cancel();
+        s.setup = new Int16Array(7 * rate);
+        s.filled = 0;
+      }
       showAsrEvents(s, ready.events_url);
       await s.ctx.audioWorklet.addModule("/mic-worklet.js");
       if (s !== current) return;
@@ -717,7 +753,10 @@
         el("micEmpty").hidden = true;
         paintProgress(s);
       }
-      message("Speak naturally, then pause to finish your reply.");
+      if (s.setup) {
+        stage("Voice setup", "waiting");
+        message("Speak alone for 7 seconds.");
+      } else message("Speak naturally, then pause to finish your reply.");
     } catch (error) {
       let reason = error.message;
       if (error.name === "NotAllowedError") reason = "Microphone access was denied. Allow it in your browser’s site settings and try again.";
@@ -727,6 +766,7 @@
     }
   }
   if (!corrections) {
+    if (targetOnly) updateModeControls();
     el("micMode").onclick = ()=>mode(true);
     el("micLanguageDetection").onchange = updateModeControls;
     el("micSpeechCheck").onchange = updateModeControls;

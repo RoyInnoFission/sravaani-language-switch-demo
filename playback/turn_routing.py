@@ -1222,20 +1222,6 @@ class TurnStream(Stream):
                     if speaker and interference and (speaker["accepted"] or speaker["status"] in {
                             "reference_required", "unverified_speaker", "insufficient_voice_evidence"}):
                         speaker.update(accepted=False, status=interference)
-                    if (self.caller_audio and self.caller_audio.status == "active" and speaker
-                            and speaker["accepted"] and speaker.get("status") == "caller_match"
-                            and (speaker.get("similarity") or 0) >= .46 and speaker.get("overlap_pct") == 0
-                            and not self.fixed and observed and not self.speaker_guard.during_playback):
-                        activity = speaker.get("caller_activity") or {}
-                        if (activity.get("caller_ms", 0) >= 600 and not activity.get("other_ms")
-                                and not activity.get("overlap_ms")):
-                            # Restore clean matches only. Never reintroduce a
-                            # rejected, overlapping or playback turn.
-                            self.cells.clear()
-                            self.refined.clear()
-                            pcm = source
-                            selected, decision = self.select(self.candidates(pcm[:n], observed, True))
-                            speaker["recognition_audio"] = "matched_original"
                     if speaker and not speaker["accepted"]:
                         rejected.append({"id": self.turn_id, "last_speech_s": previous/RATE if previous is not None else None,
                                          "endpoint_s": (self.base+n)/RATE, "speaker": speaker,
@@ -1406,7 +1392,9 @@ class TurnStream(Stream):
         if isinstance(isolation_status, str):
             result["caller_isolation"] = isolation_status
         if gate is not None and getattr(type(gate), "log_output", None):
-            if gate.wideband and gate.feedback:
+            if getattr(gate, "strict", False):
+                result["speaker_tracking"] = {"tracks": len(gate.tracks.others)+1, "status": gate.status}
+            if (gate.wideband or getattr(gate, "strict", False)) and gate.feedback:
                 result["voice_hold_reason"] = gate.feedback
                 if gate.feedback_scores:
                     result["voice_hold_scores"] = gate.feedback_scores

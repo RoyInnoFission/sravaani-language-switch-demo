@@ -35,7 +35,7 @@ class CallerIsolationTests(unittest.TestCase):
         self.assertEqual(isolation.status, "active")
         self.assertEqual(len(template.tail), 0)
 
-    def test_failure_releases_previously_buffered_input_and_marks_isolation_unavailable(self):
+    def test_failure_silences_previously_buffered_input_and_marks_isolation_unavailable(self):
         prepared = Future()
         template = DelayedIsolation()
         prepared.set_result(template)
@@ -50,5 +50,6 @@ class CallerIsolationTests(unittest.TestCase):
         isolation.stream.push = fail
         with self.assertLogs("playback.caller_isolation", "ERROR"):
             rest = isolation.feed(packet.tobytes(), final=True, between_turns=False)
-        np.testing.assert_array_equal(np.frombuffer(rest, dtype="<i2"), np.r_[packet[-4:], packet])
+        self.assertEqual(rest, bytes(24))
+        self.assertEqual(isolation.feed(packet.tobytes(), final=True, between_turns=True), bytes(16))
         self.assertEqual(isolation.status, "unavailable")

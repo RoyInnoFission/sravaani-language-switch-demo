@@ -3,6 +3,8 @@ import argparse
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
+import secrets
 from pathlib import Path
 import re
 import sys
@@ -29,6 +31,8 @@ class ClientError(Exception):
 class Engine:
     def __init__(self):
         self.lock = threading.Lock()
+        self.strict = os.getenv("SRAVAANI_TARGET_ONLY") == "on"
+        self.receipts = {}
         self.dialogues = {}
         self.dialogue_lock = threading.Lock()
         self.model = None
@@ -37,6 +41,17 @@ class Engine:
         self.finished_events = deque(maxlen=4)
         self.last_use = 0
         self.clear()
+
+    def authorize(self, turn):
+        decision = turn.get("speaker") or {}
+        if not (decision.get("accepted") and decision.get("voice_match")
+                and decision.get("reference_ready") and turn.get("transcript")):
+            return
+        if len(self.receipts) >= 32:
+            del self.receipts[next(iter(self.receipts))]
+        token = secrets.token_urlsafe()
+        self.receipts[token] = time.monotonic(), turn.copy()
+        turn["receipt"] = token
 
     def dialogue(self, owner, seq, payload):
         from playback.reply_preference import ReplyPreference
@@ -50,6 +65,13 @@ class Engine:
         supplied = payload.get("route")
         if supplied is not None and not isinstance(supplied, dict):
             raise ClientError(400, "Invalid turn language evidence.")
+        if self.strict:
+            token = (supplied or {}).get("receipt")
+            with self.lock:
+                entry = self.receipts.get(token) if isinstance(token, str) else None
+                if not entry or time.monotonic()-entry[0] > 120 or entry[1]["transcript"] != text:
+                    raise ClientError(403, "A verified microphone turn is required.")
+                _, supplied = self.receipts.pop(token)
         route = decide([{"text": text}])
         if supplied:
             # A text-only recount cannot undo a duration or audio veto.
@@ -137,6 +159,8 @@ class Engine:
                     self.model = TurnModel()
                 return {"ready": True}
             if action == "start":
+                if self.strict and (lang not in (None, "auto") or not guard or not detect_language or isolate_caller):
+                    raise ClientError(400, "Use caller filtering with language tracking.")
                 if lang not in (None, "auto", "hi", "bn", "en"):
                     raise ClientError(400, "Unsupported microphone language.")
                 if speaker_test not in (None, "on", "off"):
@@ -147,12 +171,16 @@ class Engine:
                     if self.model is None:
                         self.model = TurnModel()
                     self.clear()
+                    self.receipts.clear()
                     speaker_guard = None
                     if (observe or guard) and lang in (None, "auto"):
                         from playback.speech_check import CallerIdentity, SpeakerGuard, SpeechChecks, VoiceSession
                         if self.speech_checks is None:
                             self.speech_checks = SpeechChecks(HERE.parent / "models" / "speech-selection")
-                        if guard:
+                        if self.strict:
+                            from playback.target_speaker import target_guard
+                            speaker_guard = target_guard(self.speech_checks)
+                        elif guard:
                             speaker_guard = SpeakerGuard(self.speech_checks, CallerIdentity(isolate_caller=isolate_caller))
                         else:
                             self.voice_check = VoiceSession(owner, self.speech_checks)
@@ -172,7 +200,7 @@ class Engine:
                         self.stream = MicrophoneStream(self.model, lang)
                     self.owner = owner
                 self.touched = time.monotonic()
-                return {"ready": True, "events_url": f"/api/events?id={owner}" if self.asr_events else None}
+                return {"ready": True, "setup_required": self.strict, "events_url": f"/api/events?id={owner}" if self.asr_events else None}
             if not self.owner or self.owner != owner:
                 raise ClientError(409, "This session has ended. Start the microphone again.")
             self.touched = time.monotonic()
@@ -183,15 +211,32 @@ class Engine:
                 return self.last[2]
             if not self.stream or seq != self.sequence:
                 raise ClientError(409, "The audio sequence was interrupted. Start a new session.")
+            if action == "enroll":
+                if not self.strict or seq or during_playback or self.stream.speaker_guard.gate.profile:
+                    raise ClientError(409, "Start a fresh caller setup.")
+                from playback.target_speaker import bounded, enroll
+                try:
+                    profile = bounded(self.speech_checks, enroll, self.speech_checks, data, timeout=12)
+                    self.stream.speaker_guard.gate.bind(profile)
+                except ValueError as exc:
+                    raise ClientError(422, str(exc)) from exc
+                except (RuntimeError, TimeoutError) as exc:
+                    raise ClientError(503, "Voice setup unavailable. Try again.") from exc
+                return {"reference_ready": True}
+            if self.strict and not self.stream.speaker_guard.gate.profile:
+                raise ClientError(409, "Complete voice setup first.")
             try:
                 if endpoint_context and isinstance(self.stream, TurnStream) and not self.stream.open_turn:
                     self.stream.set_context(endpoint_context)
                 speaker_guard = getattr(self.stream, "speaker_guard", None)
                 if speaker_guard:
-                    self.playback_seen = self.playback_seen or during_playback
+                    self.playback_seen = during_playback if self.strict else self.playback_seen or during_playback
                     speaker_guard.during_playback = self.playback_seen
                 started = time.perf_counter()
                 result = self.stream.feed(data, final=action == "finish")
+                if self.strict:
+                    for turn in result.get("turns", []):
+                        self.authorize(turn)
                 if not getattr(self.stream, "open_turn", False) or result.get("turns") or result.get("rejected_turns"):
                     self.playback_seen = during_playback
                 if self.asr_events:
@@ -273,7 +318,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.valid_host() or self.headers.get("Origin") != "http://" + self.server.authority:
             return self.send_json(403, {"error": "Open the microphone in the local player."})
-        if self.path not in {"/api/prepare", "/api/start", "/api/audio", "/api/finish", "/api/release",
+        if self.path not in {"/api/enroll", "/api/prepare", "/api/start", "/api/audio", "/api/finish", "/api/release",
                              "/api/dialogue", "/api/speech-check"}:
             return self.send_json(404, {})
         action = self.path.rsplit("/", 1)[-1]
@@ -289,7 +334,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.connection.settimeout(15)
                 payload = json.loads(self.rfile.read(size))
                 return self.send_json(200, self.server.engine.dialogue(owner, seq, payload))
-            if not 0 <= size <= 128000 or size % 2 or (action != "audio" and size):
+            if not 0 <= size <= (256000 if action == "enroll" else 128000) or size % 2 or (action not in ("audio", "enroll") and size):
                 raise ClientError(400, "Invalid audio chunk.")
             self.connection.settimeout(15)
             data = self.rfile.read(size)

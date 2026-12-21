@@ -2,6 +2,11 @@
 
 See [wrong-script recognition and reply-language tests](docs/SCRIPT-CONFLICTS.md) for the English, Hindi and Bengali replay results, the optional local English check and the remaining errors.
 
+## Caller-only microphone experiment
+
+[Setup, limitations and two-speaker evaluation](docs/target-only.md) covers the opt-in
+`--target-only` microphone and the independent ASR worker setting.
+
 ## Testing conversational pauses
 
 Start **Open microphone test.cmd** and speak two clear sentences with a pause between them. The test starts in **Filter other voices** mode. For the strict test profile, a short reply can be held if the filter cannot verify it. **Direct microphone** lets you check timing without requiring a speaker match.

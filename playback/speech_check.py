@@ -278,6 +278,8 @@ class SpeakerGuard:
 
     @property
     def isolation_status(self):
+        if getattr(self.gate, "strict", False):
+            return self.gate.status
         return self.caller_audio.status if self.caller_audio else self.isolation_fallback
 
     def reset_turn(self):
@@ -489,7 +491,7 @@ class SpeakerGuard:
         if early is not None and early.done():
             evidence = [*evidence, (early.result(), None, None, self.probe_size, None, False)]
         activity = self.caller_activity() if self.turn == turn and self.activity else None
-        if self.gate and self.gate.wideband and not self.during_playback:
+        if self.gate and (getattr(self.gate, "strict", False) or (self.gate.wideband and not self.during_playback)):
             return self.gate.decision(evidence, has_transcript)
         result = self.identity.decide(evidence, self.status if self.turn == turn else "short",
                                       during_playback=self.during_playback, enroll=has_transcript,
