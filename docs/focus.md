@@ -165,3 +165,7 @@ interval. All three bystander spans at 7.828–11.592 s were rejected. Caller
 replies ended at 15.648 and 18.997 s with permission. A genuine 732 ms
 candidate at 3.128–3.860 s was still classified as a mismatch. The first
 utterance therefore retained its onset but was not completely preserved.
+
+## Opening retry follow-up
+
+1. Reproduced a 4.3 s rejection with a delayed probe and simulated track veto. The old browser abandoned every opening error. The original check cannot be identified from the screenshot. All 11 test_focus tests passed.

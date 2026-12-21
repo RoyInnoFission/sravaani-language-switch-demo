@@ -117,6 +117,20 @@ class FocusTests(unittest.TestCase):
         activity = ProbeActivity(((0, 15000),), ((15000, 16000),))
         self.assertFalse(gate.clean(.04, .95, (0., False, activity)))
 
+    def test_live_veto_after_four_seconds(self):
+        gate = self.gate()
+        job = Future()
+        gate.guard.checks.inspect_async.side_effect = [job, done(self.probe(.8))]
+        gate.check_track.side_effect = ValueError("ambiguous")
+        packet = np.full(16000, 333, "<i2").tobytes()
+        self.assertEqual(gate.feed(packet*3, vad, 1, False), b"")
+        self.assertEqual(gate.feed(packet, vad, 1, False), b"")
+        self.assertEqual(gate.timing()["buffered_ms"], 4000)
+        job.set_result(self.probe())
+        self.assertEqual(gate.feed(packet[:9600], vad, 1, False), bytes(137600))
+        self.assertEqual(gate.focus_error, "unclear")
+        self.assertFalse(gate.matches)
+
     def test_whole_track_veto_precedes_any_release(self):
         gate = self.gate()
         gate.check_track.side_effect = ValueError("two voices")
