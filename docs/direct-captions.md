@@ -34,3 +34,7 @@
 7. Prevented draft flicker when a normal preview briefly disappears. Node client regression test passed for delayed responses and preview withdrawal.
 
 8. Launch python run_live_test.py --classic-mic --port 18284 and open http://127.0.0.1:18284/#microphone. Original live words and newest-first replies, simplified direct start and downloadable report. First speakers may include nearby voices. HTTP replay showed a provisional onset, 43 opening preview packets, one finished opening, no bystander text and two later caller turns without authorization while identity remained ambiguous. Node client test and 355 Python tests passed. The independent 18283 build remains available.
+
+## Continuous transcription on 18285
+
+1. At adf4657 the client sent draft-end on its first completed reply and refused every later draft packet. Reproduced in the Node client test. This matches 19.2 s of draft processing in an 88.87 s session. Guarded processing remained active.

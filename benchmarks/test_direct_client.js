@@ -38,7 +38,12 @@ vm.runInNewContext(js.slice(js.indexOf("  function queueDraft"),js.indexOf("  as
   sandbox.paintDraft(current);
   assert.equal(ui.micCaption.textContent,"");
   current.normalCaption=false;
-  current.turns.push({id:1});
+  current.turns.push({id:1,endpoint_s:1});
+  sandbox.queueDraft(current);
+  await current.draftWork;
+  assert.equal(audio.at(-1)[0],"draft-end");
+  sandbox.queueDraft(current,new Int16Array(7680));
+  assert.equal(current.draftSamples,0);
   ui.micCaption.textContent="";
   sandbox.paintDraft(current);
   assert.equal(ui.micCaption.textContent,"");
