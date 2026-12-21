@@ -487,6 +487,7 @@
     if (!s.callerReady && ["first_reply", "learning_caller"].includes(turn.speaker?.status)) s.voiceHint = "Learning your voice";
     const row = node("article", undefined, "live-turn");
     row.dataset.kept = String(!held);
+    row.dataset.sample = String(Math.round(turn.endpoint_s*rate));
     const top = node("div", undefined, "live-turn-top");
     const header = node("h3", "Turn " + turn.id);
     const language = captionLanguage(turn);
@@ -632,18 +633,64 @@
   }
 
   function paintDraft(s) {
-    // The normal live caption owns the display once available. A late
-    // opening decode must never overwrite a completed or subsequent reply.
-    if (classic && (s.flushed || s.turns.length || s.preview?.text || s.heldCount || s.normalCaption)) return;
+    // Reconcile independent clocks by sample position, never by arrival order.
+    if (classic && !s.turns.length && (s.preview?.text || s.normalCaption) && !s.finished) return;
     // Permanently remove excluded words from older windows even when
     // the server's bounded history advances. Reapply to revised words.
     s.draftWords = s.draftWords.filter(w=>!s.exclusions.some(([a,b])=>a<=w.start && w.start<b));
-    const text = s.draftWords.map(w=>w.text).join(" ");
+    let visible = s.draftWords;
+    if (classic) {
+      visible = remainingWords(s);
+      if (s.turns.length || s.finished) visible = displayProvisional(s, visible);
+      if (s.preview?.text && !s.finished) return;
+    }
+    const text = visible.map(w=>w.text).join(" ");
     s.draftText = text;
     const caption = el("micCaption");
     if (caption.textContent !== text) caption.textContent = text;
     el("micDraft").hidden = !text;
     if (text) el("micEmpty").hidden = true;
+  }
+
+  function remainingWords(s) {
+    const openingEnd = Math.round((s.turns[0]?.endpoint_s || 0)*rate);
+    return s.draftWords.filter(w=>w.start>=openingEnd && !(s.committed || []).some(r=>
+      w.start >= Math.round(r.start*rate)-1600 && w.start < Math.round(r.end*rate)+1600));
+  }
+
+  function displayProvisional(s, words) {
+    const groups = [];
+    for (const word of words) {
+      const group = groups.at(-1);
+      if (!group || word.start-group.at(-1).start > rate*.95 || word.start-group[0].start > rate*8)
+        groups.push([word]);
+      else group.push(word);
+    }
+    const live = !s.finished && groups.length &&
+      s.draftThrough-groups.at(-1).at(-1).start < rate*1.25 ? groups.pop() : [];
+    const previous = s.localReplies || new Map();
+    const next = new Map();
+    for (const group of groups) {
+      const start = group[0].start;
+      let row = previous.get(start);
+      if (!row) {
+        row = node("article", undefined, "live-turn");
+        row.dataset.sample = String(start);
+        const top = node("div", undefined, "live-turn-top");
+        top.append(node("h3", (start/rate).toFixed(1)+" s"),node("span","Provisional","turn-state"));
+        row.append(top,node("p","","words"),node("p","Speaker unconfirmed · local only","turn-reason"));
+        const list = el("micTurns");
+        const before = Array.from(list.children).find(item=>Number(item.dataset.sample)<start);
+        list.insertBefore(row,before || null);
+      }
+      const line = group.map(w=>w.text).join(" ");
+      if (row.children[1].textContent !== line) row.children[1].textContent = line;
+      next.set(start,row);
+    }
+    for (const [start,row] of previous) if (!next.has(start)) row.remove();
+    s.localReplies = next;
+    if (next.size) el("micEmpty").hidden = true;
+    return live;
   }
 
   async function pump(s) {
@@ -756,6 +803,7 @@
           if (focus) await s.draftWork;
           if (s !== current) return;
           s.finished = true;
+          if (classic) paintDraft(s);
           if (!s.checkRows.size) release(s);
           current = null;
           button("Start microphone");

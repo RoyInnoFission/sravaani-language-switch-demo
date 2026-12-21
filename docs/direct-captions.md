@@ -44,3 +44,5 @@
 3. Only Stop ends the independent audio stream. The client sent 210 consecutive post-reply packets (100.8 s) before a single final flush in the simulated test.
 
 4. Retain isolated provisional mismatches only in the unverified draft. A repeated high-confidence alternate suppresses both crops. The trusted reference, verified transcript and permission rules are unchanged. Eight tests passed.
+
+5. Time-aligned drafts appear in the same live area, then become provisional local rows on a pause or Stop. Normal committed segments supersede overlapping drafts. No local rows enter event or action channels. Node tests passed.
