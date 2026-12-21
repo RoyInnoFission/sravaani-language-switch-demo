@@ -1210,6 +1210,10 @@ class TurnStream(Stream):
                             self.route = self.previous_turn_language
                             partial, live, samples_to_endpoint = [], None, None
                             continue
+                    # Offline scheduling experiments opt in via a stream subclass.
+                    # Use only the closing turn, never the next buffered reply.
+                    if getattr(type(self), "before_verification", None) and observed and self.speaker_guard:
+                        self.before_verification(source[:n], observed, final and boundary is None)
                     interference = None
                     if self.endpoint_context and self.speaker_guard and observed:
                         interference = self.speaker_guard.interference(source[observed[0]["start"]:observed[-1]["end"]])
