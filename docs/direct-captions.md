@@ -8,3 +8,5 @@
 3. Added original-sample ASR with time-indexed revisions, a six-second rolling boundary and explicit release at stop. Both direct tests passed, including sample zero and long input.
 
 4. Isolated provisional decoding from the speaker lock and reference updates. Only a guarded focus browser session creates a draft. No draft can seed a reference, enter events or receive a receipt. Three tests passed including a locked verifier and replay.
+
+5. Added sample-aligned exclusions for confident other, competing voice and playback decisions. Unknown overlap stays provisional. Quiet packets seal short replies and Stop flushes partial packets. Five direct tests passed.

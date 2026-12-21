@@ -6,6 +6,13 @@ PACKET = 7680
 LIMIT = 6*RATE
 
 
+def excluded_spans(spans):
+    # Only explicit non-caller classifications remove draft words. Uncertain
+    # evidence still has no path into verified text or downstream permission.
+    return [[s["start"], s["end"]] for s in spans
+            if not s["decoder"] and s["reason"] in ("other", "competing_voice", "playback")]
+
+
 class Draft:
     def __init__(self, asr):
         self.asr = asr
@@ -43,7 +50,9 @@ class Draft:
             del self.pcm[:2*cut]
             pcm = pcm[cut:]
         rows.extend(self.decode(pcm))
-        if final:
+        # Seal a short reply after a quiet packet. Keep the next onset separate.
+        quiet = len(pcm) >= PACKET and np.max(np.abs(pcm[-PACKET:].astype(np.int32))) < 32
+        if final or quiet:
             self.base += len(pcm)
             self.pcm.clear()
         return dict(replace_from=replace, rows=rows, through=self.base+len(self.pcm)//2)

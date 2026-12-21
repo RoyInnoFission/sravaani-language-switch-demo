@@ -25,6 +25,23 @@ class DirectTests(unittest.TestCase):
         engine.clear()
         self.assertIsNone(engine.draft)
 
+    def test_short_reply_before_pause_and_stop(self):
+        from playback.direct_caption import Draft, PACKET
+        asr = Mock()
+        asr.timed_pieces.return_value = [(0, 1)]
+        asr.sp.decode.return_value = "हाँ"
+        d = Draft(asr)
+        d.feed(b"ab"*2000)
+        self.assertEqual(d.feed(bytes(2*PACKET))["rows"][0]["text"], "हाँ")
+        self.assertEqual(d.feed(b"xy"*600, True)["replace_from"], PACKET+2000)
+        self.assertFalse(d.pcm)
+
+    def test_exclude_identified_others_preserve_uncertain_drafts(self):
+        from playback.direct_caption import excluded_spans
+        spans = [dict(start=i, end=i+1, reason=r, decoder=[])
+                 for i, r in enumerate(["short", "other", "uncertain", "competing_voice", "overlap"])]
+        self.assertEqual(excluded_spans(spans), [[1, 2], [3, 4]])
+
     def test_raw_onset_and_bounded_release(self):
         from playback.direct_caption import Draft, LIMIT, PACKET
         asr = Mock()

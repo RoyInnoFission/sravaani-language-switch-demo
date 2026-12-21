@@ -271,6 +271,9 @@ class Engine:
                     self.playback_seen = during_playback
                 if self.asr_events:
                     self.asr_events.publish(result, round((time.perf_counter()-started)*1000), len(data)/32)
+                if self.draft is not None and speaker_guard:
+                    from playback.direct_caption import excluded_spans
+                    result = dict(result, draft_exclusions=excluded_spans(speaker_guard.gate.spans))
             except Exception:
                 self.clear()
                 raise
