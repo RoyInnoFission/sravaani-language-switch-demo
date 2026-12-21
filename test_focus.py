@@ -45,6 +45,15 @@ class BufferTests(unittest.TestCase):
         buf.clear()
         self.assertTrue(job.cancelled())
 
+    def test_defer_short_opening_until_second_crop(self):
+        buf = OpeningBuffer()
+        buf.append(bytes(48000))
+        first = dict(start=0, end=16000)
+        self.assertFalse(buf.plan(lambda _: [first], False))
+        buf.append(bytes(48000))
+        self.assertTrue(buf.plan(lambda _: [first, dict(start=26000, end=46000)], False))
+        self.assertEqual(buf.ranges, [(0, 16000), (26000, 46000)])
+
     def test_no_bridging_handoff(self):
         buf = OpeningBuffer()
         buf.append(bytes(96000))

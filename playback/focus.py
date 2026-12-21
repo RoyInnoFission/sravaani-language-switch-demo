@@ -17,6 +17,7 @@ class OpeningBuffer:
         self.results = []
         self.job = self.started = None
         self.rechecked = False
+        self.paused = False
 
     def clear(self):
         if self.job is not None:
@@ -52,6 +53,19 @@ class OpeningBuffer:
         if b-a < 3*RATE and not (stopped or exhausted):
             return False
         if b-a < RATE*1.5:
+            # Keep the first word while waiting for another independent crop.
+            # Never skip an intervening voice or treat the gap as verified.
+            following = [r for r in regions if r["start"] >= b]
+            if b-a >= RATE*.75 and following:
+                c = following[0]["start"]
+                d = following[0]["end"]
+                if c-b <= RATE*1.5 and d-c >= RATE*.75 and d <= 5*RATE:
+                    self.ranges = [(max(0, a-2560), b), (c, min(d, c+RATE*3//2))]
+                    self.started = monotonic()
+                    self.paused = True
+                    return True
+            if not exhausted:
+                return False
             raise ValueError("Insufficient opening")
         start = max(0, a-2560)
         end = min(len(pcm), b+960, a+3*RATE)
@@ -127,7 +141,7 @@ class FocusGate(AdaptiveGate):
         return True
 
     def bind_opening(self, buf):
-        if not all(map(self.suitable, buf.results)):
+        if buf.paused or not all(map(self.suitable, buf.results)):
             return False
         lengths = tuple(right-left for left, right in buf.ranges)
         a, b = buf.results

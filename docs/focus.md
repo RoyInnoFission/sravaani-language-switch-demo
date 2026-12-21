@@ -171,3 +171,5 @@ utterance therefore retained its onset but was not completely preserved.
 1. Reproduced a 4.3 s rejection with a delayed probe and simulated track veto. The old browser abandoned every opening error. The original check cannot be identified from the screenshot. All 11 test_focus tests passed.
 
 2. Added bounded, audio-free failure diagnostics. All 11 focus tests passed including stage and duration assertions. Comparison baseline is the 18280 run above.
+
+3. Deferred short openings within the original five-second analysis window. Paused pairs remain blocked pending verification. All 12 focus tests passed.
