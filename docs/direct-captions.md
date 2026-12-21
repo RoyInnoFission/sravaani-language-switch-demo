@@ -52,3 +52,7 @@
 7. All four residual tokens were 8–24 ms outside a known other interval. Added 40 ms draft-only margins. Replaying the same 114.46 s retained 17/17 caller replies, 31 edits, 2 deletions, 7 correct first words, 0/8 final bystander captions and 0 permissions for bystanders. Development replay only. P50/95/99 84/453/579 ms per 480 ms batch, RTF 0.282. Catch-up batches, absolute sample offsets and isolated draft state prevent transient request failures ending all future captions. 357 Python and Node client checks passed.
 
 8. Launch python run_live_test.py --classic-mic --port 18285. Same one-click microphone and newest-first reply list. Provisional rows stay local, never grant permission and may include nearby voices before or without reliable attribution. Filter counts are independent of local captions. node benchmarks/test_direct_client.js covered late replies, replacement, removal and Stop. python -m benchmarks.continuous_http ran 114.46 s of public audio in 39.33 s through both live endpoints. Last token at 111.8 s, 16 normal turns. Accelerated replay, not a recording of the user. No production rollout.
+
+## Live wording retention on 18286
+
+1. At ecfa553, a synthetic five-word multilingual result became two single-letter tokens under TurnStream.select. This reproduces a mechanism consistent with the 23.96–26.20 s timeline discrepancy. No private text or audio in tests. One test passed.
