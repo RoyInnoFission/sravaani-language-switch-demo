@@ -112,6 +112,7 @@ class FocusGate(AdaptiveGate):
         self.focus_error = None
         self.last_failure = None
         self.failures = 0
+        self.onset_hint = None
         self.initial_end = 0
         self.track_checked = False
         self.leading = 0
@@ -152,7 +153,12 @@ class FocusGate(AdaptiveGate):
             return False
         lengths = tuple(right-left for left, right in buf.ranges)
         a, b = buf.results
-        if not self.supports(a[0], b[0], min(lengths), strong=buf.paused):
+        if self.failures and self.onset_hint is not None:
+            # Mixed audio is only a continuity veto. Never enroll from it.
+            if not all(self.supports(self.onset_hint, result[0], length, strong=True)
+                       for result, length in zip(buf.results, lengths)):
+                return False
+        if not self.supports(a[0], b[0], min(lengths), strong=buf.paused or bool(self.failures)):
             return False
         identity = self.guard.identity
         if self.supports(a[0], b[0], min(lengths), strong=True):
@@ -183,14 +189,19 @@ class FocusGate(AdaptiveGate):
             raise TimeoutError
         bounded(self.guard.checks, enroll_track, audio, timeout=remaining)
 
-    def retry_opening(self):
-        if not self.focus_error or self.initial_end or self.guard.identity.reference is not None:
-            return False
-        self.leading = self.cursor
-        self.capture = OpeningBuffer()
+    def continue_listening(self, buf, stage, total):
+        from playback.voice_fusion import VoicePrint
+        if self.onset_hint is None and buf.results and isinstance(buf.results[0][0], VoicePrint):
+            self.onset_hint = buf.results[0][0]
+        tail = buf.unexamined() if stage != "capture" else b""
+        consumed = total-len(tail)
+        self.cursor = self.leading = self.leading+consumed//2
         self.track_checked = False
-        self.focus_error = None
-        return True
+        self.capture = OpeningBuffer()
+        self.capture.append(tail)
+        self.last_failure["withheld_ms"] = consumed//32
+        buf.clear()
+        return bytes(consumed)
 
     def feed(self, data, vad, turn, final):
         if self.focus_error:
@@ -230,11 +241,14 @@ class FocusGate(AdaptiveGate):
             if not self.bind_opening(buf):
                 raise ValueError("Multiple or unclear voices")
         except Exception as exc:
-            self.focus_error = "unclear" if isinstance(exc, ValueError) else "unavailable"
+            error = "unclear" if isinstance(exc, ValueError) else "unavailable"
             self.failures += 1
             self.last_failure = dict(stage=stage, buffered_ms=total//32,
                                      end_sample=self.leading+total//2,
-                                     reason="timeout" if isinstance(exc, TimeoutError) else self.focus_error)
+                                     reason="timeout" if isinstance(exc, TimeoutError) else error)
+            if not final:
+                return self.continue_listening(buf, stage, total)
+            self.focus_error = error
             self.capture = None
             buf.clear()
             self.cursor = self.leading+total//2
@@ -252,6 +266,7 @@ class FocusGate(AdaptiveGate):
             self.add_clean_audio(np.frombuffer(clean, "<i2"))
         self.capture = None
         buf.clear()
+        self.onset_hint = None
         self.cursor = self.initial_end
         self.vad_tail = np.frombuffer(original[2*max(start, end-8192):2*end], "<i2")
         return bytes(2*start)+original[2*start:2*end]+super().feed(original[2*end:], vad, turn, final)

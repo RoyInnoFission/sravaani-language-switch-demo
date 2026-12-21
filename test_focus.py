@@ -125,45 +125,19 @@ class FocusTests(unittest.TestCase):
             self.assertEqual(gate.feed(audio, vad, 2, True), bytes(len(audio)))
             self.assertFalse(gate.matches)
 
-    def test_retry_packet_owner_sequence_and_replay(self):
-        from playback.live_server import Engine, ClientError
-        from time import monotonic
-        engine = Engine()
-        engine.owner = "caller"
-        engine.touched = monotonic()
+    def test_continuous_recovery_rejects_unrelated_next_voice(self):
         g = self.gate()
-        g.focus_error = "unclear"
-        g.capture = None
-        engine.stream = Mock()
-        engine.stream.speaker_guard.gate = g
-        engine.stream.feed.return_value = {}
-        def packet(owner="caller", seq=0, playback=False):
-            return engine.request("audio", owner, seq, bytes(3200), "auto",
-                                  retry_opening=True, during_playback=playback)
-        for kwargs in [dict(owner="other"), dict(seq=1), dict(playback=True)]:
-            with self.assertRaises(ClientError):
-                packet(**kwargs)
-        self.assertIsNone(g.capture)
-        self.assertEqual(packet(), {})
-        self.assertIsNotNone(g.capture)
-        self.assertEqual(packet(), {})
-        engine.stream.feed.assert_called_once()
-        with self.assertRaises(ClientError):
-            packet(seq=1)
-
-    def test_retry_requires_explicit_selection_and_fresh_checks(self):
-        g = self.gate()
-        self.assertFalse(g.retry_opening())
         x = np.full(48000, 321, "<i2").tobytes()
-        g.guard.checks.inspect_async.side_effect = [done(self.probe(s)) for s in (1, .01, 1, .8)]
-        self.assertEqual(g.feed(x, vad, 1, False), bytes(len(x)))
-        self.assertEqual(g.feed(x, vad, 1, False), bytes(len(x)))
-        self.assertTrue(g.retry_opening())
+        g.check_track.side_effect = [ValueError("mixed"), None, None]
+        g.guard.checks.inspect_async.side_effect = [done(self.probe(s)) for s in (1, .8, .01, .01, 1, .8)]
+        for _ in range(2):
+            self.assertEqual(g.feed(x, vad, 1, False), bytes(len(x)))
+            self.assertIsNone(g.guard.identity.reference)
+            self.assertTrue(g.timing()["learning"])
         self.assertEqual(g.feed(x, vad, 1, True), x)
         self.assertEqual(g.matches[0][0], 96000)
-        self.assertEqual(g.check_track.call_count, 2)
-        self.assertFalse(g.retry_opening())
-        self.assertEqual(g.timing()["opening_failures"], 1)
+        self.assertEqual(g.check_track.call_count, 3)
+        self.assertEqual(g.timing()["opening_failures"], 2)
 
     def test_silent_lead_in_preserves_clock_and_first_sample(self):
         gate = self.gate()
@@ -211,8 +185,9 @@ class FocusTests(unittest.TestCase):
         self.assertEqual(gate.feed(packet, vad, 1, False), b"")
         self.assertEqual(gate.timing()["buffered_ms"], 4000)
         job.set_result(self.probe())
-        self.assertEqual(gate.feed(packet[:9600], vad, 1, False), bytes(137600))
-        self.assertEqual(gate.focus_error, "unclear")
+        self.assertEqual(gate.feed(packet[:9600], vad, 1, False), bytes(96000))
+        self.assertIsNone(gate.focus_error)
+        self.assertEqual(gate.timing()["buffered_ms"], 1300)
         self.assertEqual(gate.timing()["last_opening_failure"]["stage"], "speaker_track")
         self.assertEqual(gate.timing()["last_opening_failure"]["buffered_ms"], 4300)
         self.assertFalse(gate.matches)
