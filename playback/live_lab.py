@@ -215,7 +215,7 @@ class Session:
                 isolation_model()
             self.guard = DiagnosticGuard(checks, CallerIdentity(isolate_caller=config["isolate"]), require_match=True)
         self.stream = (Direct(local,config["mode"]=="B") if config["mode"] in ("A","B")
-                       else LabTurns(local,config,self.guard))
+                       else getattr(self,"turn_class",LabTurns)(local,config,self.guard))
         self.cpu = time.process_time()
         self.clock = CLOCK()
 
@@ -294,7 +294,12 @@ class LabEngine(server.Engine):
                 if "realtime" in config or "_original_stream" in vars(self.model):
                     from playback.realtime import lab_encoder
                     lab_encoder(self.model,config.get("realtime"))
-                if "realtime" in config:
+                if getattr(self,"endpoint_only",False):
+                    from playback.endpoint_lab import Session as EndpointSession
+                    if "endpoint" not in config:
+                        raise ValueError("Endpoint session required")
+                    self.session=EndpointSession(self.model,config)
+                elif "realtime" in config:
                     from playback.realtime import create
                     arm=config.pop("realtime")
                     experiment=config.pop("ablation",{})
@@ -360,7 +365,10 @@ class LabEngine(server.Engine):
             s = self.session
             card = s.cards.get(payload["id"])
             tags, expected = payload["tags"], payload["expected"]
-            if (not card or not isinstance(tags,list) or not set(tags)<=TAGS
+            allowed=TAGS
+            if "endpoint" in s.config:
+                from playback.endpoint_lab import TAGS as allowed
+            if (not card or not isinstance(tags,list) or not set(tags)<=allowed
                     or not isinstance(expected,str) or len(expected)>2000 or not (tags or expected.strip())):
                 raise ValueError("Invalid review")
             if card.get("speaker",{}).get("status")=="pending":
@@ -369,7 +377,19 @@ class LabEngine(server.Engine):
                           inventory=s.inventory, turn=card, tags=tags, expected=expected)
             LOG.parent.mkdir(parents=True,exist_ok=True)
             path = LOG
-            if "realtime" in s.config:
+            if "endpoint" in s.config:
+                marks=payload.get("marks",[])
+                if (not isinstance(marks,list) or len(marks)>120 or
+                        any(type(m) is not int or m<0 or m>s.samples for m in marks)):
+                    raise ValueError("Invalid boundary marks")
+                record["expected_samples"]=sorted(set(marks))
+                for field in ("delivery_ms","queue_ms"):
+                    value=payload.get(field)
+                    if type(value) in (float,int) and 0<=value<=600000:
+                        record[field]=round(value,2)
+                path=ROOT/".local-demo/phase6a/observations.jsonl"
+                path.parent.mkdir(parents=True,exist_ok=True)
+            elif "realtime" in s.config:
                 path = ROOT/".local-demo/phase5b/observations.jsonl"
                 path.parent.mkdir(parents=True,exist_ok=True)
             elif "ablation" in s.config:

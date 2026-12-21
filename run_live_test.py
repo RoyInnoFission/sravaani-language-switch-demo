@@ -8,7 +8,7 @@ import webbrowser
 ROOT = Path(__file__).resolve().parent
 
 
-def build_page(destination, port, *, lab=False):
+def build_page(destination, port, *, lab=False, endpoint=False):
     here = ROOT / "playback"
     # The replay view is disabled in this microphone-only build.
     helpers = """
@@ -26,6 +26,9 @@ el("replayMode").title="Saved recordings are not included in this microphone tes
     if lab:
         text = text.replace("<body>", '<body data-lab>')
         text = text.replace("</style>", (here/"lab.css").read_text("utf8") + "</style>")
+    if endpoint:
+        helpers += (here / "endpoint_ui.js").read_text("utf8")
+        text = text.replace("</style>", (here/"endpoint.css").read_text("utf8") + "</style>")
     for token, value in {
         "__PLAYER_STYLES__": (here / "player.css").read_text("utf8"),
         "__PLAYER_SCRIPT__": helpers,
@@ -45,12 +48,18 @@ def main():
     parser.add_argument("--port", type=int, default=18249)
     parser.add_argument("--open", action="store_true")
     parser.add_argument("--lab", action="store_true", help="Local experimental microphone laboratory")
+    parser.add_argument("--endpoint",action="store_true",help="Phase 6A endpoint-only lab")
     args = parser.parse_args()
+    if args.endpoint:
+        args.lab=True
     if args.lab:
         os.environ.update(HF_HUB_OFFLINE="1", SRAVAANI_SMART_TURN="on")
     os.environ.update(SRAVAANI_HI_FINAL="precision", SRAVAANI_EN_FINAL="whisper",
                       SRAVAANI_REQUIRE_CALLER_MATCH="on", SRAVAANI_CALLER_FUSION="trained",
                       SRAVAANI_MATCH_TRANSCRIPT_LANGUAGE="on", SRAVAANI_CALLER_ISOLATION="off")
+    if args.endpoint:
+        os.environ.update(SRAVAANI_EN_FINAL="off", SRAVAANI_VERIFY_ENGLISH="0",
+                          SRAVAANI_REQUIRE_CALLER_MATCH="off", SRAVAANI_CALLER_FUSION="off")
     from playback import live_server as ls
     from playback.turn_routing import TurnModel
     from playback.speech_check import SpeechChecks
@@ -62,10 +71,11 @@ def main():
         from playback.live_lab import LabServer, LabHandler, LabEngine
         Server, Handler, Engine = LabServer, LabHandler, LabEngine
         ls.PLAYER = ls.PLAYER.with_name(f"lab-{args.port}.html")
-    build_page(ls.PLAYER, args.port, lab=args.lab)
+    build_page(ls.PLAYER, args.port, lab=args.lab, endpoint=args.endpoint)
     with Server(("127.0.0.1", args.port), Handler) as server:
         server.authority = f"127.0.0.1:{args.port}"
         server.engine = Engine()
+        server.engine.endpoint_only = args.endpoint
         server.engine.model = TurnModel()
         server.engine.speech_checks = SpeechChecks(ROOT / "models/speech-selection")
         if not args.lab:

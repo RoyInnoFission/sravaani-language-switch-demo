@@ -109,6 +109,7 @@ document.querySelector(".live-controls").insertAdjacentHTML("afterend",`
 <details id="routing"><summary>5B decoder trace · 16 kHz sample ranges</summary><div id="calls" style="max-height:16rem;overflow:auto"></div></details>
 <p class="labNote">Cosines compare the last completed probe with earlier enrollment anchors. 5A shows raw cosines averaged over two anchors. Expand a turn for both scores. A dash means no evidence. CPU uses 100% per logical core. Timing excludes assistant response.</p>
 </details>`);
+const endpoint=typeof endpointLab==="function"?endpointLab($,()=>saved,()=>!!current):null;
 const numeric=(x,d=0,unit="")=>Number.isFinite(x)?x.toFixed(d)+unit:"—";
 const status=(text,error=false)=>{$("micStatus").textContent=text;$("micStatus").dataset.error=error;};
 function preset(){
@@ -138,6 +139,11 @@ function intervals(){
   });
 }
 function refresh(){
+  if(endpoint){
+    $("plan").textContent="6A · "+$("trial").selectedOptions[0].textContent+" · speaker processing off";
+    $("models").textContent="SraVaani 1.0 · Silero v6"+($("trial").value==="6B"?"":" · Smart Turn 3.2");
+    return;
+  }
   const t=$("trial").value, variant=!!trials[t];
   $("variants").hidden=!variant;
   $("architecture").disabled=!!t;
@@ -172,7 +178,7 @@ async function models(){
   if(!response.ok) throw Error("Local model inventory unavailable.");
   inventory=await response.json();
 }
-$("trial").value="";
+if(!endpoint)$("trial").value="";
 $("architecture").value="C";
 $("architecture").onchange=preset;
 $("trial").onchange=chooseTrial;
@@ -186,8 +192,14 @@ function lock(on){
   $("micToggle").disabled=false;
   $("micStage").textContent=on?"Starting":"Ready";
 }
-$("forget").onclick=()=>{saved=null;$("trusted").value="";lock(false);};
+$("forget").onclick=()=>{saved=null;endpoint?.begin(null);$("trusted").value="";lock(false);};
 function config(s){
+  if(endpoint){
+    const arm=$("trial").value[1],smart=arm!=="B";
+    if(smart&&!inventory.smart)throw Error("Smart Turn unavailable.");
+    return {endpoint:[arm,s.kind],mode:"C",context:"faq",language:true,speaker:"off",noise:"off",
+      smart,adaptive:smart,isolate:false,scenario:s.scenario,pair:s.pair,replay:s.replay,retain:s.keep,capture:s.capture};
+  }
   if($("trial").value&&!inventory.smart)throw Error("Smart Turn unavailable for this experiment.");
   const opt={mode:$("architecture").value,context:reply.value,language:track.checked,
     speaker:$("speaker").value,noise:$("noise").value,smart:$("smart").checked,
@@ -237,7 +249,7 @@ function card(s,t){
   const held=t.held||!t.text;
   box.dataset.held=held;
   const title=held?"Held · provisional":"Final ASR";
-  box.append(node("strong",title+" · "+s.options.mode+" · "+t.end.toFixed(2)+" s"),
+  box.append(node("strong",title+" · "+(s.options.endpoint?.[0]||s.options.mode)+" · "+t.end.toFixed(2)+" s"),
     node("p",t.text||"No final words"),node("small",[t.reason,t.speaker.status,t.language,
       ...(t.decoders||[])].filter(Boolean).join(" · "),"labNote"));
   if(s.options.ablation){
@@ -250,10 +262,11 @@ function card(s,t){
     const paths=t.waveform.map(r=>r.source+" "+r.start+"–"+r.end).join(", ");
     box.append(node("div",paths+(t.restored?" · matched original reread":"")+" · VAD to card "+numeric(t.clientDelay,0," ms"),"labNote"));
   }
+  endpoint?.annotate(t,box);
   const form=node("details",undefined,"labReview labBox");
   const summary=node("summary","Rate this reply");
   const options=node("div",undefined,"labRow");
-  for(const [k,label] of Object.entries(tags)){
+  for(const [k,label] of Object.entries(endpoint?.tags||tags)){
     const input=node("input");input.type="checkbox";input.value=k;
     const a=node("label");a.append(input,label);options.append(a);
   }
@@ -266,7 +279,7 @@ function card(s,t){
     if(!tags.length&&!text.value.trim()){note.textContent=" Choose an observation or add expected text.";return;}
     button.disabled=true;
     try{
-      await send(s,"rate",JSON.stringify({id:t.id,tags,expected:text.value}));
+      await send(s,"rate",JSON.stringify({id:t.id,tags,expected:text.value,marks:s.marks,delivery_ms:t.delivery,queue_ms:t.queuedDelay}));
       dirty.delete(form);summary.textContent="Saved locally · edit rating";form.open=false;
       note.textContent=" Saved";
     }catch(e){note.textContent=" "+e.message;}finally{button.disabled=false;}
@@ -318,6 +331,7 @@ function paint(s,result){
         node("b",wall+" ms wall / "+cpu+" ms thread CPU"));$("metrics").append(div);
     }
   }
+  if(endpoint)endpoint.update(s,result);
   if(d.trial)diagnostics(s,result);
   for(const t of result.cards)card(s,t);
   if(s.options.ablation){
@@ -421,8 +435,8 @@ async function pump(s){
       s.roundTrip=performance.now()-t;s.seq++;s.sent+=n;s.size=n;s.times.push(s.roundTrip);paint(s,result);
       if(!n){
         if(s.keep&&!s.replay&&s.samples)$("trusted").value="";
-        if(s.keep&&!s.replay&&s.samples)saved={id:s.pair,blocks:s.blocks,samples:s.samples,capture:s.capture,scenario:s.scenario};
-        current=null;lock(false);$("micLevel").value=0;$("micSpeaking").textContent="Stopped";
+        if(s.keep&&!s.replay&&s.samples)saved={id:s.pair,blocks:s.blocks,samples:s.samples,capture:s.capture,scenario:s.scenario,marks:s.marks,kind:s.kind};
+        current=null;lock(false);endpoint?.draw();$("micLevel").value=0;$("micSpeaking").textContent="Stopped";
         $("micStage").textContent="Finished";status("Save your observations before the next run.");
         $("retain").checked=false;await models();refresh();return;
       }
@@ -446,7 +460,11 @@ async function begin(take){
   const s=current={sent:0,run:0,longest:0,depths:[],onsets:[],times:[],partials:[],finalTimes:[],waits:[],cards:new Map(),id:crypto.randomUUID(),pair:take?.id||crypto.randomUUID(),replay:!!take,
     keep:!!take||$("retain").checked,blocks:[],queue:[],queued:0,samples:0,seq:0,
     scenario:take?.scenario??$("scenario").selectedIndex,capture:take?.capture||{}};
-  $("scenario").selectedIndex=s.scenario;$("scenario").onchange();
+  if(!endpoint||$("scenario").selectedIndex!==s.scenario){
+    $("scenario").selectedIndex=s.scenario;$("scenario").onchange();
+    if(endpoint&&take?.kind)$("expected").value=take.kind;
+  }
+  endpoint?.begin(s,take);
   lock(true);status("Preparing local session…");
   $("micTurns").replaceChildren();$("metrics").replaceChildren();
   $("micKeptCount").textContent=$("micHeldCount").textContent="0";
