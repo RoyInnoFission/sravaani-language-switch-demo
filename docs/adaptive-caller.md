@@ -361,3 +361,35 @@ bystander-only clips (previously 1/5), and 0/1 three-way clip.
 The broader post_confirmation development test showed a tradeoff.
 Other-speaker matches fell from 4/360 to 2/360 and caller retention
 fell from 61/72 to 58/72. Neither test establishes production accuracy.
+
+### Overlap follow-up
+
+Run python -m benchmarks.side_by_side --audit. This offline diagnostic
+rotates the caller, uses the first three seconds of a different recording
+as the clean reference, and evaluates the extractor before speaker checks.
+Changes in scale-invariant signal-to-distortion ratio relative to each
+unprocessed three-person mixture were -5.72, +4.31 and -4.83 dB. Priming
+the recurrent state with the reference changed those results to -3.24,
++2.46 and -1.85 dB. With the caller absent the standard extractor retained
+75 to 86 percent of input RMS. These are three controlled examples.
+Recurrent priming alone cannot justify accepting the output.
+
+The adaptive microphone now stages up to six confirmation fragments.
+Only clean evidence actually used in a successful confirmation can
+contribute to the extraction reference. If extraction fails on a partial
+overlap, the gate independently checks the longest detected solo span
+outside the overlap against both references and the opening voice. Only
+the verified interval goes to recognition. A simultaneous mixture without
+a verified target remains suppressed. The HTTP replay reports this case
+separately and does not count silence as successful extraction.
+
+The pooled caption check now ignores dissimilar competing examples.
+Caller retention rose from 58 to 59 of 72 on post_confirmation, with
+2/360 other-speaker matches in both versions. A looser ECAPA exception
+yielded 60/72 but 3/360 and was discarded. The three-person HTTP test
+still kept all four solo caller turns and no bystander-only turns, but
+lost the simultaneous caller. These remain development results.
+
+Design references include [VoiceFilter-Lite](https://arxiv.org/abs/2009.04323)
+for selective suppression and [target-absent evaluation](https://arxiv.org/abs/2204.04811)
+for independent voice checks. Neither paper's trained model ran here.

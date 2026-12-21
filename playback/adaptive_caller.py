@@ -19,6 +19,7 @@ class AdaptiveGate(SegmentGate):
         self.other_examples = deque(maxlen=24)
         self.supporting_turns = deque(maxlen=3)
         self.voice_examples = deque(maxlen=6)
+        self.pending_clips = deque(maxlen=6)
         self.vad_tail = np.empty(0, dtype="<i2")
         identity = guard.identity
         self.opening = not identity.opening_used and identity.reference is None and identity.provisional is None
@@ -104,6 +105,12 @@ class AdaptiveGate(SegmentGate):
         return (raw >= (.14 if strong else .09) and secondary >= (.24 if strong else .16)
                 and joint >= ((.31 if short else .36) if strong else (.23 if short else .27)))
 
+    def stage_clip(self, evidence, samples):
+        # Keep the exact waveform only until this confirmation turn resolves.
+        if (self.wideband and not self.guard.during_playback and evidence[1] < .05
+                and evidence[2] >= .7 and not any(evidence[4:6]) and len(samples) >= RATE//2):
+            self.pending_clips.append((evidence, samples.copy()))
+
     def note_clean(self, evidence, samples):
         """Accumulate only confirmed, non-overlapping, independent source spans."""
         identity = self.guard.identity
@@ -130,6 +137,31 @@ class AdaptiveGate(SegmentGate):
             audio = np.concatenate(clips)[:3*RATE]
             identity.clean_clips = []
             identity.extraction = ENROLLMENT.submit(prepare, (identity.reference, identity.confirmation), audio)
+
+    def solo_remainder(self, samples, source):
+        """Rescore only a continuous solo region outside detected overlap."""
+        if (not self.wideband or self.guard.during_playback or self.guard.identity.reference is None
+                or not source or len(source) < 6 or not source[5] or not source[5].overlap):
+            return None
+        activity = source[5]
+        # Never bridge two solo runs across an overlap.
+        runs = [(a, b) for a, b in activity.solo if 0 <= a < b <= len(samples)
+                and b-a >= RATE//2
+                and all(b <= left or a >= right for left, right in activity.overlap)]
+        if not runs:
+            return None
+        a, b = max(runs, key=lambda span: span[1]-span[0])
+        from playback.target_speaker import bounded, clean
+        try:
+            result = bounded(self.guard.checks, self.guard.checks.inspect_guard,
+                             samples[a:b].tobytes(), timeout=1.)
+            if not clean(result, enrollment=True) or not self.opening_match(result[0], b-a):
+                return None
+            if not self.matches_caller(result[0], b-a):
+                return None
+            return a, b, result
+        except Exception:
+            return None
 
     def recover(self, samples, source):
         """Only an isolated, independently verified waveform can rescue overlap."""
@@ -275,14 +307,17 @@ class AdaptiveGate(SegmentGate):
             return True
         if not self.other_examples:
             return False
+        strength = max(first, second)
+        competitors = [float(other.joint @ vector.joint) for _, other in self.other_examples]
+        # Unrelated voices in memory are not evidence against the caller.
+        if recovery == "pooled_match" and max(competitors) < .25:
+            return False
         if recovery == "pooled_match" and first < .30:
             return True
-        strength = max(first, second)
         if first < .24 and strength < .40:
             return True
         if strength >= .32:
             return False
-        competitors = [float(other.joint @ vector.joint) for _, other in self.other_examples]
         return (max(competitors) >= max(.38, strength+.04)
                 or sum(score >= max(.32, strength) for score in competitors) >= 2)
 
@@ -413,6 +448,12 @@ class AdaptiveGate(SegmentGate):
                                 identity.provisional = prior
                                 identity.anchor_lengths = (n, n)
                                 status = "learning_caller"
+        if self.pending_clips:
+            if ready and accepted and has_transcript and status == "reference_ready":
+                for probe, pcm in self.pending_clips:
+                    if any(probe is item for item in evidence):
+                        self.note_clean(probe, pcm)
+            self.pending_clips.clear()
         if not has_transcript:
             status, accepted = "no_transcript", False
         return dict(accepted=accepted, status=status, voice_match=accepted and ready,

@@ -55,7 +55,7 @@ def replay(port, clips, timings, expected=None, gap_ms=5000):
         for index, (label, start, end) in enumerate(intervals):
             hits = [t for t in events if start <= t["last_speech_s"] <= end+.35]
             print(label, [(t["speaker"]["status"], bool(t.get("receipt"))) for t in hits], flush=True)
-            if expected is not None:
+            if expected is not None and expected[index] is not None:
                 assert bool(hits) == expected[index], label
                 assert all(t["transcript"].strip() for t in hits), label
         for turn in events:

@@ -85,6 +85,13 @@ class SegmentGate:
                             v, o, speech, confirmed, _, _ = verified
                             evidence = (v, o, speech, length, confirmed, False)
                             approved, reason = True, "isolated"
+                        elif self.wideband:
+                            solo = self.solo_remainder(self.buffer[:length], result)
+                            if solo is not None:
+                                left, right, verified = solo
+                                v, o, speech, confirmed, _, _ = verified
+                                evidence = (v, o, speech, right-left, confirmed, False)
+                                approved, reason = True, "verified_solo"
                 elif enrolling and identity.reference is None:
                     approved = bool(clean and voice >= .6)
                     if approved:
@@ -141,6 +148,8 @@ class SegmentGate:
                     self.attribution.failed += 1
             self.attribution.resolve(start+left, start+right, approved and not enrolling)
         if approved:
+            if self.adaptive and reason == "match" and enrolling:
+                self.stage_clip(evidence, self.buffer[:length])
             if self.adaptive and reason == "match" and not enrolling:
                 self.note_clean(evidence, self.buffer[:length])
             self.matches.append((start+left, start+right, evidence, enrolling))

@@ -38,7 +38,36 @@ def session(port):
             ("right again", mix(c[2])), ("all three", mix(a[1], b[1], c[1])),
             ("caller last", mix(a[0]))]
     replay(port, rows, dict(packet=[], replay_to_final=[]), gap_ms=1600,
-           expected=[True, True, False, False, False, True, False, False, False, True])
+           expected=[True, True, False, False, False, True, False, False, None, True])
+
+
+def audit():
+    """Measure extraction quality separately from gate decisions, without ASR."""
+    from copy import copy
+    from playback.caller_isolation import prepare_reference
+    def sisdr(y, x):
+        y, x = y.astype(float)-y.mean(), x.astype(float)-x.mean()
+        projection = x * (x @ y) / max(1e-10, x @ x)
+        return 10*np.log10(max(1e-10, projection @ projection) /
+                           max(1e-10, (y-projection) @ (y-projection)))
+    speakers = room()
+    for index, rows in enumerate(speakers):
+        a, b, c = rows[1], speakers[(index+1)%3][1], speakers[(index+2)%3][1]
+        ref = np.frombuffer(mix(rows[0][:48000]), "<i2")
+        template = prepare_reference([ref])
+        for warm in (False, True):
+            if warm:
+                template.push(ref.astype(np.float32)/32768)
+                template.flush()
+            for present, sources in [(False, (b, c)), (True, (a, b, c))]:
+                x = np.frombuffer(mix(*sources), "<i2").astype(np.float32)/32768
+                stream = copy(template)
+                y = np.concatenate((stream.push(x), stream.flush()))
+                assert len(x) == len(y) and np.isfinite(y).all()
+                delta = sisdr(y, a[:len(y)])-sisdr(x, a[:len(y)]) if present else None
+                print(index, "warm", warm, "caller", present, "output/input RMS",
+                      round(float(np.std(y)/np.std(x)), 3), "SI-SDR change dB",
+                      round(delta, 2) if present else "-", flush=True)
 
 
 def panel():
@@ -78,5 +107,11 @@ def panel():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int)
+    parser.add_argument("--audit", action="store_true")
     args = parser.parse_args()
-    session(args.port) if args.port else panel()
+    if args.audit:
+        audit()
+    elif args.port:
+        session(args.port)
+    else:
+        panel()

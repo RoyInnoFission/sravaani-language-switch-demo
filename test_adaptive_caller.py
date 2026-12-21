@@ -147,6 +147,40 @@ class AdaptiveTests(unittest.TestCase):
         self.assertFalse(g.gate.evaluate(neighbor, 16000, True, .95)[0])
         self.assertFalse(g.gate.other_examples)
 
+    def test_confirmation_reuses_only_matching_audio(self):
+        g = self.guard()
+        g.gate.opening = False
+        voice = sample(1, 1, telephone=False)
+        self.decide(g, 1, voice)
+        e = (voice, 0., .95, 16000, 0., False)
+        pcm = np.ones(16000, "<i2")
+        g.gate.stage_clip(e, pcm)
+        g.turn = 2
+        with patch.object(g.gate, "note_clean") as note:
+            self.assertTrue(g.gate.decision([e], True)["voice_match"])
+            note.assert_called_once()
+            np.testing.assert_array_equal(note.call_args.args[1], pcm)
+        self.assertFalse(g.gate.pending_clips)
+
+    def test_solo_remainder_masks_competing_samples(self):
+        from playback.speech_check import ProbeActivity
+        g = self.guard()
+        g.gate.opening = False
+        v = g.identity.reference = g.identity.confirmation = sample(1, 1, telephone=False)
+        source = (v, .4, .95, .4, False, ProbeActivity(((8000, 20000),), ((0, 8000),)))
+        job = Future()
+        job.set_result(source)
+        g.checks.inspect_async.return_value = job
+        pcm = np.full(20000, 100, "<i2")
+        clean = (v, 0., .95, 0., False, ProbeActivity(((0, 12000),), ()))
+        with patch("playback.target_speaker.bounded", return_value=clean) as check:
+            out = g.gate.feed(pcm.tobytes(), lambda x: [dict(start=0, end=len(x))], 1, True)
+            self.assertEqual(check.call_args.args[2], pcm[8000:].tobytes())
+        self.assertEqual(out, bytes(16000)+pcm[8000:].tobytes())
+        self.assertEqual(g.gate.matches[0][:2], (8000, 20000))
+        with patch("playback.target_speaker.bounded", return_value=source):
+            self.assertIsNone(g.gate.solo_remainder(pcm, source))
+
     def test_confirmed_short_word_still_requires_both_anchors(self):
         g = self.guard()
         a = sample(1, 1, telephone=False)
