@@ -22,6 +22,10 @@ class AdaptiveGate(SegmentGate):
         self.extra_job = None
         self.sampled_until = 0
         self.latest_comparison = None
+        self.last_probe = None
+        self.retried_samples = self.recovered_samples = self.uncertain_samples = 0
+        self.passed_samples = self.other_samples = 0
+        self.spans = deque(maxlen=128)
         self.voice_examples = deque(maxlen=6)
         self.pending_clips = deque(maxlen=6)
         self.vad_tail = np.empty(0, dtype="<i2")
@@ -51,6 +55,35 @@ class AdaptiveGate(SegmentGate):
                 self.collect_opening()
                 data = b""
         return super().feed(data, vad, turn, final)
+
+    def record_span(self, start, end, left, right, reason, kept, evidence, elapsed, retry):
+        score = self.model_scores(evidence[0]) if evidence else None
+        self.latest_comparison = dict(score, kept=kept, end_ms=end//16) if score else None
+        size = end-start
+        passed = right-left if kept else 0
+        self.passed_samples += passed
+        if retry:
+            self.retried_samples += size
+        if kept and (retry or reason in {"verified_solo", "isolated", "separated"}):
+            self.recovered_samples += passed
+        if reason in {"other", "competing_voice"}:
+            self.other_samples += size
+        elif reason != "playback":
+            self.uncertain_samples += size-passed
+        self.last_probe = dict(start=start, end=end, reason=reason, retry=retry,
+                               decoder=[start+left, start+right] if kept else [],
+                               overlap=float(evidence[1]) if evidence and evidence[1] is not None else None,
+                               elapsed_ms=round(1000*elapsed))
+        self.spans.append(self.last_probe)
+
+    def timing(self):
+        identity = self.guard.identity
+        return dict(buffered_ms=len(self.buffer)//16, passed_ms=self.passed_samples//16,
+                    uncertain_ms=self.uncertain_samples//16, other_ms=self.other_samples//16,
+                    recovered_ms=self.recovered_samples//16, retried_ms=self.retried_samples//16,
+                    anchor_ms=sum(identity.anchor_lengths)//16 if identity.reference is not None else 0,
+                    references=2 if identity.reference is not None else 0,
+                    provisional=int(identity.provisional is not None), probe=self.last_probe)
 
     def consume(self, length, output, keep=False):
         # Only VAD sees prior context. The speaker model and ASR receive each
@@ -168,7 +201,8 @@ class AdaptiveGate(SegmentGate):
         """Accumulate only confirmed, non-overlapping, independent source spans."""
         identity = self.guard.identity
         if (getattr(identity, "extraction", None) is not None or self.guard.during_playback
-                or evidence[1] >= .05 or evidence[2] < .7 or len(samples) < RATE//2):
+                or evidence[1] >= .05 or evidence[2] < .7 or len(samples) < RATE//2
+                or any(evidence[4:6]) or len(evidence) > 6):
             return
         if not all(self.supports(a, evidence[0], len(samples), strong=True)
                    for a in (identity.reference, identity.confirmation)):
@@ -501,7 +535,7 @@ class AdaptiveGate(SegmentGate):
         accepted = bool(evidence)
         ready = identity.reference is not None
         status = "no_transcript"
-        if accepted and ready and any(len(e) > 6 and e[6] == "separated" for e in evidence):
+        if accepted and ready and any(len(e) > 6 and e[6] in {"isolated", "separated"} for e in evidence):
             # A separated caption never authorizes an action or trains the caller.
             accepted = all((len(e) > 6 and e[6] == "separated") or
                            self.matches_caller(e[0], e[3]) for e in evidence)

@@ -42,6 +42,7 @@ class SegmentGate:
         self.cursor = 0
         self.pending = None
         self.matches = deque(maxlen=128)
+        self.retrying = False
 
     @staticmethod
     def clean(overlap, voice, details):
@@ -52,6 +53,23 @@ class SegmentGate:
 
     def resolve(self, job, output, wait, deadline):
         future, length, queued, turn, enrolling, reason = job
+        if (self.adaptive and self.wideband and future is None and reason == "busy"
+                and not self.guard.during_playback and self.cursor >= self.playback_end
+                and monotonic() < min(deadline, queued+.4)):
+            # Keep the exact span private until the next packet. A retry cannot
+            # borrow the following speaker's samples or reset the job deadline.
+            if not self.retrying and not wait:
+                self.retrying = True
+                return False
+            self.retrying = True
+            try:
+                future = self.guard.checks.inspect_async(
+                    self.buffer[:length].tobytes(), enrolling=enrolling,
+                    check_edges=bool(self.attribution and not enrolling and length >= RATE*4//5),
+                    wait=max(0., min(.05, deadline-monotonic())))
+            except RuntimeError:
+                reason = "shutdown"
+            self.pending = (future, length, queued, turn, enrolling, reason)
         evidence = scores = raw = overlap = voice = None
         left, right = 0, length
         approved = False
@@ -87,7 +105,7 @@ class SegmentGate:
                             self.buffer = self.buffer.copy()
                             self.buffer[:length] = isolated
                             v, o, speech, confirmed, _, _ = verified
-                            evidence = (v, o, speech, length, confirmed, False)
+                            evidence = (v, o, speech, length, confirmed, False, "isolated")
                             approved, reason = True, "isolated"
                         elif self.wideband:
                             solo = None if separated is not None else self.solo_remainder(self.buffer[:length], result)
@@ -164,10 +182,10 @@ class SegmentGate:
             if self.adaptive and reason == "match" and not enrolling:
                 self.note_clean(evidence, self.buffer[:length])
             self.matches.append((start+left, start+right, evidence, enrolling))
-        if self.adaptive and evidence is not None:
-            comparison = self.model_scores(evidence[0])
-            if comparison:
-                self.latest_comparison = dict(comparison, kept=approved, end_ms=end//16)
+        if self.adaptive:
+            self.record_span(start, end, left, right, reason, approved, evidence,
+                             monotonic()-queued, self.retrying)
+        self.retrying = False
         if self.adaptive and not approved:
             self.filtered.append((start, end, reason))
         if self.wideband or self.adaptive:
@@ -215,6 +233,9 @@ class SegmentGate:
                 # Drain a completed speech span before the following reply.
                 # The opening still never waits on speaker work.
                 backlog = self.pending[1] + HOLD if self.adaptive else 3*RATE
+                if self.adaptive and self.wideband and not final:
+                    # Absorb normal inference jitter without blocking ingestion.
+                    backlog = self.pending[1] + RATE//2
                 if not self.resolve(self.pending, output, final or len(self.buffer) > backlog, deadline):
                     break
                 continue

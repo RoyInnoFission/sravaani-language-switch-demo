@@ -1100,11 +1100,12 @@ class TurnStream(Stream):
         packet_seconds = len(data) / (2 * RATE)
         self.input_samples += len(data) // 2
         gate = getattr(self.speaker_guard, "gate", None)
+        # Capture clock runs independently of delayed or masked decoder PCM.
+        silence = self.silence.feed(np.frombuffer(data, dtype="<i2"), final)
         opening_filtered = self.attribution is not None and gate.opening_pause
         if gate is not None and getattr(type(gate), "feed", None):
             with self.blas.limit(limits=1, user_api="blas"):
                 data = gate.feed(data, self.model.speech_regions, self.turn_id, final)
-        silence = self.silence.feed(np.frombuffer(data, dtype="<i2"), final)
         if self.caller_audio:
             self.source_pcm = np.concatenate((self.source_pcm, np.frombuffer(data, dtype="<i2")))
             data = self.caller_audio.feed(data, final=final, between_turns=not self.open_turn)
@@ -1407,8 +1408,9 @@ class TurnStream(Stream):
         if isinstance(isolation_status, str):
             result["caller_isolation"] = isolation_status
         if gate is not None and getattr(type(gate), "log_output", None):
-            if getattr(gate, "adaptive", False) is True and gate.latest_comparison:
+            if getattr(gate, "adaptive", False) is True:
                 result["voice_comparison"] = gate.latest_comparison
+                result["speaker_timing"] = gate.timing()
             if getattr(gate, "adaptive", False) is True and gate.filtered and gate.feedback:
                 a, b, reason = gate.filtered[-1]
                 result["last_filtered"] = dict(start_ms=a//16, end_ms=b//16, reason=reason)

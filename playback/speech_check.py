@@ -762,7 +762,11 @@ class SpeechChecks:
             return None
         identity = Future()
         inspect = self.inspect_with_edges if check_edges else self.inspect_guard
-        future = self.work.submit(inspect, pcm, on_embedding=identity.set_result, enrolling=enrolling)
+        try:
+            future = self.work.submit(inspect, pcm, on_embedding=identity.set_result, enrolling=enrolling)
+        except BaseException:
+            self.slot.release()
+            raise
         future.identity_result = identity
         future.add_done_callback(lambda f: setattr(f, "finished_at", time.monotonic()))
         future.add_done_callback(lambda _: self.slot.release())

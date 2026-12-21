@@ -281,6 +281,16 @@
         ? modelScores(match) + " · " + (match.kept ? "Passed filter" : "Filtered") +
           " at " + (match.end_ms / 1000).toFixed(1) + " s"
         : "Waiting for another sample";
+      const t = s.speakerTiming;
+      if (t) {
+        const p = t.probe;
+        const detail = p ? " · " + p.reason + " (" + Math.round((p.end-p.start)/16) +
+          " ms, decision " + p.elapsed_ms + " ms" +
+          (p.overlap == null ? "" : ", overlap " + Math.round(100*p.overlap) + "%") + ")" : "";
+        el("micMatchScores").textContent += detail + " · Anchors " + t.references + " (" + t.anchor_ms +
+          " ms) · Provisional " + t.provisional + " · Buffered " + t.buffered_ms +
+          " ms · Uncertain " + t.uncertain_ms + " ms · Recovered " + t.recovered_ms + " ms";
+      }
     }
     const isolationLabels = {active: "On", learning_voice: "Waiting for a clear voice sample",
       unavailable: "Unavailable"};
@@ -567,7 +577,8 @@
         s.preview = result.live_preview;
         s.languagePending = result.live_language_pending;
         s.isolation = result.caller_isolation;
-        if (result.voice_comparison) s.voiceComparison = result.voice_comparison;
+        if ("voice_comparison" in result) s.voiceComparison = result.voice_comparison;
+        if (result.speaker_timing) s.speakerTiming = result.speaker_timing;
         if (result.voice_hold_reason) {
           const hints = {short: "Latest fragment too brief to check.",
             uncertain: "Uncertain voice match on the latest fragment.",
