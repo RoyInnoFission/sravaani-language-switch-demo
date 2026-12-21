@@ -330,3 +330,34 @@ identities. Relative to 2bd4278, caller rejection fell from 16/72 to
 were caption-only. Mean scoring time was 0.028 ms versus 0.022 ms,
 excluding model inference, audio buffering and transcription. This panel
 was used for tuning and cannot establish generalization to an office.
+
+### Three people beside one microphone
+
+Run python -m benchmarks.side_by_side for a speaker-gate audit, then
+repeat with --port 18272 for a full microphone replay. The simulator
+uses three different Kathbath speakers (647, 384, 834) normalized to
+equal RMS with small source-specific reflections. The labels left and
+right identify the two neighbors in the script. The mono microphone has
+no directional information. The gate audit rotates the primary role and
+uses each voice's third recording for evaluation. It repeats caller probes
+to check recovery. The HTTP test uses 647 as the caller and checks final
+transcripts. The fixtures are local development data.
+
+In the original replay the second left-side interruption generated a
+verified transcript. The previous rejected span ended 228 ms earlier,
+outside the 200 ms comparison window. The new gate checks through 450 ms
+without waiting for future audio. For ambiguous spans it also compares
+against up to 24 clearly mismatching voice vectors from the previous 30
+seconds of input. These vectors stay separate from the caller examples.
+This is a single-channel rejection test. Simultaneous speech may be
+suppressed completely, including the caller.
+
+Compared with ff25d83, solo bystander passes fell from 4/46 to 0/46
+and two-neighbor passes from 2/22 to 0/22. Solo caller retention stayed
+at 18/23 both initially and on repeat. All three talking together gave
+0/21 passes versus 1/21 before, with no evidence of isolated caller
+words. HTTP final transcripts covered 4/4 solo caller clips, 0/5
+bystander-only clips (previously 1/5), and 0/1 three-way clip.
+The broader post_confirmation development test showed a tradeoff.
+Other-speaker matches fell from 4/360 to 2/360 and caller retention
+fell from 61/72 to 58/72. Neither test establishes production accuracy.

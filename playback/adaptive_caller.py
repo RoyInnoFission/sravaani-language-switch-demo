@@ -16,6 +16,7 @@ class AdaptiveGate(SegmentGate):
         self.progressive = True
         self.filtered = deque(maxlen=96)
         self.last_mismatch = None
+        self.other_examples = deque(maxlen=24)
         self.supporting_turns = deque(maxlen=3)
         self.voice_examples = deque(maxlen=6)
         self.vad_tail = np.empty(0, dtype="<i2")
@@ -256,6 +257,35 @@ class AdaptiveGate(SegmentGate):
                 return "pooled_match"
         return None
 
+    def competing_voice(self, vector, length, voice, accepted, recovery):
+        """Compare a clean microphone span to recent, clearly different voices."""
+        identity = self.guard.identity
+        if not self.wideband or self.guard.during_playback:
+            return False
+        while self.other_examples and self.cursor - self.other_examples[0][0] > 30*RATE:
+            self.other_examples.popleft()
+        first, second = [float(a.joint @ vector.joint)
+                         for a in (identity.reference, identity.confirmation)]
+        if not accepted and not recovery:
+            if length >= RATE//2 and voice >= .65 and max(first, second) < .16:
+                self.other_examples.append((self.cursor+length, vector))
+            return False
+        # A marginal average can hide a mismatch with one of the originals.
+        if accepted and max(first, second) < .32 and (first < .24 or second < .22):
+            return True
+        if not self.other_examples:
+            return False
+        if recovery == "pooled_match" and first < .30:
+            return True
+        strength = max(first, second)
+        if first < .24 and strength < .40:
+            return True
+        if strength >= .32:
+            return False
+        competitors = [float(other.joint @ vector.joint) for _, other in self.other_examples]
+        return (max(competitors) >= max(.38, strength+.04)
+                or sum(score >= max(.32, strength) for score in competitors) >= 2)
+
     def evaluate(self, vector, length, clean, voice):
         identity = self.guard.identity
         if self.guard.during_playback and (identity.reference is None or not getattr(self.guard, "echo_controlled", False)):
@@ -277,11 +307,13 @@ class AdaptiveGate(SegmentGate):
                 self.last_mismatch = None
                 return True, "match" if ok else "opening_match"
             recovery = self.caption_match(vector, length) if not ok and voice >= .6 else None
+            if self.competing_voice(vector, length, voice, ok, recovery):
+                return False, "competing_voice"
             # A continuous run of a different voice can briefly resemble
             # the caller. Compare this exact probe to its recent neighbor.
             if self.wideband and self.last_mismatch and (ok or recovery):
                 end, other = self.last_mismatch
-                if 0 <= self.cursor-end < RATE//5:
+                if 0 <= self.cursor-end < RATE*45//100:
                     similarity = float(other.joint @ vector.joint)
                     caller = max(float(a.joint @ vector.joint)
                                  for a in (identity.reference, identity.confirmation))

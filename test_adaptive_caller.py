@@ -120,6 +120,33 @@ class AdaptiveTests(unittest.TestCase):
                                          16000, True, .9)[0])
         self.assertTrue(self.decide(g, 4, second)["voice_match"])
 
+    def test_competing_voice_memory_is_bounded_and_never_replaces_caller(self):
+        g = self.guard()
+        g.gate.opening = False
+        caller = g.identity.reference = g.identity.confirmation = sample(1, 1, telephone=False)
+        neighbor = sample(.02, .02, telephone=False)
+        borderline = sample(.29, .29, telephone=False)
+        for _ in range(30):
+            self.assertFalse(g.gate.evaluate(neighbor, 16000, True, .95)[0])
+            g.gate.cursor += 16000
+        self.assertEqual(len(g.gate.other_examples), 24)
+        g.gate.cursor += 8000
+        self.assertEqual(g.gate.evaluate(borderline, 16000, True, .95), (False, "competing_voice"))
+        self.assertTrue(g.gate.evaluate(caller, 16000, True, .95)[0])
+        self.assertIs(g.identity.reference, caller)
+        g.gate.cursor += 31*16000
+        self.assertTrue(g.gate.evaluate(borderline, 16000, True, .95)[0])
+        self.assertFalse(g.gate.other_examples)
+
+    def test_overlap_and_playback_do_not_create_competing_voices(self):
+        g = self.guard()
+        g.identity.reference = g.identity.confirmation = sample(1, 1, telephone=False)
+        neighbor = sample(.02, .02, telephone=False)
+        self.assertFalse(g.gate.evaluate(neighbor, 16000, False, .95)[0])
+        g.during_playback = True
+        self.assertFalse(g.gate.evaluate(neighbor, 16000, True, .95)[0])
+        self.assertFalse(g.gate.other_examples)
+
     def test_confirmed_short_word_still_requires_both_anchors(self):
         g = self.guard()
         a = sample(1, 1, telephone=False)
@@ -154,6 +181,15 @@ class AdaptiveTests(unittest.TestCase):
         self.assertEqual(g.checks.inspect_async.call_args.args[0], packet.tobytes())
         self.assertEqual(g.gate.omissions(1600, 4800), [dict(start_ms=100, end_ms=300, reason="other")])
         self.assertEqual(g.gate.omissions(6400, 8000), [])
+
+    def test_neighbor_pause_longer_than_200_ms_does_not_reset_voice(self):
+        g = self.guard()
+        g.identity.reference = g.identity.confirmation = sample(1, 1, telephone=False)
+        neighbor = sample(.19, .19, telephone=False)
+        self.assertFalse(g.gate.evaluate(neighbor, 24000, True, 1.)[0])
+        g.gate.cursor = 24000 + 228*16
+        self.assertFalse(g.gate.evaluate(sample(.34, .34, telephone=False), 24000, True, 1.)[0])
+        self.assertTrue(g.gate.evaluate(sample(.6, .6, axis=2, telephone=False), 16000, True, 1.)[0])
 
     def test_nearby_mismatch_veto_expires_at_a_pause(self):
         g = self.guard()

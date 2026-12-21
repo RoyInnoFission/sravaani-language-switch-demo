@@ -550,6 +550,7 @@
         if (result.voice_hold_reason) {
           const hints = {short: "Latest fragment too brief to check.",
             uncertain: "Uncertain voice match on the latest fragment.",
+            competing_voice: "A competing voice was filtered out.",
             other: "The last voice sample did not match.",
             overlap: "Could not verify your voice after separating overlapping speech.",
             playback: "Ignoring assistant playback.",
