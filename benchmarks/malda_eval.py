@@ -88,6 +88,8 @@ def main():
                       SRAVAANI_CALLER_ISOLATION="off", SRAVAANI_MATCH_TRANSCRIPT_LANGUAGE="on",
                       SRAVAANI_HI_FINAL="precision", SRAVAANI_EN_FINAL="whisper")
     model = TurnModel()
+    if args.stream and model.completion_model is None and os.getenv("SRAVAANI_SMART_TURN") != "off":
+        raise RuntimeError("Missing Smart Turn checkpoint in streaming comparison")
     checks = SpeechChecks(Path("models/speech-selection"))
     total, times, packets = Counter(), [], []
     for audio, gold in (hindi_rows if args.hindi else rows)(args.stride):
@@ -99,6 +101,8 @@ def main():
         times.append(1000*(perf_counter()-begin))
         total["cpu_ms"] += round(1000*(process_time()-cpu))
         cost, deleted = edits(gold, hyp)
+        if os.getenv("REPORT_CASES"):
+            print("case", total["clips"], len(audio)//16, len(gold), cost, deleted, flush=True)
         total.update(clips=1, ms=len(audio)//16, words=len(gold), errors=cost, deleted=deleted,
                      chars=len("".join(gold)), char_errors=errors("".join(gold), "".join(hyp)),
                      blank=int(not hyp))
