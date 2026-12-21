@@ -129,6 +129,8 @@ class FocusTests(unittest.TestCase):
         job.set_result(self.probe())
         self.assertEqual(gate.feed(packet[:9600], vad, 1, False), bytes(137600))
         self.assertEqual(gate.focus_error, "unclear")
+        self.assertEqual(gate.timing()["last_opening_failure"]["stage"], "speaker_track")
+        self.assertEqual(gate.timing()["last_opening_failure"]["buffered_ms"], 4300)
         self.assertFalse(gate.matches)
 
     def test_whole_track_veto_precedes_any_release(self):

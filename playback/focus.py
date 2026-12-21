@@ -89,6 +89,8 @@ class FocusGate(AdaptiveGate):
         self.capture = OpeningBuffer() if self.opening else None
         self.opening = False  # Never bypass speaker checks on the first turn.
         self.focus_error = None
+        self.last_failure = None
+        self.failures = 0
         self.initial_end = 0
         self.track_checked = False
         self.leading = 0
@@ -97,7 +99,8 @@ class FocusGate(AdaptiveGate):
         stats = super().timing()
         if self.capture:
             stats["buffered_ms"] = len(self.capture.data)//32
-        return dict(stats, focus_error=self.focus_error, learning=bool(self.capture))
+        return dict(stats, focus_error=self.focus_error, learning=bool(self.capture),
+                    opening_failures=self.failures, last_opening_failure=self.last_failure)
 
     def suitable(self, result):
         from playback.voice_fusion import VoicePrint
@@ -167,6 +170,7 @@ class FocusGate(AdaptiveGate):
         if buf is None:
             return super().feed(data, vad, turn, final)
         total = len(buf.data)+len(data)
+        stage = "capture"
         try:
             if self.guard.during_playback:
                 raise ValueError("Playback")
@@ -178,20 +182,29 @@ class FocusGate(AdaptiveGate):
                 self.cursor += drop
                 del buf.data[:2*drop]
                 return bytes(2*drop)
+            stage = "speech_duration"
             if not buf.plan(vad, final):
                 return b""
+            stage = "voice_analysis"
             flush = final or total >= 12*RATE
             if not buf.inspect(self.guard.checks, flush):
                 return b""
             if not self.track_checked:
+                stage = "speaker_track"
                 self.check_track(buf)
                 self.track_checked = True
+            stage = "voice_analysis"
             if self.refine(buf) and not buf.inspect(self.guard.checks, flush):
                 return b""
+            stage = "sample_quality" if not all(map(self.suitable, buf.results)) else "voice_agreement"
             if not self.bind_opening(buf):
                 raise ValueError("Multiple or unclear voices")
         except Exception as exc:
             self.focus_error = "unclear" if isinstance(exc, ValueError) else "unavailable"
+            self.failures += 1
+            self.last_failure = dict(stage=stage, buffered_ms=total//32,
+                                     end_sample=self.leading+total//2,
+                                     reason="timeout" if isinstance(exc, TimeoutError) else self.focus_error)
             self.capture = None
             buf.clear()
             self.cursor = self.leading+total//2
