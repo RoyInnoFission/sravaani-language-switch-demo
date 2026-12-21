@@ -77,7 +77,11 @@ class SegmentGate:
                         scores = [float(a.joint @ vector.joint)
                                   for a in (identity.reference, identity.confirmation)]
                     if not clean and (overlap or (len(details) >= 2 and details[1])):
-                        recovered = self.recover(self.buffer[:length], result)
+                        separated = None
+                        direct = self.use_separator(length, result)
+                        if direct:
+                            separated = self.separate_overlap(self.buffer[:length], result)
+                        recovered = None if direct else self.recover(self.buffer[:length], result)
                         if recovered is not None:
                             isolated, verified = recovered
                             self.buffer = self.buffer.copy()
@@ -86,21 +90,19 @@ class SegmentGate:
                             evidence = (v, o, speech, length, confirmed, False)
                             approved, reason = True, "isolated"
                         elif self.wideband:
-                            solo = self.solo_remainder(self.buffer[:length], result)
+                            solo = None if separated is not None else self.solo_remainder(self.buffer[:length], result)
                             if solo is not None:
                                 left, right, verified = solo
                                 v, o, speech, confirmed, _, _ = verified
                                 evidence = (v, o, speech, right-left, confirmed, False)
                                 approved, reason = True, "verified_solo"
-                            else:
-                                separated = self.separate_overlap(self.buffer[:length], result)
-                                if separated is not None:
-                                    isolated, verified = separated
-                                    self.buffer = self.buffer.copy()
-                                    self.buffer[:length] = isolated
-                                    v, o, speech, confirmed, _, _ = verified
-                                    evidence = (v, o, speech, length, confirmed, False, "separated")
-                                    approved, reason = True, "separated"
+                            elif separated is not None:
+                                isolated, verified = separated
+                                self.buffer = self.buffer.copy()
+                                self.buffer[:length] = isolated
+                                v, o, speech, confirmed, _, _ = verified
+                                evidence = (v, o, speech, length, confirmed, False, "separated")
+                                approved, reason = True, "separated"
                 elif enrolling and identity.reference is None:
                     approved = bool(clean and voice >= .6)
                     if approved:
@@ -147,7 +149,7 @@ class SegmentGate:
                 if self.opening and (prior is None or not self.agrees(
                         prior, vector, min(length, identity.anchor_lengths[0]))):
                     approved, reason = False, "uncertain"
-            if approved and (left or right != length):
+            if approved and (left or right != length or reason in {"separated", "isolated"}):
                 # A mixed CTC path cannot be safely trimmed at a token
                 # center. Discard it and decode only the verified edge.
                 self.attribution.resolve(start, end, False)

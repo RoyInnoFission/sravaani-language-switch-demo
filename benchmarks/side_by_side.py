@@ -38,6 +38,7 @@ def session(port):
             ("right again", mix(c[2])), ("all three", mix(a[1], b[1], c[1])),
             ("caller last", mix(a[0]))]
     replay(port, rows, dict(packet=[], replay_to_final=[]), gap_ms=int(os.getenv("REPLAY_GAP_MS", "1600")),
+           pace_overlap=os.getenv("PACE_OVERLAP") == "1",
            expected=[True, True, False, False, False, True, False, False, None, True])
 
 

@@ -1,6 +1,6 @@
 """Timestamp-based HTTP replay. Run against the local adaptive microphone server."""
 import argparse
-from time import perf_counter
+from time import perf_counter, sleep
 import numpy as np
 import json
 from pathlib import Path
@@ -15,7 +15,7 @@ def clip(path):
         return f.readframes(f.getnframes())
 
 
-def replay(port, clips, timings, expected=None, gap_ms=5000):
+def replay(port, clips, timings, expected=None, gap_ms=5000, pace_overlap=False):
     origin = f"http://127.0.0.1:{port}"
     owner = str(uuid4())
     seq = 0
@@ -36,13 +36,25 @@ def replay(port, clips, timings, expected=None, gap_ms=5000):
         for label, path in clips:
             pcm = path if isinstance(path, bytes) else clip(path)
             start_time = perf_counter()
+            first_preview = None
+            final_ms = None
+            overlap_packets = []
             intervals.append((label, sent/32000, (sent+len(pcm))/32000))
             data = pcm + bytes(gap_ms * 32)
             for offset in range(0, len(data), 5120):
                 chunk = data[offset:offset+5120]
+                if pace_overlap and label == "all three":
+                    due = start_time+(offset+len(chunk))/32000
+                    sleep(max(0., due-perf_counter()))
                 before = perf_counter()
                 result = post("audio", chunk)
                 timings["packet"].append(1000*(perf_counter()-before))
+                if label == "all three":
+                    overlap_packets.append(timings["packet"][-1])
+                    if first_preview is None and (result.get("live_preview") or {}).get("text"):
+                        first_preview = round(1000*(perf_counter()-start_time))
+                    if result["turns"]:
+                        final_ms = round(1000*(perf_counter()-start_time))
                 if result["turns"]:
                     timings["replay_to_final"].append(1000*(perf_counter()-start_time))
                 seq += 1
@@ -50,6 +62,11 @@ def replay(port, clips, timings, expected=None, gap_ms=5000):
                 if draft is None and (result.get("live_preview") or {}).get("text"):
                     draft = sent/32
                 events.extend(result["turns"])
+            if overlap_packets:
+                print("Overlap replay ms", "paced" if pace_overlap else "unpaced",
+                      "duration, preview, final, packet p50/p95/max", len(pcm)//32,
+                      first_preview, final_ms, np.percentile(overlap_packets,[50,95,100]).round().tolist(),
+                      flush=True)
         events.extend(post("finish")["turns"])
         print("Initial draft at input ms", draft)
         mismatches = []
@@ -60,6 +77,7 @@ def replay(port, clips, timings, expected=None, gap_ms=5000):
                 earlier = [t for t in events if intervals[1][1] <= t["last_speech_s"] <= intervals[1][2]+.35]
                 caller_words = {w for t in earlier for w in t["transcript"].split()}
                 overlap_words = [w for t in hits for w in t["transcript"].split()]
+                print("Overlap caption", " ".join(overlap_words).encode("unicode_escape").decode())
                 print("Overlap words matching earlier caller transcript", sum(w in caller_words for w in overlap_words),
                       "of", len(overlap_words))
             if expected is not None and expected[index] is not None:

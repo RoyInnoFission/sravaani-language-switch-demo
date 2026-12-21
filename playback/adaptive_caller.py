@@ -163,19 +163,24 @@ class AdaptiveGate(SegmentGate):
         except Exception:
             return None
 
-    def separate_overlap(self, samples, source):
+    def use_separator(self, length, source):
         import os
         identity = self.guard.identity
-        if (not self.wideband or self.guard.during_playback or identity.reference is None
-                or identity.confirmation is None or len(samples) < RATE
-                or os.getenv("SRAVAANI_SEPFORMER") != "on"
-                or max(source[1] or 0., source[3] or 0.) < .12):
+        return (self.wideband and not self.guard.during_playback and identity.reference is not None
+                and identity.confirmation is not None and length >= RATE
+                and os.getenv("SRAVAANI_SEPFORMER") == "on"
+                and max(source[1] or 0., source[3] or 0.) >= .12)
+
+    def separate_overlap(self, samples, source):
+        identity = self.guard.identity
+        if not self.use_separator(len(samples), source):
             return None
         from playback.target_speaker import bounded
         from playback.separate import isolate
         try:
             return bounded(self.guard.checks, isolate, self.guard.checks, samples.copy(),
-                           (identity.reference, identity.confirmation), timeout=4.)
+                           (identity.reference, identity.confirmation),
+                           tuple(v for _, v in self.voice_examples), timeout=2.)
         except Exception:
             self.feedback = "unavailable"
             return None

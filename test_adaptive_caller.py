@@ -190,6 +190,30 @@ class AdaptiveTests(unittest.TestCase):
             self.assertIsNone(isolate(checks, pcm, ()))
         checks.inspect_guard.assert_not_called()
 
+    def test_independent_example_must_favor_same_output(self):
+        from playback.separate import corroborated
+        anchors = [[.15, .31], [.12, .14], [.08, .12]]
+        self.assertEqual(corroborated(anchors, [[.4], [.2], [.1]]), 0)
+        self.assertIsNone(corroborated(anchors, [[.4], [.39], [.1]]))
+        self.assertIsNone(corroborated(anchors, [[.1], [.4], [.1]]))
+        self.assertIsNone(corroborated(anchors, [[.24], [.11], [.12]]))
+        self.assertIsNone(corroborated(anchors, [[.4], [np.nan], [.1]]))
+
+    @patch.dict(os.environ, SRAVAANI_SEPFORMER="on")
+    def test_timeout_does_not_retry_mixture_through_second_separator(self):
+        g = self.guard()
+        g.gate.opening = False
+        v = g.identity.reference = g.identity.confirmation = sample(1, 1, telephone=False)
+        job = Future()
+        job.set_result((v, .9, 1., .7, False, None))
+        g.checks.inspect_async.return_value = job
+        source = np.ones(24000, "<i2")
+        with patch("playback.target_speaker.bounded", side_effect=TimeoutError), patch.object(g.gate, "recover") as retry:
+            out = g.gate.feed(source.tobytes(), lambda x: [dict(start=0, end=len(x))], 3, True)
+            retry.assert_not_called()
+        self.assertEqual(out, bytes(source.nbytes))
+        self.assertFalse(g.gate.matches)
+
     def test_separation_needs_two_anchors_and_unique_winner(self):
         from playback.separate import select
         self.assertEqual(select([[.1, .1], [.35, .38], [.13, .12]]), 1)
@@ -208,11 +232,15 @@ class AdaptiveTests(unittest.TestCase):
         job.set_result((v, .8, .95, .7, False, ProbeActivity((), ((0, 16000),))))
         g.checks.inspect_async.return_value = job
         source = np.full(16000, 100, "<i2")
+        g.gate.attribution = Mock()
         part = np.full_like(source, 40)
         probe = (v, 0., .95, 0., False, ProbeActivity(((0, 16000),), ()))
         with patch("playback.target_speaker.bounded", return_value=(part, probe)):
             out = g.gate.feed(source.tobytes(), lambda x: [dict(start=0, end=len(x))], 3, True)
         self.assertEqual(out, part.tobytes())
+        attribution = g.gate.attribution
+        attribution.resolve.assert_any_call(0, len(source), False)
+        self.assertEqual(attribution.recognize.call_args.args, (0, part.tobytes()))
         result = g.gate.decision([g.gate.matches[0][2]], True)
         self.assertEqual(result["status"], "separated_caption")
         self.assertTrue(result["accepted"])

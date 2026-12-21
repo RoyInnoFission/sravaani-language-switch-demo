@@ -1,5 +1,7 @@
 """Pinned SpeechBrain three-speaker ONNX exports, mono 16 kHz in and out."""
 import hashlib
+import os
+from concurrent.futures import ThreadPoolExecutor, wait
 from functools import lru_cache
 from pathlib import Path
 
@@ -8,7 +10,9 @@ import onnxruntime as ort
 from scipy.signal import resample_poly
 
 
+PROBES = ThreadPoolExecutor(max_workers=3, thread_name_prefix="separated-voice")
 DIGESTS = {
+    "libri3mix-int8": "71925740d9088a00b6be729ca8c2d84a02f4e5eeef3975d6f7c39a02fb4407fb",
     "wsj03mix": "e1429a49fa117c86519f36834d4fded26e09b79c3a9ec9f33802da83b884e10f",
     "libri3mix": "65b7690b243b66c8b60bde174f6f821c7008fec41570d2287e1fe2b43a16975e",
 }
@@ -21,7 +25,7 @@ class Separator:
             if hashlib.file_digest(f, "sha256").hexdigest() != DIGESTS[name]:
                 raise ValueError("Invalid separation graph")
         options = ort.SessionOptions()
-        options.intra_op_num_threads = 2
+        options.intra_op_num_threads = min(4, os.cpu_count() or 1) if name.endswith('-int8') else 2
         options.inter_op_num_threads = 1
         self.net = ort.InferenceSession(str(path), options, providers=["CPUExecutionProvider"])
 
@@ -43,7 +47,8 @@ class Separator:
 
 @lru_cache(maxsize=1)
 def separator():
-    return Separator("libri3mix")
+    fast = Path(__file__).resolve().parents[1]/".local-demo/libri3mix-int8.onnx"
+    return Separator("libri3mix-int8" if fast.is_file() else "libri3mix")
 
 
 def select(scores):
@@ -58,7 +63,22 @@ def select(scores):
     return int(best)
 
 
-def isolate(checks, audio, anchors):
+def corroborated(scores, extra):
+    # The same output must win independently against both sets of evidence.
+    scores, extra = np.asarray(scores), np.asarray(extra)
+    if (scores.shape != (3, 2) or extra.ndim != 2 or extra.shape[0] != 3 or not extra.size
+            or not np.isfinite(scores).all() or not np.isfinite(extra).all()):
+        return None
+    means = np.mean(scores, axis=1)
+    trusted = np.mean(extra, axis=1)
+    runner, best = np.argsort(means)[-2:]
+    if (min(scores[best]) >= .14 and means[best] >= .22 and means[best]-means[runner] >= .05
+            and trusted[best] >= .32 and trusted[best] - max(np.delete(trusted, best)) >= .08):
+        return int(best)
+    return None
+
+
+def isolate(checks, audio, anchors, examples=()):
     from playback.target_speaker import clean
     parts = separator().split(audio)
     # A single speaker often produces one dominant source plus two faint
@@ -66,8 +86,15 @@ def isolate(checks, audio, anchors):
     levels = np.std(parts.astype(np.float32), axis=1)
     if min(levels) < max(30., .20*max(levels)):
         return None
-    probes = [checks.inspect_guard(part.tobytes()) for part in parts]
-    winner = select([[float(a.joint @ p[0].joint) for a in anchors] for p in probes])
+    # All three probes must finish before the bounded worker can be reused.
+    futures = [PROBES.submit(checks.inspect_guard, part.tobytes()) for part in parts]
+    wait(futures)
+    probes = [f.result() for f in futures]
+    scores = [[float(a.joint @ p[0].joint) for a in anchors] for p in probes]
+    winner = select(scores)
+    if winner is None and examples:
+        extra = [[float(a.joint @ p[0].joint) for a in examples] for p in probes]
+        winner = corroborated(scores, extra)
     if winner is None or not clean(probes[winner]):
         return None
     return parts[winner], probes[winner]
