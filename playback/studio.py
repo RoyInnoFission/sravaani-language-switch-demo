@@ -7,6 +7,7 @@ from playback.live_lab import LabEngine,server
 from playback.caller_review import Designation,classify,preview_supported,matching_fraction
 from playback.preservation import Protected
 from playback.rehearsal import Rehearsal
+from playback.office_recovery import Recovery
 from playback.reference_lock import ReferenceLock,ContinuityError
 
 HERE=Path(__file__).resolve().parent
@@ -14,6 +15,7 @@ HERE=Path(__file__).resolve().parent
 
 class Studio(Protected):
     def __init__(self,model,owner):
+        self.recovery=Recovery()
         self.role=Designation()
         self.locked=None
         self.dialogue=Rehearsal()
@@ -102,6 +104,10 @@ class Studio(Protected):
             for key,buf in (("input",self.raw),("routed",self.routed)):
                 x=np.frombuffer(buf,dtype="<i2",count=end-start,offset=2*start).astype(float)
                 self.levels[key]=round(float(np.sqrt(np.mean(x*x))),1)
+        if not final and self.activation is not None:
+            self.recovery.update(self,self.events[-len(items):] if items else [],end)
+            result["awaiting_quiet"]=self.recovery.pending
+            result["recovered_at"]=self.recovery.last_reset
         result["checking"]=bool(self.activation is not None and draft and not self.preview)
         return result
 
@@ -181,6 +187,8 @@ class Shared(LabEngine):
                 previous=len(self.session.events)
                 result=self.session.feed(data,action=="finish")
                 self.last_trace.append(dict(action=action,seq=seq,stage=result["stage"],samples=result["samples"],
+                    idle_floor=self.session.recovery.last_idle,
+                    memory_reset=self.session.recovery.last_reset,
                     rms=self.session.levels,draft_words=len(result["draft"].split()),reason=self.session.role.pending.reason,
                     activation=result["activation"],path=result["route"],starts=self.session.pipe.count,
                     cards=self.session.events[previous:]))

@@ -91,6 +91,11 @@ function show(out){
  s.failed=failed?"Reply "+out.failed_reply+" was not accepted. "+(failures[out.failure]||"Please try again."):"";
  $("hint").dataset.failed=failed?"yes":"no";
  $("hint").textContent=s.failed||prompts[out.stage];
+ if(out.stage==="active"&&out.awaiting_quiet){
+   $("hint").textContent="Speech unclear. Pause the background audio and leave a second of quiet. Your voice is still enrolled.";
+ }else if(out.stage==="active"&&out.recovered_at!=null&&out.samples-out.recovered_at<48000){
+   $("hint").textContent="Ready for your next reply. Your voice is still enrolled.";
+ }
  $("caption").dataset.setup=setup?"yes":"no";
  $("captionLabel").textContent=setup?"Enrollment speech · Unverified":"Live · Provisional · May include other voices";
  $("speaker").textContent="Primary speaker · "+({first:"Listening for reply 1 of 2",second:"Listening for reply 2 of 2",

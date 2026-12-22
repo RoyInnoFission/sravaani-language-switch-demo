@@ -39,6 +39,8 @@ def fixture(retry=False):
                     *[("clean"+str(i),read("test"+str(i))) for i in range(5,9)],
                     ("other",other),("mix",c+bg[:len(c)]),("ongoing",ongoing),
                     ("resumed",resumed),("post",d)]
+    if "--recovery" in sys.argv:
+        cases=cases[:4]+[cases[9],cases[10],cases[11],("return1",c),("return2",d),("return3",e)]
     if retry:
         cases=[("too_short",d),*cases[:3],("other",other)]
     for label,x in cases:
@@ -72,6 +74,7 @@ def main():
                 s.test_ref=(s.ev.anchors,s.ev.sample,s.pipe.stream)
             assert all(a is b for a,b in zip(s.test_ref,(s.ev.anchors,s.ev.sample,s.pipe.stream)))
         row=dict(stage=result["stage"],start=start,end=stop,activation=active,
+                 reset=s.recovery.last_reset,floor=s.recovery.last_idle,
                  draft=len(result["draft"].split()),events=[])
         for item,card in zip(result["cards"],list(s.cards.values())[-len(result["cards"]):]):
             score=[]
@@ -147,6 +150,14 @@ def main():
             assert not errors and "Session ended" in page.inner_text("#hint")
             assert any(r["activation"] is not None for r in rows)
             assert all(r["stage"]=="active" for r in rows if r["activation"] is not None)
+            if "--recovery" in sys.argv:
+                resets=sorted({r["reset"] for r in rows if r["reset"] is not None})
+                print("recovery samples",resets,flush=True)
+                for label,a,b in spans[-3:]:
+                    events=[e for r in rows for e in r["events"] if a<e[0]<=b+40000]
+                    print(label,[(e[2],e[5]) for e in events],flush=True)
+                    assert len(events)==1 and events[0][2]=="complete" and events[0][5]>0
+                assert resets and resets[0]<spans[-3][1]
             browser.close()
             service.shutdown()
     for label,a,b in spans:

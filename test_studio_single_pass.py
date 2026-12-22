@@ -6,6 +6,7 @@ from unittest.mock import Mock, patch
 from playback.caller_review import Designation, preview_supported
 from playback.rehearsal import Rehearsal
 from playback.studio import Protected, Studio
+from playback.office_recovery import Recovery
 from test_phase7b import fake_bank
 
 
@@ -24,7 +25,8 @@ class SinglePass(TestCase):
         s = Studio.__new__(Studio)
         s.role = Designation()
         s.role.confirmed = True
-        s.stream = NS()
+        s.stream = NS(open_turn=True, base=0)
+        s.recovery = Recovery()
         s.activation = 100
         s.routed = bytes(100000)
         s.dialogue = Rehearsal()
