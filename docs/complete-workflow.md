@@ -2,15 +2,15 @@
 
 The source-timed adaptive/classic microphone and its adaptive PCM worker are
 the official integration baseline on main. They share the multilingual recognition
-core. The Phase 9G guided-enrollment demo remains a separate research track
-for persistent extraction and Hybrid G.
+core. The Phase 9G guided-enrollment demo and Hybrid G are included in
+the same checkout as selectable research modes.
 
 | Architecture | Git revision | Launcher |
 | --- | --- | --- |
 | Official adaptive/classic microphone, source-timed replies and alternate-speaker tracking | [main](https://github.com/RoyInnoFission/sravaani-language-switch-demo/tree/main) | `python run_live_test.py --classic-mic --port 18284` |
 | Official adaptive gateway integration baseline | [main](https://github.com/RoyInnoFission/sravaani-language-switch-demo/tree/main) | `SRAVAANI_ADAPTIVE_CALLER=on`, then `python voicebot_worker.py --port 8104` |
-| Phase 1–6A diagnostic and endpoint laboratory, including A–F comparisons | Main | `python run_live_test.py --endpoint --port 18254` |
-| Experimental professional Phase 9G demo and engineering laboratory | [36be717](https://github.com/RoyInnoFission/sravaani-language-switch-demo/tree/36be7171abf89bca8e1c72aef31218f910d97768) | `python run_studio.py` |
+| Phase 1–9G diagnostic and endpoint laboratory, including A–G comparisons | Main | `python run_live_test.py --endpoint --port 18254` |
+| Experimental professional Phase 9G demo and engineering laboratory | Main | `python run_studio.py` |
 
 ## Official integration workflow
 
@@ -49,8 +49,10 @@ exporting recordings. The microphone worklet now acknowledges the final drain.
 The optional Phase 4B–6A laboratory has sample-aligned speech, decoder and
 endpoint diagnostics. The measured evidence and decisions about which
 experimental paths to promote are recorded in
-[official integration](official-integration.md). Hybrid G and dependent
-Phase 7–9 experiments remain on their original research branches.
+[official integration](official-integration.md). Hybrid G and the Phase 7–9G
+experiments are now also present on main. Select them through the laboratory or
+professional demo. The official classic and adaptive worker paths retain their
+existing endpoint policy.
 
 ## Complete research inventory
 
@@ -128,8 +130,8 @@ healthcare action.
 Relevant source: [sravaani.py](../sravaani.py), [live decoder](../playback/live_decoder.py),
 [turn routing](../playback/turn_routing.py), [NeMo](../nemo_ctc_ws),
 [speech pace](../playback/speaking_pace.py), [Smart Turn](../playback/smart_turn.py),
-[adaptive pause design](ADAPTIVE-PAUSES.md). Hybrid G resides in the
-[Phase 9G endpoint implementation](https://github.com/RoyInnoFission/sravaani-language-switch-demo/blob/36be7171abf89bca8e1c72aef31218f910d97768/playback/hybrid_endpoint.py).
+[adaptive pause design](ADAPTIVE-PAUSES.md). See the
+[Hybrid G endpoint implementation](../playback/hybrid_endpoint.py).
 
 ## Professional demo processing (Phase 9G)
 
@@ -197,7 +199,7 @@ Relevant source: [adaptive caller](../playback/adaptive_caller.py),
 | Silero VAD v6 (faster-whisper 1.2.1 asset) | Speech activity | Active | Active |
 | Pipecat Smart Turn v3.2 CPU | Acoustic completion | Active | Load/configuration dependent |
 | SpeakingPace and wording rules | Speech rate and adaptive pause | Active | Active |
-| Hybrid G | Endpoint arbitration | Active | Separate Phase 9G implementation |
+| Hybrid G | Endpoint arbitration | Active | Available through the endpoint laboratory |
 | ECAPA-TDNN | Speaker embeddings | Active | Supported |
 | WeSpeaker ResNet34 | Speaker embeddings | Active | Supported |
 | Pyannote segmentation 3.0 | Solo/overlap evidence | Active | Supported |
@@ -219,7 +221,7 @@ The Git branches contain source, tests, model manifests and published small
 runtime profiles. Large pretrained weights are provisioned separately in the
 ignored model directories. Check the model SHA-256 manifests before launch.
 The classic checked profile uses `assets/microphone-models.json` and
-`verify_microphone.py`; the Phase 9G branch records hashes in
+`verify_microphone.py`; the Phase 9G model manifest records hashes in
 `benchmarks/phase01-models.json`. See [runtime profiles](../assets/runtime-profiles/README.md)
 and [separation models](three-speaker-models.md). Use the pinned requirements
 and compatible Python/CPU environment.

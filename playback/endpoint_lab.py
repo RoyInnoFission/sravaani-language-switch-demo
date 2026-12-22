@@ -1,13 +1,15 @@
-"""Phase 6A. Only used by the dedicated local endpoint lab and paired replay."""
+"""Phase 6B. Only used by the dedicated local endpoint lab and paired replay."""
 from time import perf_counter as clock
 from unicodedata import normalize
 
 from playback import live_lab as lab
+from playback import hybrid_endpoint as hybrid
 from playback.turn_routing import RATE, VAD_FRAME
 
 CONTEXT={"confirmation":"confirmation","question":"faq","doctor":"doctor","datetime":"doctor",
          "phone":"doctor","description":"symptoms","general":"faq"}
-TAGS={"correct","premature","late","merged","fragmented","hesitation","missing"}
+TAGS={"correct","premature","late","merged","fragmented","hesitation","missing",
+      "recognition","delay","correction"}
 ANSWERS={"হ্যাঁ","না","ঠিক আছে","ধন্যবাদ","হবে","পারব","জি","হ্যা","हाँ","नहीं","yes","no"}
 OPEN={"আমি","আমার","মানে","আসলে","কিন্তু","তারপর","এবং","যদি","ডাক্তার","কারণ","উম","একটা"}
 ENDINGS={"চাই","বসবেন","হবে","যাবে","লাগবে","পারব","আছে","দিন","করব","দেখাবো","দেখাব"}
@@ -62,7 +64,10 @@ class EndpointTurns(lab.LabTurns):
     def __init__(self,model,config,guard):
         super().__init__(model,config,guard)
         self.arm,self.expected=config["endpoint"]
-        if self.arm in "CDEF":
+        self.stability=hybrid.Stability()
+        self.details={}
+        self.turn_onset=None
+        if self.arm in "CDEFG":
             self.minimum_pause=320
         self.events=[]
         self.windows=[]
@@ -87,16 +92,35 @@ class EndpointTurns(lab.LabTurns):
         rows=super().paused_candidates(pcm,regions,closing=closing)
         key=self.pause_key
         # Score otherwise skipped eligible pauses once, never at a forced stop.
-        if self.arm in "CDEF" and key not in self.completion_scores and not closing:
+        if self.arm in "CDEFG" and key not in self.completion_scores and not closing:
             length=sum(r["end"]-r["start"] for r in regions)
             if (not regions[-1].get("tentative") and length>=5*VAD_FRAME
                     and len(pcm)>=end+2000):
                 right=end+2000
                 self.completion_scores[key]=self.evaluate(pcm[max(0,regions[0]["start"]-2000,right-8*RATE):right])
         score=self.completion_scores.get(key)
+        gaps=[(r["start"]-l["end"])/16 for l,r in zip(regions,regions[1:])]
+        words=" ".join(r["text"] for r in self.pause_result[0])
+        voiced=sum(r["end"]-r["start"] for r in regions)/16
+        lex=hybrid.tokens(words)
+        stable=self.stability.observe((self.base,key),lex,self.base+len(pcm))
+        legacy=self.pause_policy.get("hybrid_source",self.pause_policy)
+        detail=hybrid.decide(self.expected,score,lex,legacy,gaps,voiced,
+                             regions[-1].get("tentative",False),stable)
+        if self.arm=="G" and self.pause_policy.get("cue") not in ("possible_onset","bn_possible_onset"):
+            self.pause_policy={**legacy,**detail,"hybrid_source":legacy}
+            self.pause_samples=16*detail["wait_ms"]
+        options=detail["alternatives"]
+        if self.arm!="G":
+            options=[] if self.arm=="B" else [["adaptive "+legacy.get("cue","unknown"),legacy.get("wait_ms")]]
+            if self.arm in "DEF":
+                options.append(["acoustic only",policy("C",self.expected,score,words,None,0,
+                                                      regions[-1].get("tentative",False))[0]])
+        self.details=dict(draft_flags=detail["draft_flags"],voiced_ms=voiced,
+                          pace_wpm=detail["pace_wpm"],pauses=gaps,stable=stable,
+                          entity=detail["entity"] and self.arm in "AEFG",number_state=detail["number_state"],
+                          alternatives=options)
         if self.arm in "CDEF" and self.pause_policy.get("cue") not in ("possible_onset","bn_possible_onset"):
-            gaps=[(r["start"]-l["end"])/16 for l,r in zip(regions,regions[1:])]
-            words=" ".join(r["text"] for r in self.pause_result[0])
             wait,cue,state=policy(self.arm,self.expected,score,words,self.pause_policy.get("pace_wpm"),
                                   max([self.pace.gap_ms,*gaps]),regions[-1].get("tentative",False))
             self.pause_policy=dict(self.pause_policy,wait_ms=wait,cue=cue,thought=state,completion_score=score)
@@ -120,7 +144,14 @@ class EndpointTurns(lab.LabTurns):
             if self.arm=="B":
                 p=dict(wait_ms=600,thought="unknown")
                 cue="fixed"
-            self.current=dict(offset=previous,wait=p.get("wait_ms"),reason=cue,
+            onset=next((r["start"] for r in self.windows if r["start"]<previous),None)
+            # A rolling buffer may no longer contain the start of a long explanation.
+            if self.turn_onset is None or self.turn_onset>=self.base:
+                self.turn_onset=onset
+            info=self.details if matched else dict(draft_flags=[],voiced_ms=None,pace_wpm=p.get("pace_wpm"),
+                pauses=[],stable=None,entity=None,number_state=None,alternatives=[])
+            self.current=dict(info,context=self.expected,onset=self.turn_onset,
+                              offset=previous,wait=p.get("wait_ms"),reason=cue,
                               thought=p.get("thought",state),score=p.get("completion_score"),
                               silence=max(0,(self.processed-previous)/16))
             if boundary is not None:
@@ -139,10 +170,13 @@ class EndpointTurns(lab.LabTurns):
             tick=self.decision[2] if timed else clock()
             info=self.decision[3] if timed else self.current
             self.events.append(dict(info,type="end",at=at,offset=prev,forced=not timed,
-                disposition=disposition,silence=(at-prev)/16 if prev is not None else None,
+                disposition=disposition,empty=disposition!="unguarded",silence=(at-prev)/16 if prev is not None else None,
                 packet_ms=(self.processed-at)/16,compute_ms=round((tick-self.begin)*1000,2) if timed else None,
                 finalize_ms=round((clock()-tick)*1000,2) if timed else None))
             self.seen=None
+            self.details={}
+            self.turn_onset=None
+            self.stability=hybrid.Stability()
         return super().advance(n,disposition)
 
     def feed(self,data,final=False):
@@ -165,14 +199,15 @@ class Session(lab.Session):
                 not all(isinstance(x,str) for x in selection)):
             raise ValueError("Invalid endpoint selection")
         arm,kind=selection
-        if arm not in tuple("ABCDEF") or kind not in CONTEXT or cfg.get("mode")!="C" or (
+        if arm not in tuple("ABCDEFG") or kind not in CONTEXT or cfg.get("mode")!="C" or (
                 cfg.get("speaker")!="off" or cfg.get("isolate") or cfg.get("noise")!="off" or
                 not cfg.get("language") or cfg.get("adaptive")!=(arm!="B") or cfg.get("smart")!=(arm!="B")):
             raise ValueError("Invalid endpoint selection")
-        cfg["context"]=CONTEXT[kind] if arm=="A" else "faq"
+        cfg["context"]=CONTEXT[kind] if arm in ("A","G") else "faq"
         self.turn_class=lambda local,options,guard:EndpointTurns(local,dict(options,endpoint=(arm,kind)),guard)
         super().__init__(model,None,cfg)
         self.config["endpoint"]=[arm,kind]
+        self.prior_text_id=None
 
     def feed(self,data,final=False):
         stream=self.stream
@@ -182,4 +217,11 @@ class Session(lab.Session):
         for card in out["cards"]:
             card["boundary"]=next((e for e in stream.events if e["type"]=="end"
                                   and e["at"]==round(card["end"]*RATE)),None)
+            if card["boundary"]:
+                card["boundary"]["empty"]=not bool(card["text"])
+            if card["text"]:
+                if (self.config["endpoint"][0]=="G" and self.prior_text_id is not None and
+                        hybrid.correction(card["text"])):
+                    card["possible_correction_of"]=self.prior_text_id
+                self.prior_text_id=card["id"]
         return out

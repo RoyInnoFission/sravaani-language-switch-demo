@@ -7,13 +7,16 @@ source-aligned speaker attribution, speaking-speed detection and conversational
 endpointing. The classic microphone and the telephone worker share the recognition
 core and adaptive caller logic.
 
-The [Phase 9G guided-enrollment laboratory](https://github.com/RoyInnoFission/sravaani-language-switch-demo/tree/36be7171abf89bca8e1c72aef31218f910d97768)
-remains available for Hybrid G and persistent VoxLock experiments. Production
-validation of competing speech, caller identity and telephone latency is pending.
+The [Phase 9G guided-enrollment laboratory](docs/office-recovery.md) is also
+included on main for Hybrid G and persistent VoxLock experiments. Launch
+`python run_studio.py` to open the professional microphone interface at
+port 18255 and its engineering view at port 18254. Production validation of
+competing speech, caller identity and telephone latency is pending.
 
 The official checkout also contains the Phase 1 sample ledger, acknowledged
-microphone drain, and the Phase 1–6A diagnostic benchmarks and laboratory.
-The laboratory includes Smart Turn, acoustic and pace comparisons A–F.
+microphone drain, and the Phase 1–9G diagnostic benchmarks and laboratory.
+The endpoint laboratory includes Smart Turn, acoustic and pace comparisons
+A–F and the optional Hybrid G implementation.
 Start it with `python run_live_test.py --endpoint --port 18254 --open` in a
 separate process when the port is available. Main retains the source-timed
 classic microphone and the adaptive telephone guard as the integration

@@ -9,7 +9,7 @@ import webbrowser
 ROOT = Path(__file__).resolve().parent
 
 
-def build_page(destination, port, *, lab=False, endpoint=False):
+def build_page(destination, port, *, lab=False, endpoint=False, integrated=False, preservation=False):
     here = ROOT / "playback"
     classic = not lab and os.getenv("SRAVAANI_CLASSIC_MIC") == "on"
     direct = not lab and (classic or os.getenv("SRAVAANI_CALLER_FOCUS") == "on")
@@ -32,6 +32,10 @@ el("replayMode").title="Saved recordings are not included in this microphone tes
     if endpoint:
         helpers += (here / "endpoint_ui.js").read_text("utf8")
         text = text.replace("</style>", (here/"endpoint.css").read_text("utf8") + "</style>")
+    if integrated:
+        helpers += (here/"integrated_ui.js").read_text("utf8")
+    if preservation:
+        helpers += (here/"preservation_ui.js").read_text("utf8")
     for token, value in {
         "__PLAYER_STYLES__": (here / "player.css").read_text("utf8"),
         "__PLAYER_SCRIPT__": helpers,
@@ -100,8 +104,14 @@ def main():
     parser.add_argument("--checked", action="store_true",
                         help="Require the tested microphone model set and warm the separation stack.")
     parser.add_argument("--lab", action="store_true", help="Local experimental microphone laboratory")
-    parser.add_argument("--endpoint",action="store_true",help="Phase 6A endpoint-only lab")
+    parser.add_argument("--endpoint",action="store_true",help="Phase 6B endpoint-only lab")
+    parser.add_argument("--integrated",action="store_true",help="Phase 7A local speaker and endpoint lab")
+    parser.add_argument("--preservation",action="store_true",help="Phase 7B speaker preservation laboratory")
     args = parser.parse_args()
+    if args.preservation:
+        args.integrated=True
+    if args.integrated:
+        args.endpoint=True
     if args.endpoint:
         args.lab=True
     if args.lab:
@@ -159,11 +169,14 @@ def main():
         from playback.live_lab import LabServer, LabHandler, LabEngine
         Server, Handler, Engine = LabServer, LabHandler, LabEngine
         ls.PLAYER = ls.PLAYER.with_name(f"lab-{args.port}.html")
-    build_page(ls.PLAYER, args.port, lab=args.lab, endpoint=args.endpoint)
+    build_page(ls.PLAYER, args.port, lab=args.lab, endpoint=args.endpoint, integrated=args.integrated,
+               preservation=args.preservation)
     with Server(("127.0.0.1", args.port), Handler) as server:
         server.authority = f"127.0.0.1:{args.port}"
         server.engine = Engine()
         server.engine.endpoint_only = args.endpoint
+        server.engine.integrated_only = args.integrated
+        server.engine.preservation_only = args.preservation
         server.engine.model = TurnModel()
         # Do not evict the warmed recognizer on the first idle service tick.
         import time

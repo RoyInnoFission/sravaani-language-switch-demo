@@ -291,6 +291,9 @@ class LabEngine(server.Engine):
                 config = json.loads(lang)
                 if not isinstance(config,dict):
                     raise ValueError("Invalid options")
+                integrated=getattr(self,"integrated_only",False)
+                if integrated and ("integrated" not in config or "realtime" in config or "ablation" in config):
+                    raise ValueError("Integrated session required")
                 if "realtime" in config or "_original_stream" in vars(self.model):
                     from playback.realtime import lab_encoder
                     lab_encoder(self.model,config.get("realtime"))
@@ -298,7 +301,19 @@ class LabEngine(server.Engine):
                     from playback.endpoint_lab import Session as EndpointSession
                     if "endpoint" not in config:
                         raise ValueError("Endpoint session required")
-                    self.session=EndpointSession(self.model,config)
+                    if getattr(self,"preservation_only",False):
+                        from playback.preservation import Protected
+                        selected=Protected
+                        if config.pop("reuse",False):
+                            from playback.economy import Economy
+                            selected=Economy
+                        self.session=selected(self.model,config)
+                        self.session.config["reuse"]=selected is not Protected
+                    elif integrated:
+                        from playback.integrated import Integrated
+                        self.session=Integrated(self.model,config)
+                    else:
+                        self.session=EndpointSession(self.model,config)
                 elif "realtime" in config:
                     from playback.realtime import create
                     arm=config.pop("realtime")
@@ -351,6 +366,8 @@ class LabEngine(server.Engine):
             self.last = (seq,action,result)
             if action=="finish":
                 self.stream = None
+                if getattr(self,"integrated_only",False):
+                    self.session.discard_audio()
                 if hasattr(self.session,"ev"):
                     # Ratings use scalar cards only. Release session audio and reference vectors.
                     self.session.ev = self.session.pipe = None
@@ -368,6 +385,9 @@ class LabEngine(server.Engine):
             allowed=TAGS
             if "endpoint" in s.config:
                 from playback.endpoint_lab import TAGS as allowed
+                if "integrated" in s.config:
+                    from playback.integrated import TAGS as extra
+                    allowed=allowed|extra
             if (not card or not isinstance(tags,list) or not set(tags)<=allowed
                     or not isinstance(expected,str) or len(expected)>2000 or not (tags or expected.strip())):
                 raise ValueError("Invalid review")
@@ -387,7 +407,10 @@ class LabEngine(server.Engine):
                     value=payload.get(field)
                     if type(value) in (float,int) and 0<=value<=600000:
                         record[field]=round(value,2)
-                path=ROOT/".local-demo/phase6a/observations.jsonl"
+                phase="phase7a" if "integrated" in s.config else "phase6b"
+                if "protected" in s.config:
+                    phase="phase7b"
+                path=ROOT/".local-demo"/phase/"observations.jsonl"
                 path.parent.mkdir(parents=True,exist_ok=True)
             elif "realtime" in s.config:
                 path = ROOT/".local-demo/phase5b/observations.jsonl"
