@@ -52,7 +52,7 @@ function preservationLab($,endpoint,saved){
         const rows=await r.json();
         $("officeTrace").textContent=rows.filter((x,j)=>!j||j===rows.length-1||x.cards.length||
           x.stage!==rows[j-1].stage||x.path!==rows[j-1].path||x.starts!==rows[j-1].starts)
-          .map(x=>JSON.stringify(x)).join("\\n")||"No office packets yet.";
+          .map(x=>JSON.stringify(x)).join("\n")||"No office packets yet.";
       }catch{$("officeTrace").textContent="Office trace unavailable."}
     };
     $("advancedArms").onchange=()=>{

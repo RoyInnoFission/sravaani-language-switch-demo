@@ -12,18 +12,42 @@ class Designation:
         self.confirmed=False
         self.bank=None
         self.intervals=[]
+        self.failed=None
+        self.floor=0
+
+    def retry(self,session):
+        if not self.failed or self.confirmed or self.pending.ready:
+            raise ValueError("No failed setup reply")
+        if self.pending.first is not None:
+            self.pending.seen=1
+            self.pending.reason="candidate · need second reply"
+            self.intervals=self.intervals[:1]
+        else:
+            self.pending=Opening(True)
+            self.intervals=[]
+            self.bank=None
+        self.floor=len(session.raw)//2
+        self.failed=None
 
     def consider(self,session,card):
-        if self.confirmed or self.pending.seen>=2:
+        if self.confirmed or self.failed or self.pending.seen>=2:
             return
         boundary=card.get("boundary") or {}
         if boundary.get("forced",True):
             return
-        a,b=card["sample_start"],card["sample_end"]
+        a,b=max(self.floor,card["sample_start"]),card["sample_end"]
+        if b<=a:
+            return
         if self.bank is None:
             self.bank=SimpleNamespace(model=session.local,enc=session.ev.enc)
         self.intervals.append((a,b))
         self.pending.consider(self.bank,pcm(session.raw,a,b),a)
+        if not self.pending.ready and (self.pending.seen==2 or self.pending.first is None):
+            self.failed=self.pending.seen
+            # A conflicting voice invalidates both replies. Insufficient
+            # evidence alone permits retrying just the second reply.
+            if self.pending.reason in ("opening conflict","inconsistent opening tiles"):
+                self.pending.first=None
 
     def confirm(self,session):
         if self.confirmed or not self.pending.ready or not self.bank:
@@ -36,6 +60,8 @@ class Designation:
     def status(self):
         if self.confirmed:
             return "confirmed"
+        if self.failed:
+            return "retry"
         if self.pending.ready:
             return "confirm"
         return ("first","second","retry")[self.pending.seen]

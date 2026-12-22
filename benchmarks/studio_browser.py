@@ -24,7 +24,7 @@ from playback.turn_routing import TurnModel
 from playback.bengali_final import prepare
 
 
-def fixture():
+def fixture(retry=False):
     a,b,c,d,e=[read("test"+str(i)) for i in range(5)]
     other=read("other")
     bg=other*np.linalg.norm(c)/np.linalg.norm(other[:len(c)])
@@ -35,13 +35,16 @@ def fixture():
     resumed[p:p+len(d)]+=d
     blocks=[np.zeros(16000)]
     spans=[]
-    for label,x in [("first",a),("second",b),("solo",c),("short",d),("repair",e),
+    cases=[("first",a),("second",b),("solo",c),("short",d),("repair",e),
                     *[("clean"+str(i),read("test"+str(i))) for i in range(5,9)],
                     ("other",other),("mix",c+bg[:len(c)]),("ongoing",ongoing),
-                    ("resumed",resumed),("post",d)]:
+                    ("resumed",resumed),("post",d)]
+    if retry:
+        cases=[("too_short",d),*cases[:3],("other",other)]
+    for label,x in cases:
         left=sum(map(len,blocks))
         spans.append((label,left,left+len(x)))
-        blocks.extend([x*min(1.,31000/max(abs(x))),np.zeros(128000 if label=="second" else 64000)])
+        blocks.extend([x*min(1.,31000/max(abs(x))),np.zeros(128000 if label in ("second","too_short") else 64000)])
     path=(BASE/"studio-browser.wav").resolve()
     with wave.open(str(path),"wb") as f:
         f.setparams((1,2,16000,0,"NONE",""))
@@ -51,7 +54,8 @@ def fixture():
 
 def main():
     from playwright.sync_api import sync_playwright
-    path,spans,n=fixture()
+    retry="--retry" in sys.argv
+    path,spans,n=fixture(retry)
     print("samples",n,"windows",spans,flush=True)
     rows=[]
     original=Studio.feed
@@ -118,6 +122,16 @@ def main():
             page.click("#start")
             page.wait_for_function("!document.getElementById('stop').disabled")
             started=time.monotonic()
+            if retry:
+                page.wait_for_selector("#retry",timeout=35000)
+                assert "Reply 1" in page.inner_text("#hint")
+                assert "Restart setup" in page.inner_text("#retry")
+                assert page.locator("article.setup").count()==1
+                page.click("#retry")
+            page.wait_for_selector("#confirm",timeout=60000)
+            assert "UNVERIFIED" in page.inner_text("#captionLabel").upper()
+            assert page.inner_text("#draft").strip()
+            assert page.locator("article.setup > p").count()>=2
             page.click("#confirm")
             page.wait_for_timeout(max(1,(n/16000-time.monotonic()+started)*1000))
             print("capture seconds",time.monotonic()-started,flush=True)
@@ -126,7 +140,7 @@ def main():
             print("total seconds",time.monotonic()-started,flush=True)
             print("classes",page.locator("article").evaluate_all("els=>els.map(e=>e.className).reverse()"),flush=True)
             print("browser",page.evaluate("window.history9"),page.inner_text("#hint"),errors)
-            assert page.locator("article:not(.complete) > p").count()==0
+            assert page.locator("article:not(.complete):not(.setup) > p").count()==0
             assert page.evaluate("window.history9.filter(v=>v.endsWith('Enrolled')).length") == 1
             assert not errors and "Session ended" in page.inner_text("#hint")
             assert any(r["activation"] is not None for r in rows)
@@ -135,7 +149,7 @@ def main():
             service.shutdown()
     for label,a,b in spans:
         print(label,"max draft",max([r["draft"] for r in rows if a<r["end"]<=b+16000] or [0]))
-    (BASE/"last-trace.json").write_text(json.dumps(rows),"utf8")
+    (BASE/("retry-trace.json" if retry else "last-trace.json")).write_text(json.dumps(rows),"utf8")
 
 
 if __name__=="__main__":

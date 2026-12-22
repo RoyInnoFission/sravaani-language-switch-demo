@@ -30,14 +30,17 @@ small{font-size:13px;color:#785122;font-weight:600;display:block;margin-bottom:6
 @media(max-width:650px){header{padding:18px 0}.studio,#transcript>.row,article{padding:19px}button,#start,#stop{padding:12px 10px;font-size:13px}.actions{gap:7px}canvas{width:70px}#start svg,#stop svg{display:none}.chip{font-size:13px}.brand{font-size:22px}}
 #draft[data-checking=yes]:empty:before{content:"Speech detected · Checking speaker…"}
 summary{cursor:pointer;color:#425c64;font-size:14px}details p{color:#53666b;padding:8px 0}
+#retry{color:#112f3a;background:#fff3d5;margin-top:12px}#hint{max-width:68ch}
+.setup small{color:#16615c}#caption[data-setup=yes] .label{color:#fbe2ab}
+#hint[data-failed=yes]{color:#ffe6b6}#caption[data-setup=yes] #draft:empty:before{content:"Your setup speech will appear here"}
 </style></head>
 <body><header><div class="brand"><span class="mark"><svg viewBox="0 0 30 30"><path d="M3 13v4m5-9v14m5-19v24m5-18v12m5-15v18m5-12v6"/></svg></span>SraVaani</div><div role="status" id="state" class="chip">Microphone off</div></header>
 <main><section class="studio">
 <div class="row"><div><h1>Live transcription</h1>
 <div id="voice"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span id="speaker">Primary speaker · Not enrolled</span></div></div>
 <div class="actions"><button id="start"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg>Start Microphone</button><button id="stop" disabled><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>Stop Microphone</button></div></div>
-<div class="row"><p id="hint">Use fictional details. Only the primary speaker should speak during setup.</p><button id="confirm" hidden>Confirm both replies were mine alone</button></div>
-<div id="caption"><div class="row"><span class="label">Live · Provisional</span><canvas id="meter" width="220" height="56" aria-hidden="true"></canvas></div>
+<div class="row"><p id="hint" role="status">Use fictional details. Only the primary speaker should speak during setup.</p><button id="retry" hidden>Retry setup</button><button id="confirm" hidden>Confirm both replies were mine alone</button></div>
+<div id="caption"><div class="row"><span class="label" id="captionLabel">Live · Provisional</span><canvas id="meter" width="220" height="56" aria-hidden="true"></canvas></div>
 <p id="draft" dir="auto"></p></div></section>
 <section id="transcript"><div class="row"><h2>Conversation</h2><div class="actions"><button id="clear" disabled>Clear transcript</button><button id="copy" disabled><svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg>Copy transcript</button></div></div>
 <div id="list" aria-live="polite"></div></section><p role="status" id="notice"></p></main>

@@ -50,13 +50,17 @@ class Studio(Protected):
         if self.activation is not None and self.role.confirmed:
             stage="active"
         return dict(stage=stage,cards=list(items),draft=draft,samples=len(self.routed)//2,
+                    failure=self.role.pending.reason if self.role.failed else None,
+                    failed_reply=self.role.failed,retry_reply=2 if self.role.pending.first else 1,
                     activation=self.activation,route="VoxLock" if stage=="active" else "raw")
 
     def feed(self,data,final=False):
+        setup=self.role.status() in ("first","second")
         out=super().feed(data,final)
         self.dialogue.hear(out["draft"])
         items=[]
         for card in out["cards"]:
+            guided=self.role.status() in ("first","second")
             self.role.consider(self,card)
             state=classify(card,self.activation,self.role.confirmed)
             if state=="complete" and not corroborate(self,card):
@@ -70,8 +74,9 @@ class Studio(Protected):
             self.events.append(dict(start=card.get("sample_start"),end=card["sample_end"],
                 offset=(card.get("boundary") or {}).get("offset"),status=evidence.get("status"),
                 presence=bool(evidence.get("presence")),purity="unknown",
+                setup=guided,words=len(card["text"].split()),reason=self.role.pending.reason,
                 asr=card.get("recognition"),endpoint=card.get("endpoint_source"),display=state))
-            items.append(dict(text=card["text"],state=state))
+            items.append(dict(text=card["text"],state=state,setup=guided))
         draft=out["draft"]
         if items or final or not draft or self.activation is None:
             self.preview=""
@@ -87,8 +92,9 @@ class Studio(Protected):
             self.attempts+=1
             if not self.preview and self.attempts>=2:
                 self.preview_blocked=True
-        result=self.view(items,self.preview)
-        result["checking"]=bool(draft and not self.preview)
+        setup=setup and self.role.status() in ("first","second")
+        result=self.view(items,draft if setup else self.preview)
+        result["checking"]=bool(self.activation is not None and draft and not self.preview)
         return result
 
     def discard_audio(self):
@@ -112,12 +118,18 @@ class Shared(LabEngine):
                 raise server.ClientError(409,"Office microphone in use.")
             return super().request(*args,**kwargs)
 
+    def terminal(self,reason):
+        if self.last_trace:
+            self.last_trace[-1]["ended"]=reason
+
     def clear(self):
         if isinstance(self.session,Studio) and self.session.ev:
+            if self.last_trace and "ended" not in self.last_trace[-1]:
+                self.terminal("idle_timeout" if time.monotonic()-self.touched>180 else "cleared")
             self.session.discard_audio()
         super().clear()
 
-    def studio(self,action,owner,seq,data):
+    def studio(self,action,owner,seq,data,stop_reason=None,setup_after=0):
         with self.lock:
             if action=="start":
                 if self.stream or seq:
@@ -132,28 +144,47 @@ class Shared(LabEngine):
             if owner!=self.owner or not isinstance(self.session,Studio):
                 raise ValueError("Expired")
             if action=="release":
+                self.terminal(stop_reason or "released")
                 self.clear()
                 return {}
             if not self.stream or seq!=self.sequence:
+                self.terminal("packet_gap")
                 self.clear()
                 raise ValueError("Interrupted")
+            if action=="retry" and not self.session.role.failed:
+                raise ValueError("No failed setup reply")
+            if action=="confirm" and self.session.role.status()!="confirm":
+                raise ValueError("No pending confirmation")
             self.touched=time.monotonic()
             try:
-                if action=="confirm":
-                    self.session.confirm()
-                    return self.session.view()
+                if action in ("confirm","retry"):
+                    if action=="confirm":
+                        self.session.confirm()
+                    else:
+                        if not 0<=setup_after<=181*16000:
+                            raise ValueError("Bad setup clock")
+                        self.session.role.retry(self.session)
+                        self.session.role.floor=max(self.session.role.floor,setup_after)
+                        self.session.stream.expected="datetime" if self.session.role.pending.first else "general"
+                    result=self.session.view()
+                    self.last_trace.append(dict(action=action,seq=seq,stage=result["stage"],
+                        samples=result["samples"],path=result["route"],starts=self.session.pipe.count,cards=[]))
+                    return result
                 previous=len(self.session.events)
                 result=self.session.feed(data,action=="finish")
-                self.last_trace.append(dict(seq=seq,stage=result["stage"],samples=result["samples"],
+                self.last_trace.append(dict(action=action,seq=seq,stage=result["stage"],samples=result["samples"],
+                    draft_words=len(result["draft"].split()),reason=self.session.role.pending.reason,
                     activation=result["activation"],path=result["route"],starts=self.session.pipe.count,
                     cards=self.session.events[previous:]))
                 if len(self.last_trace)>1500:
                     del self.last_trace[:100]
                 self.sequence+=1
                 if action=="finish":
+                    self.terminal(stop_reason or "finish")
                     self.clear()
                 return result
-            except Exception:
+            except Exception as exc:
+                self.terminal("isolation_failure" if isinstance(exc,ContinuityError) else "processing_error")
                 self.clear()
                 raise
 
@@ -173,7 +204,7 @@ class StudioHandler(server.Handler):
     def do_POST(self):
         if not self.valid_host() or self.headers.get("Origin")!="http://"+self.server.authority:
             return self.send_json(403,{})
-        if self.path not in ("/api/start","/api/audio","/api/finish","/api/confirm","/api/release"):
+        if self.path not in ("/api/start","/api/audio","/api/finish","/api/confirm","/api/retry","/api/release"):
             return self.send_json(404,{})
         try:
             action=self.path.split("/")[-1]
@@ -187,7 +218,11 @@ class StudioHandler(server.Handler):
             data=self.rfile.read(n)
             if len(data)!=n:
                 raise ValueError
-            out=self.server.engine.studio(action,owner,seq,data)
+            reason=self.headers.get("X-Stop-Reason")
+            if reason not in ("operator_stop","capture_limit","page_exit","device_lost","audio_gap",
+                              "network_timeout","audio_error","sync_error","client_error"):
+                reason=None
+            out=self.server.engine.studio(action,owner,seq,data,reason,int(self.headers.get("X-Setup-After","0")))
             out.update(session=owner,sequence=seq,action=action)
         except ContinuityError:
             return self.send_json(409,dict(failure="isolation"))
