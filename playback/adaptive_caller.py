@@ -595,22 +595,21 @@ class AdaptiveGate(SegmentGate):
             self.alternatives.popleft()
         self.current_track = None
         for item in list(self.alternatives):
-            end, anchor, size, track = item
+            end, anchor, size, track, start = item
             if end <= self.cursor and self.supports(anchor, probe, min(length, size), strong=True):
                 self.selection_required = True
                 # Keep the clean anchor fixed. Refresh recency without letting
                 # a long run evict every other speaker or train the caller.
                 self.current_track = track
                 self.alternatives.remove(item)
-                self.alternatives.append((self.cursor+length, anchor, size, track))
-                if not self.classic_browser:
-                    self.corroborated_others.extend([(end-size, end), (self.cursor, self.cursor+length)])
+                self.alternatives.append((self.cursor+length, anchor, size, track, self.cursor))
+                self.corroborated_others.extend([(start, end), (self.cursor, self.cursor+length)])
                 return
         if any(end > self.cursor for end, *_ in self.alternatives):
             return
         self.track_seq += 1
         self.current_track = self.track_seq
-        self.alternatives.append((self.cursor+length, probe, length, self.track_seq))
+        self.alternatives.append((self.cursor+length, probe, length, self.track_seq, self.cursor))
 
     def evaluate(self, vector, length, clean, voice):
         identity = self.guard.identity

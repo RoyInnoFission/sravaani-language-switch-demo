@@ -292,6 +292,8 @@ class Engine:
                     blocked = (classic_exclusions(gate) if os.getenv("SRAVAANI_CLASSIC_MIC") == "on"
                                else excluded_spans(gate.spans))
                     result = dict(result, draft_exclusions=blocked)
+                    if getattr(gate, "classic_browser", False):
+                        result["alternate_ranges"] = list(gate.corroborated_others)
                     if action == "finish":
                         result["focus_spans"] = list(speaker_guard.gate.spans)
             except Exception:
@@ -356,7 +358,11 @@ class Handler(BaseHTTPRequestHandler):
         if not self.valid_host():
             return self.send_json(403, {"error": "Use the local player address."})
         if self.path == "/health":
-            return self.send_json(200, {"app": APP, "adaptive_caller": self.server.engine.adaptive,
+            return self.send_json(200, {"app": APP,
+                                        "classic": os.getenv("SRAVAANI_CLASSIC_MIC") == "on",
+                                        "focus": os.getenv("SRAVAANI_CALLER_FOCUS") == "on",
+                                        "match_language": os.getenv("SRAVAANI_MATCH_TRANSCRIPT_LANGUAGE") == "on",
+                                        "smart_turn": getattr(self.server.engine.model, "completion_model", None) is not None, "adaptive_caller": self.server.engine.adaptive,
                                         "setup_required": self.server.engine.strict,
                                         "sepformer_ready": getattr(self.server.engine, "sepformer_ready", False)})
         if urlsplit(self.path).path == "/api/events":

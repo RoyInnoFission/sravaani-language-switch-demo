@@ -52,7 +52,8 @@ class RestoredMicTests(unittest.TestCase):
             gate.record_span(gate.cursor, gate.cursor+16000, 0, 0, "other", False, evidence, 0., False)
         self.assertEqual([p["track"] for p in gate.spans], [1, 1, 1])
         self.assertTrue(gate.selection_required)
-        self.assertEqual(classic_exclusions(gate), [])
+        self.assertTrue(classic_exclusions(gate))
+        self.assertIn((0, 16000), gate.corroborated_others)
         self.assertIsNone(gate.guard.identity.reference)
 
     def test_candidate_cancel_expire_and_background(self):

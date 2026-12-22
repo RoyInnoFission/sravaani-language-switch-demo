@@ -560,11 +560,14 @@
       s.checkRows.set(turn.id, {caption: observationCaption, facts, started: performance.now()});
       if (!s.checkTimer) s.checkTimer = setTimeout(() => readChecks(s), 150);
     }
-    el("micTurns").prepend(row);
+    const list = el("micTurns");
+    const before = Array.from(list.children).find(item=>Number(item.dataset.sample)<Number(row.dataset.sample));
+    list.insertBefore(row,before || null);
   }
 
   function speakerResult(speaker) {
     const labels = {
+      unresolved_tail: "Last words uncertain · local only",
       target_selection_required: classic ? "Multiple voices detected. Speaker unconfirmed."
         : "Multiple possible callers. Restart with the intended caller alone.",
       reference_pending_match: "Voice profile ready. Waiting for an independent reply.",
@@ -787,6 +790,22 @@
   function paintDraft(s) {
     // Reconcile independent clocks by sample position, never by arrival order.
     const count = s.draftWords.length;
+    if (classic && s.alternates?.length) {
+      // A second recurring voice is a competing hypothesis. Keep it
+      // accessible locally, outside confirmed and provisional caller rows.
+      let changed = false;
+      for (const w of s.draftWords) {
+        if (!s.alternates.some(([a,b])=>a<=w.start && w.start<b)) continue;
+        (s.heldDraft ||= new Map()).set(w.start,w.text);
+        changed = true;
+      }
+      if (changed) {
+        const details = el("alternateDraft");
+        details.hidden = false;
+        details.lastElementChild.textContent = Array.from(s.heldDraft).sort((a,b)=>a[0]-b[0])
+          .map(([,text])=>text).join(" ");
+      }
+    }
     // Permanently remove excluded words from older windows even when
     // the server's bounded history advances. Reapply to revised words.
     s.draftWords = s.draftWords.filter(w=>!s.exclusions.some(([a,b])=>a<=w.start && w.start<b));
@@ -902,6 +921,7 @@
         if (result.speaker_timing) s.speakerTiming = result.speaker_timing;
         if (focus && s.speakerTiming) {
           s.exclusions = result.draft_exclusions || [];
+          s.alternates = result.alternate_ranges || [];
           const t = s.speakerTiming;
           if (!t.focus_error && !t.learning && !s.focusStarted) {
             s.focusStarted = true;
@@ -1108,6 +1128,10 @@
       window.speechSynthesis?.getVoices();
     }
     el("micTurns").replaceChildren();
+    if (classic) {
+      el("alternateDraft").hidden = true;
+      el("alternateDraft").lastElementChild.textContent = "";
+    }
     if (!corrections) {
       displayedSession = s;
       el("micSilenceRows").replaceChildren();

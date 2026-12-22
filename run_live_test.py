@@ -61,6 +61,9 @@ el("replayMode").title="Saved recordings are not included in this microphone tes
                       '<form id="dialogueForm" data-adaptive="on" data-focus="on" hidden></form>',
                       text, count=1, flags=re.S)
         if classic:
+            text = text.replace('<div id="micTurns"></div>', '<div id="micTurns"></div>'
+                                '<details id="alternateDraft" hidden><summary>Other possible voice · unconfirmed, local only</summary>'
+                                '<p class="words"></p></details>')
             text = text.replace('data-focus="on"', 'data-focus="on" data-classic="on"')
         else:
             text = text.replace("Words appear as you speak and may change. Finished replies appear below, newest first.",
@@ -135,6 +138,9 @@ def main():
         server.authority = f"127.0.0.1:{args.port}"
         server.engine = ls.Engine()
         server.engine.model = TurnModel()
+        # Do not evict the warmed recognizer on the first idle service tick.
+        import time
+        server.engine.last_use = time.monotonic()
         server.engine.speech_checks = SpeechChecks(ROOT / "models/speech-selection")
         server.engine.speech_checks.load_models()
         warm_final_models()
