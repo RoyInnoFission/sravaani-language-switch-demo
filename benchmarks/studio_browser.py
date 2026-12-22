@@ -139,6 +139,8 @@ def main():
             page.wait_for_function("!document.getElementById('start').disabled")
             print("total seconds",time.monotonic()-started,flush=True)
             print("classes",page.locator("article").evaluate_all("els=>els.map(e=>e.className).reverse()"),flush=True)
+            assert page.locator("article.complete > p").count()>0
+            assert "Identity unverified" in page.locator("article.complete small").first.inner_text()
             print("browser",page.evaluate("window.history9"),page.inner_text("#hint"),errors)
             assert page.locator("article:not(.complete):not(.setup) > p").count()==0
             assert page.evaluate("window.history9.filter(v=>v.endsWith('Enrolled')).length") == 1

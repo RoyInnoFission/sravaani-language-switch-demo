@@ -3,7 +3,7 @@ from pathlib import Path
 import re
 import time
 from playback.live_lab import LabEngine,server
-from playback.caller_review import Designation,classify,corroborate,preview_supported
+from playback.caller_review import Designation,classify,preview_supported
 from playback.preservation import Protected
 from playback.rehearsal import Rehearsal
 from playback.reference_lock import ReferenceLock,ContinuityError
@@ -63,8 +63,6 @@ class Studio(Protected):
             guided=self.role.status() in ("first","second")
             self.role.consider(self,card)
             state=classify(card,self.activation,self.role.confirmed)
-            if state=="complete" and not corroborate(self,card):
-                state="uncertain"
             self.dialogue.observe(card["text"],state)
             if not final and self.role.status()=="second":
                 self.stream.expected=self.dialogue.ask("When would you like to visit?","datetime")

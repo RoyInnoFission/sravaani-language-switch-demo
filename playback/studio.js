@@ -1,14 +1,14 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const names={unassigned:"Provisional · Speaker unconfirmed",empty:"Speech event · No words recognized",
- conflict:"Provisional · Competing or conflicting voice",uncertain:"Provisional · Needs review",complete:"✓ Turn complete · Likely caller · Purity unverified"};
+ conflict:"Provisional · Competing or conflicting voice",uncertain:"Provisional · Needs review",complete:"✓ Turn complete · Speaker match · Identity unverified"};
 const prompts={
  first:"First reply · Speak alone for four to six seconds about a fictional appointment without pausing. Then pause.",
  second:"Second reply · Say when you would like to visit in a full sentence. Then pause.",
  confirm:"Pause. Confirm only if both opening replies were yours alone.",
  retry:"Could not establish a clean voice reference. Stop and restart in a quieter space.",
  confirmed:"Please pause while speaker isolation starts.",
- active:"Speaker isolation active. Speaker matches can be wrong. Review each turn."
+ active:"Speaker isolation active. Background voices can match. Check each turn before copying."
 };
 const failures={
  "insufficient solo evidence":"I couldn’t find enough clear solo speech. Speak one full sentence close to the microphone.",
@@ -195,7 +195,7 @@ $("copy").onclick=async()=>{
    const turns=Array.from($("list").querySelectorAll("article.complete")).reverse();
    if(!turns.length){$("notice").textContent="No caller matches to copy. Unattributed words remain available for review.";return}
    await navigator.clipboard.writeText(turns.map(row=>row.innerText).join("\n\n"));
-   $("notice").textContent="Copied likely caller turns with review labels. Unattributed words excluded.";
+   $("notice").textContent="Copied matches with review labels. Check for other voices before use.";
  }
  catch{$("notice").textContent="Clipboard unavailable. Select the conversation to copy it manually."}
 };

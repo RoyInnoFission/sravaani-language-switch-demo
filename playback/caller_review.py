@@ -137,15 +137,15 @@ def preview_supported(session):
     regions=session.local.speech_regions(raw)
     if not regions or len(raw)-regions[0]["start"]>80000:
         return False
-    probes=[]
+    matched=False
     for left,right,weak in tiles(regions):
         if weak or right-left<MIN_BRIEF_PROBE:
             return False
         result=bank.enc.inspect_guard(raw[left:right].tobytes())
         if not clean(result,right-left):
             return False
-        scores,match=bank.enc.compare(bank.anchors,result[0],right-left)
+        _,match=bank.enc.compare(bank.anchors,result[0],right-left)
         if not match:
             return False
-        probes.append(dict(start=a+left,end=a+right,scores=scores))
-    return corroborate(session,dict(speaker=dict(probes=probes)))
+        matched=True
+    return matched
