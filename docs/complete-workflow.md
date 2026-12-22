@@ -1,16 +1,49 @@
 # SraVaani — complete ASR and microphone workflow
 
-This inventory covers the two development architectures in the SraVaani repository.
-Both share the multilingual recognition core and earlier work from main. Their
-speaker handling differs, so a single deployment must select an architecture
-and its corresponding launcher.
+The source-timed adaptive/classic microphone and its adaptive PCM worker are
+the official integration baseline on main. They share the multilingual recognition
+core. The Phase 9G guided-enrollment demo remains a separate research track
+for persistent extraction and Hybrid G.
 
 | Architecture | Git revision | Launcher |
 | --- | --- | --- |
-| Professional Phase 9G demo and engineering laboratory | [36be717](https://github.com/RoyInnoFission/sravaani-language-switch-demo/tree/36be7171abf89bca8e1c72aef31218f910d97768) | `python run_studio.py` |
-| Adaptive/classic microphone, source-timed replies and alternate-speaker tracking | [improve/source-timed-replies](https://github.com/RoyInnoFission/sravaani-language-switch-demo/tree/improve/source-timed-replies) | `python run_live_test.py --classic-mic --port 18284` |
+| Official adaptive/classic microphone, source-timed replies and alternate-speaker tracking | [main](https://github.com/RoyInnoFission/sravaani-language-switch-demo/tree/main) | `python run_live_test.py --classic-mic --port 18284` |
+| Official adaptive gateway integration baseline | [main](https://github.com/RoyInnoFission/sravaani-language-switch-demo/tree/main) | `SRAVAANI_ADAPTIVE_CALLER=on`, then `python voicebot_worker.py --port 8104` |
+| Experimental professional Phase 9G demo and engineering laboratory | [36be717](https://github.com/RoyInnoFission/sravaani-language-switch-demo/tree/36be7171abf89bca8e1c72aef31218f910d97768) | `python run_studio.py` |
 
-## System overview
+## Official integration workflow
+
+```mermaid
+flowchart TD
+    Mic["Browser AudioWorklet"] --> PCM["16 kHz PCM and sequence clock"]
+    Phone["Gateway / stream API"] --> PCM
+    PCM --> Speech["Silero VAD and adaptive caller gate"]
+    PCM --> Speaker["ECAPA, WeSpeaker and Pyannote evidence"]
+    Speaker --> Tracks["Caller and alternate-speaker evidence"]
+    Tracks --> Speech
+    Tracks --> Rescue["Conditional Sortformer / SepFormer / VoxLock support"]
+    Rescue --> Speech
+    Speech --> Recognition["SraVaani ONNX encoder and CTC decoder"]
+    Recognition --> Language["Language probe and multilingual candidates"]
+    Recognition --> Terms["Optional NeMo CTC word spotting"]
+    Language --> Endpoint["Smart Turn and adaptive pace / pause rules"]
+    Terms --> Endpoint
+    Endpoint --> Final["Sample-aligned final decision"]
+    Speaker --> Final
+    PCM --> Draft["Browser-only source-timed provisional caption"]
+    Draft --> Review["Local microphone transcript and review"]
+    Final --> Review
+    Final --> Worker["Accepted final result in adaptive worker"]
+    Worker --> Gateway["Voicebot gateway and downstream authorization"]
+```
+
+The worker has its own telephone speaker profile and streaming contract.
+The browser-only provisional caption and review surface are available in the
+classic microphone interface. The components shown as conditional require
+compatible models and eligible evidence. The baseline is available for
+integration and supervised testing while production acceptance remains pending.
+
+## Complete research inventory
 
 ```mermaid
 flowchart TD

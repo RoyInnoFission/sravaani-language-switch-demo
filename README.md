@@ -1,4 +1,15 @@
-# Hindi, Bengali and English call-language switching
+# SraVaani — multilingual conversational ASR
+
+The official integration baseline is the source-timed adaptive/classic microphone
+workflow. Start with the [complete ASR architecture and model inventory](docs/complete-workflow.md).
+It covers Bengali, Hindi and English recognition, continuous provisional captions,
+source-aligned speaker attribution, speaking-speed detection and conversational
+endpointing. The classic microphone and the telephone worker share the recognition
+core and adaptive caller logic.
+
+The [Phase 9G guided-enrollment laboratory](https://github.com/RoyInnoFission/sravaani-language-switch-demo/tree/36be7171abf89bca8e1c72aef31218f910d97768)
+remains available for Hybrid G and persistent VoxLock experiments. Production
+validation of competing speech, caller identity and telephone latency is pending.
 
 See [wrong-script recognition and reply-language tests](docs/SCRIPT-CONFLICTS.md) for the English, Hindi and Bengali replay results, the optional local English check and the remaining errors.
 
@@ -14,18 +25,35 @@ as the tested microphone, run these commands.
 ```powershell
 python -m unittest discover
 python verify_microphone.py
-python run_live_test.py --checked --port 18272
+python run_live_test.py --classic-mic --port 18284 --open
 ```
 
 The verifier reports missing files and digest differences. Checked startup
 loads the microphone models and exercises the separator before serving
-requests. Check [health](http://127.0.0.1:18272/health) for
-`adaptive_caller=true`, `setup_required=false` and `sepformer_ready=true`.
-Then open [the local microphone](http://127.0.0.1:18272/#microphone).
+requests. Check [health](http://127.0.0.1:18284/health) for
+`classic=true`, `adaptive_caller=true`, `setup_required=false` and `sepformer_ready=true`.
+Then open [the local microphone](http://127.0.0.1:18284/#microphone).
 The local service binds to loopback. Health indicates model readiness only.
 Production rollout remains blocked by overlap transcription accuracy,
 caller rejection and CPU latency. Run the [three-person replay](docs/three-speaker-models.md)
 on the target hardware with the test fixtures before evaluating a release.
+
+## Voicebot integration
+
+For an internal gateway integration test, provision the same required recognition
+and speaker models, then run the adaptive PCM worker on the gateway host:
+
+```powershell
+$env:SRAVAANI_ADAPTIVE_CALLER = "on"
+Remove-Item Env:SRAVAANI_TARGET_ONLY -ErrorAction SilentlyContinue
+python voicebot_worker.py --port 8104
+```
+
+Set the gateway's `asr_url` to `http://127.0.0.1:8104`. Use the
+[`/stream` contract](docs/adaptive-caller.md), a distinct call UUID for each
+call, the declared channel layout and accepted final results for downstream
+processing. The microphone UI's provisional caption features are browser
+behavior. The worker retains the server-side guard and telephone profile.
 
 ## Automatic caller learning
 
@@ -41,7 +69,8 @@ Only voice-matched turns are eligible for the assistant. This is an experiment.
 
 ## Testing conversational pauses
 
-Start **Open microphone test.cmd** and speak normally. The test starts in **Filter other voices** mode. No setup phrase is required.
+Start **Open microphone test.cmd** and speak normally. The checked classic
+microphone starts with provisional source-timed speech. No setup phrase is required.
 
 Change **Expected reply** between turns. General questions target 450 ms of quiet after a clear ending, explicit yes or no answers target 200 ms, doctor names 800 ms and symptom descriptions 1,000 ms. An unfinished phrase, an uncertain ending or a slow speaker can extend these waits. **Turn details** shows the pause used. The browser mutes known playback packets. The adaptive telephone worker requires a separate agent track or aligned render reference for interruption.
 
@@ -63,7 +92,7 @@ The project is ready for supervised testing. Reliable caller filtering and the r
 
 The [interactive diagram](docs/asr-workflow/Workflow.html) can be downloaded with its folder and opened locally. GitHub displays the HTML source rather than running this page.
 
-After provisioning the required pretrained model files, run `python prepare_runtime_profiles.py`, then `python -m playback.smart_turn` to install the optional verified audio model, then `python run_live_test.py --open`. The text and pace rules also work offline without that model. Direct microphone mode displays speech without requiring voice enrollment. See the progress report for measured limitations.
+After provisioning the required pretrained model files, run `python prepare_runtime_profiles.py`, then `python -m playback.smart_turn` to install the verified audio model, then follow the checked classic microphone startup above. The text and pace rules also work offline without Smart Turn in the other microphone modes. See the progress report for measured limitations.
 
 ## Doctor names and pronunciation
 
