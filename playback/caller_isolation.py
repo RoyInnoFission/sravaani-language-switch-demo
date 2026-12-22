@@ -90,6 +90,8 @@ class CallerIsolation:
                 # The enrollment template has never received audio. VoxLock
                 # replaces its recurrent state and buffers on the first push.
                 self.stream = copy(reference.result())
+                if getattr(self,"observe_stream",None):
+                    self.stream = self.observe_stream(self.stream)
                 self.status = "active"
             except Exception:
                 self.status = "unavailable"

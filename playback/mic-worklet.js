@@ -7,20 +7,22 @@ class LocalMicrophone extends AudioWorkletProcessor {
     this.sum = 0;
     this.block = new Int16Array(320); // 20 ms capture clock at 16 kHz
     this.count = 0;
+    this.sent = 0;
     this.peak = 0;
     this.running = true;
     this.port.onmessage = e => {
       if (e.data === "stop" && this.running) {
         this.running = false;
         this.flush();
-        this.port.postMessage({end:true});
+        this.port.postMessage({end:true, samples:this.sent});
       }
     };
   }
   flush() {
     if (!this.count) return;
     const pcm = this.block.slice(0,this.count);
-    this.port.postMessage({pcm:pcm.buffer, peak:this.peak},[pcm.buffer]);
+    this.port.postMessage({pcm:pcm.buffer, peak:this.peak, offset:this.sent},[pcm.buffer]);
+    this.sent += this.count;
     this.count = 0;
     this.peak = 0;
   }

@@ -9,10 +9,10 @@ import webbrowser
 ROOT = Path(__file__).resolve().parent
 
 
-def build_page(destination, port):
+def build_page(destination, port, *, lab=False, endpoint=False):
     here = ROOT / "playback"
-    classic = os.getenv("SRAVAANI_CLASSIC_MIC") == "on"
-    direct = classic or os.getenv("SRAVAANI_CALLER_FOCUS") == "on"
+    classic = not lab and os.getenv("SRAVAANI_CLASSIC_MIC") == "on"
+    direct = not lab and (classic or os.getenv("SRAVAANI_CALLER_FOCUS") == "on")
     # The replay view is disabled in this microphone-only build.
     helpers = """
 const el=id=>document.getElementById(id);
@@ -26,28 +26,33 @@ el("replayMode").disabled=true;
 el("replayMode").title="Saved recordings are not included in this microphone test.";
 """
     text = (here / "template.html").read_text("utf8")
+    if lab:
+        text = text.replace("<body>", '<body data-lab>')
+        text = text.replace("</style>", (here/"lab.css").read_text("utf8") + "</style>")
+    if endpoint:
+        helpers += (here / "endpoint_ui.js").read_text("utf8")
+        text = text.replace("</style>", (here/"endpoint.css").read_text("utf8") + "</style>")
     for token, value in {
         "__PLAYER_STYLES__": (here / "player.css").read_text("utf8"),
         "__PLAYER_SCRIPT__": helpers,
-        "__DIALOGUE_SCRIPT__": ("" if direct
-                                else (here / "dialogue.js").read_text("utf8")),
-        "__MIC_SCRIPT__": (here / "mic.js").read_text("utf8"),
+        "__DIALOGUE_SCRIPT__": "" if lab or direct else (here / "dialogue.js").read_text("utf8"),
+        "__MIC_SCRIPT__": (here / ("lab.js" if lab else "mic.js")).read_text("utf8"),
         "__RECORDINGS__": "[]",
     }.items():
         assert text.count(token) == 1
         text = text.replace(token, value)
     text = text.replace("127.0.0.1:17863", f"127.0.0.1:{port}")
-    if os.getenv("SRAVAANI_ADAPTIVE_CALLER") == "on":
+    if not lab and os.getenv("SRAVAANI_ADAPTIVE_CALLER") == "on":
         text = re.sub(r' *<option value="(?:off|observe|isolate)">[^<]*</option>', '', text)
         text = text.replace('<form id="dialogueForm"', '<form id="dialogueForm" data-first-reply="on" data-adaptive="on"')
         text = text.replace("Paste text to try a reply.", "Only voice-matched microphone replies can be sent.")
         text = text.replace("Say two clear sentences with a pause between them to help the voice filter learn your voice.",
                             "Speak naturally from the first word. Voice learning happens in the background.")
-    elif os.getenv("SRAVAANI_TARGET_ONLY") == "on":
+    elif not lab and os.getenv("SRAVAANI_TARGET_ONLY") == "on":
         text = re.sub(r' *<option value="(?:off|observe|isolate)">[^<]*</option>', '', text)
         text = text.replace('<form id="dialogueForm"', '<form id="dialogueForm" data-target-only="on"')
         text = text.replace("Paste text to try a reply.", "Only verified microphone replies can be sent.")
-    elif os.getenv("SRAVAANI_FIRST_REPLY") == "on" and os.getenv("SRAVAANI_SEGMENT_GATE") == "on":
+    elif not lab and os.getenv("SRAVAANI_FIRST_REPLY") == "on" and os.getenv("SRAVAANI_SEGMENT_GATE") == "on":
         text = text.replace('<option value="original">Conversation preview',
                             '<option value="original" selected>Conversation preview')
         text = text.replace('<form id="dialogueForm"', '<form id="dialogueForm" data-first-reply="on"')
@@ -73,7 +78,7 @@ el("replayMode").title="Saved recordings are not included in this microphone tes
 
                             '<button type="button" id="focusReport" hidden>Download filter report</button>'
                             '<p id="micFileHelp"', 1)
-    if os.getenv("SRAVAANI_ATTRIBUTED_ASR") == "on":
+    if not lab and os.getenv("SRAVAANI_ATTRIBUTED_ASR") == "on":
         text = text.replace('id="micDraftStatus">Checking who spoke',
                             'id="micDraftStatus">Matching words to the caller')
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -94,55 +99,78 @@ def main():
                         help="Experimentally decode private microphone spans while checking the speaker.")
     parser.add_argument("--checked", action="store_true",
                         help="Require the tested microphone model set and warm the separation stack.")
+    parser.add_argument("--lab", action="store_true", help="Local experimental microphone laboratory")
+    parser.add_argument("--endpoint",action="store_true",help="Phase 6A endpoint-only lab")
     args = parser.parse_args()
-    if (args.caller_focus or args.classic_mic) and (args.target_only or os.getenv("SRAVAANI_TARGET_ONLY") == "on"):
-        parser.error("Caller focus requires the adaptive microphone.")
-    os.environ["SRAVAANI_CALLER_FOCUS"] = "on" if args.caller_focus else "off"
-    os.environ["SRAVAANI_CLASSIC_MIC"] = "on" if args.classic_mic else "off"
-    if args.caller_focus or args.classic_mic:
-        args.checked = True
-    if args.checked:
-        if (args.target_only or os.getenv("SRAVAANI_TARGET_ONLY") == "on"
-                or os.getenv("SRAVAANI_SEPFORMER", "on") != "on"):
-            parser.error("--checked requires the adaptive microphone and SepFormer")
-        from verify_microphone import track_directory, verify
-        os.environ["SRAVAANI_SORTFORMER_DIR"] = str(track_directory())
-        issues = verify()
-        if issues:
-            parser.error("\n".join(issues))
-    if (ROOT / ".local-demo" / "libri3mix.onnx").is_file():
-        os.environ.setdefault("SRAVAANI_SEPFORMER", "on")
-    if args.target_only or os.getenv("SRAVAANI_TARGET_ONLY") == "on":
-        os.environ.update(SRAVAANI_ADAPTIVE_CALLER="off", SRAVAANI_TARGET_ONLY="on", SRAVAANI_FIRST_REPLY="off",
-                          SRAVAANI_ATTRIBUTED_ASR="off", SRAVAANI_SEGMENT_GATE="on")
-        from playback.speaker_tracks import networks
-        from playback.caller_isolation import warm_isolation
-        networks()
-        warm_isolation().result()
+    if args.endpoint:
+        args.lab=True
+    if args.lab:
+        if args.checked or args.classic_mic or args.caller_focus or args.parallel_ctc or args.target_only:
+            parser.error("Laboratory modes run separately from adaptive microphone modes.")
+        os.environ.update(HF_HUB_OFFLINE="1", SRAVAANI_SMART_TURN="on",
+                          SRAVAANI_ADAPTIVE_CALLER="off", SRAVAANI_TARGET_ONLY="off",
+                          SRAVAANI_FIRST_REPLY="off", SRAVAANI_SEGMENT_GATE="off",
+                          SRAVAANI_CLASSIC_MIC="off", SRAVAANI_CALLER_FOCUS="off",
+                          SRAVAANI_ATTRIBUTED_ASR="off")
     else:
-        os.environ.update(SRAVAANI_ADAPTIVE_CALLER="on", SRAVAANI_FIRST_REPLY="on",
-                          SRAVAANI_SEGMENT_GATE="on",
-                          SRAVAANI_ATTRIBUTED_ASR="on" if args.parallel_ctc else "off")
+        if (args.caller_focus or args.classic_mic) and (args.target_only or os.getenv("SRAVAANI_TARGET_ONLY") == "on"):
+            parser.error("Caller focus requires the adaptive microphone.")
+        os.environ["SRAVAANI_CALLER_FOCUS"] = "on" if args.caller_focus else "off"
+        os.environ["SRAVAANI_CLASSIC_MIC"] = "on" if args.classic_mic else "off"
+        if args.caller_focus or args.classic_mic:
+            args.checked = True
+        if args.checked:
+            if (args.target_only or os.getenv("SRAVAANI_TARGET_ONLY") == "on"
+                    or os.getenv("SRAVAANI_SEPFORMER", "on") != "on"):
+                parser.error("--checked requires the adaptive microphone and SepFormer")
+            from verify_microphone import track_directory, verify
+            os.environ["SRAVAANI_SORTFORMER_DIR"] = str(track_directory())
+            issues = verify()
+            if issues:
+                parser.error("\n".join(issues))
+        if (ROOT / ".local-demo" / "libri3mix.onnx").is_file():
+            os.environ.setdefault("SRAVAANI_SEPFORMER", "on")
+        if args.target_only or os.getenv("SRAVAANI_TARGET_ONLY") == "on":
+            os.environ.update(SRAVAANI_ADAPTIVE_CALLER="off", SRAVAANI_TARGET_ONLY="on", SRAVAANI_FIRST_REPLY="off",
+                              SRAVAANI_ATTRIBUTED_ASR="off", SRAVAANI_SEGMENT_GATE="on")
+            from playback.speaker_tracks import networks
+            from playback.caller_isolation import warm_isolation
+            networks()
+            warm_isolation().result()
+        else:
+            os.environ.update(SRAVAANI_ADAPTIVE_CALLER="on", SRAVAANI_FIRST_REPLY="on",
+                              SRAVAANI_SEGMENT_GATE="on",
+                              SRAVAANI_ATTRIBUTED_ASR="on" if args.parallel_ctc else "off")
     os.environ.update(SRAVAANI_HI_FINAL="precision", SRAVAANI_EN_FINAL="whisper",
                       SRAVAANI_REQUIRE_CALLER_MATCH="on", SRAVAANI_CALLER_FUSION=(
                           "wideband" if os.getenv("SRAVAANI_SEGMENT_GATE") == "on" else "trained"),
                       SRAVAANI_MATCH_TRANSCRIPT_LANGUAGE="on", SRAVAANI_CALLER_ISOLATION="off")
+    if args.endpoint:
+        os.environ.update(SRAVAANI_EN_FINAL="off", SRAVAANI_VERIFY_ENGLISH="0",
+                          SRAVAANI_REQUIRE_CALLER_MATCH="off", SRAVAANI_CALLER_FUSION="off")
     from playback import live_server as ls
     from playback.turn_routing import TurnModel
     from playback.speech_check import SpeechChecks
     from voicebot_worker import warm_final_models
     filename = "player.html" if args.port == 18249 else f"player-{args.port}.html"
     ls.PLAYER = ROOT / ".local-demo/live-test" / filename
-    build_page(ls.PLAYER, args.port)
-    with ls.Server(("127.0.0.1", args.port), ls.Handler) as server:
+    Server, Handler, Engine = ls.Server, ls.Handler, ls.Engine
+    if args.lab:
+        from playback.live_lab import LabServer, LabHandler, LabEngine
+        Server, Handler, Engine = LabServer, LabHandler, LabEngine
+        ls.PLAYER = ls.PLAYER.with_name(f"lab-{args.port}.html")
+    build_page(ls.PLAYER, args.port, lab=args.lab, endpoint=args.endpoint)
+    with Server(("127.0.0.1", args.port), Handler) as server:
         server.authority = f"127.0.0.1:{args.port}"
-        server.engine = ls.Engine()
+        server.engine = Engine()
+        server.engine.endpoint_only = args.endpoint
         server.engine.model = TurnModel()
         # Do not evict the warmed recognizer on the first idle service tick.
         import time
         server.engine.last_use = time.monotonic()
         server.engine.speech_checks = SpeechChecks(ROOT / "models/speech-selection")
-        server.engine.speech_checks.load_models()
+        if not args.lab:
+            server.engine.speech_checks.load_models()
         warm_final_models()
         if server.engine.adaptive:
             if args.checked:

@@ -41,13 +41,14 @@ def rising_at_cutoff(pcm, end):
     return bool(power[-1] > max(185**2, 8 * np.median(power[:6])))
 
 
-def turn_speech_regions(probabilities, audio_samples):
+def turn_speech_regions(probabilities, audio_samples, *, onset_threshold=.38,
+                        offset_threshold=.16, hangover=5, minimum=2):
     """Find firm or corroboratable quiet speech in the same Silero output."""
-    starts = np.flatnonzero(probabilities >= .38)
-    low = probabilities < .16
+    starts = np.flatnonzero(probabilities >= onset_threshold)
+    low = probabilities < offset_threshold
     edges = np.flatnonzero(np.diff(np.r_[False, low, False]))
     stops = np.array([left for left, right in zip(edges[::2], edges[1::2], strict=True)
-                      if right - left >= 5], dtype=int)
+                      if right - left >= hangover], dtype=int)
     regions = []
     cursor = stop_index = 0
     for onset in starts:
@@ -57,13 +58,13 @@ def turn_speech_regions(probabilities, audio_samples):
             stop_index += 1
         stop = stops[stop_index] if stop_index < len(stops) else len(probabilities)
         start, end = int(onset) * VAD_FRAME, min(audio_samples, int(stop) * VAD_FRAME)
-        if end - start > 2 * VAD_FRAME:
+        if end - start > minimum * VAD_FRAME:
             regions.append({"start": start, "end": end})
         elif regions and stop == len(probabilities) and end - start >= VAD_FRAME and probabilities[onset] >= .65:
             # Keep an already audible resumption at the right edge of the
             # packet. The next VAD pass can confirm the full minimum duration.
             regions.append({"start": start, "end": end})
-        cursor = int(stop) + 5
+        cursor = int(stop) + hangover
     if regions:
         return regions
 
@@ -99,14 +100,17 @@ class TurnModel(LiveModel):
         english_word_weight("speech")  # Load the lexicon before the first microphone packet.
         bengali.word_weight("কথা")
 
-    def speech_regions(self, pcm, *, start=0):
+    def speech_regions(self, pcm, *, start=0, audit=None):
         audio = pcm.astype("float32") / 32768
         rms = float(np.sqrt(np.mean(audio**2)))
         audio = np.clip(audio[start:] * min(20.0, .03 / max(rms, 1e-8)), -1, 1)
         if not len(audio):
             return []
         padded = np.pad(audio, (0, VAD_FRAME - len(audio) % VAD_FRAME))
-        return turn_speech_regions(self.turn_vad(padded), len(audio))
+        scores = self.turn_vad(padded)
+        if audit is not None:
+            audit.probability = round(float(scores[(len(audio)-1)//VAD_FRAME]), 4)
+        return turn_speech_regions(scores, len(audio))
 
     def same_pause(self, pcm, speech_end):
         # Verify a cached pause on Silero's original sample grid. Match the
@@ -229,6 +233,8 @@ def span_decision(rows, incumbent=None):
 
 
 class TurnStream(Stream):
+    audit = None
+
     def __init__(self, model, speech_check=None, *, detect_language=True, senior_events=None,
                  field=None, expecting_short=False, speaker_guard=None, browser_preview=False,
                  endpoint_context=None, endpoint_target_ms=None):
@@ -331,12 +337,21 @@ class TurnStream(Stream):
                                  scores.argmax(axis=1))
         return self.refined[key]
 
+    def traced(self, kind, start, end, fn):
+        trace = getattr(self, "trace", None)
+        return trace.call(kind, [(self.base+start,self.base+end)], fn) if trace else fn
+
     def frame_scores(self, pcm, start, end):
         key = (start, end, "emissions")
         if key not in self.refined:
+            if self.audit:
+                self.audit.ctc(self.base+start, self.base+end)
             cached = self.attribution.scores(self.base+start, self.base+end) if self.attribution else None
-            self.refined[key] = (cached if cached is not None else
-                                 self.model.asr.emissions(pcm[start:end].tobytes()))
+            if cached is None:
+                raw = pcm[start:end].tobytes()
+                cached = (self.trace.emissions("span", start, end, raw)
+                          if getattr(self,"trace",None) else self.model.asr.emissions(raw))
+            self.refined[key] = cached
         return self.refined[key]
 
     def refine_span(self, pcm, start, end, language, complete):
@@ -550,7 +565,8 @@ class TurnStream(Stream):
                     and end - regions[0]["start"] >= RATE * 5 // 2):
                 audio = self.bengali_snapshot(pcm, regions, proposal_ms * RATE // 1000)
                 if audio is not None:
-                    self.early_bengali = submit_early(bengali_final.decode, audio)
+                    self.early_bengali = submit_early(self.traced("bn proposal", max(0,regions[0]["start"]-2*RATE),
+                        min(len(pcm),end), bengali_final.decode), audio)
                     if self.early_bengali is not None:
                         self.proposal_pcm = audio
             saved = self.cells
@@ -834,7 +850,7 @@ class TurnStream(Stream):
             start, end, _, fragment = window
             if end <= len(pcm) and english_verifier_available():
                 verify = partial(verify_english, strong_probe=probe, fragment=fragment)
-                job = submit_early(verify, pcm[start:end].copy())
+                job = submit_early(self.traced("en early",start,end,verify), pcm[start:end].copy())
                 if job is not None:
                     self.early_verify = window, job
         elif self.early_bengali is None:
@@ -852,7 +868,7 @@ class TurnStream(Stream):
                     and reason == "pause" and rows is self.pause_result[0] and decision is self.pause_result[1]):
                 heard = self.early_verify[1].result()
             else:
-                heard = verify_english(pcm[start:end], strong_probe=probe, fragment=fragment)
+                heard = self.traced("en check",start,min(len(pcm),end),verify_english)(pcm[start:end], strong_probe=probe, fragment=fragment)
             if heard and not polarity(heard):
                 revised = dict(rows[0], language="en", text=heard, decoder="en_verified", roman_bangla=None)
                 revised.pop("edits", None)
@@ -935,7 +951,9 @@ class TurnStream(Stream):
         audio = self.bengali_snapshot(pcm, regions, self.pause_samples)
         if audio is None:
             return None
-        return submit_early(self.model.bengali_precision, audio, " ".join(r["text"] for r in selected))
+        left = max(0,regions[0]["start"]-2*RATE)
+        right = min(len(pcm), regions[-1]["end"]+(RATE*4//5 if self.pause_samples>RATE else RATE//8))
+        return submit_early(self.traced("bn early",left,right,self.model.bengali_precision), audio, " ".join(r["text"] for r in selected))
 
     def final_bengali_reading(self, pcm, regions, selected, decision, *, use_prepared=False):
         """Only publish the precision pass after a confirmed boundary."""
@@ -955,7 +973,7 @@ class TurnStream(Stream):
             if self.proposal_pcm is not None:
                 text = bengali_final.validate(self.proposal_pcm, text, original)
         else:
-            text = self.model.bengali_precision(pcm[start:end], original)
+            text = self.traced("bn precision", start, end, self.model.bengali_precision)(pcm[start:end], original)
         if not text:
             return None
         if text == original:
@@ -1003,7 +1021,8 @@ class TurnStream(Stream):
                 scores = self.refined.get((start, end, "emissions"))
                 if a < start:
                     padded = np.pad(pcm[a:end], RATE * 16 // 100)
-                    scores = self.model.asr.emissions(padded.tobytes())
+                    scores = (self.trace.emissions("bn onset",a,end,padded.tobytes())
+                              if getattr(self,"trace",None) else self.model.asr.emissions(padded.tobytes()))
                 if scores is None:
                     continue
                 self.refined[key] = bengali.rescore(self.model.asr, scores, text)
@@ -1052,7 +1071,9 @@ class TurnStream(Stream):
         return preview_supported(self.cells, self.model.languages, regions, start, language,
                                  corroborated=confirmed)
 
-    def advance(self, n):
+    def advance(self, n, disposition="no_vad"):
+        if self.audit:
+            self.audit.resolve(self.base+n, disposition)
         self.discard_early_reading()
         if self.caption:
             self.caption.reset()
@@ -1060,6 +1081,8 @@ class TurnStream(Stream):
         self.pcm = self.pcm[n:]
         if self.caller_audio:
             self.source_pcm = self.source_pcm[n:]
+        if getattr(self,"trace",None):
+            self.trace.fallback = ""
         self.base += n
         if self.attribution:
             self.attribution.advance(self.base)
@@ -1078,12 +1101,13 @@ class TurnStream(Stream):
     def speech_regions(self, pcm):
         if not len(pcm):
             return []
+        options = {"audit": self.audit} if self.audit else {}
         if self.last_voice is None:
-            return self.model.speech_regions(pcm)
+            return self.model.speech_regions(pcm, **options)
         # An internal ASR buffer rollover can land in the middle of a word.
         # Give VAD 32 of its 512-sample frames as context for the tail.
         prior = np.frombuffer(self.lead, dtype="<i2")[-32*512:]
-        regions = self.model.speech_regions(np.concatenate((prior, pcm)))
+        regions = self.model.speech_regions(np.concatenate((prior, pcm)), **options)
         return [{**r, "start": max(0, r["start"]-len(prior)), "end": r["end"]-len(prior)}
                 for r in regions if r["end"] > len(prior)]
 
@@ -1118,6 +1142,11 @@ class TurnStream(Stream):
     def feed(self, data, final=False):
         started = perf_counter()
         packet_seconds = len(data) / (2 * RATE)
+        if self.audit:
+            self.audit.append(data)
+            self.audit.probability = None
+        if getattr(self,"trace",None):
+            self.trace.fallback = ""
         self.input_samples += len(data) // 2
         gate = getattr(self.speaker_guard, "gate", None)
         # Capture clock runs independently of delayed or masked decoder PCM.
@@ -1188,6 +1217,8 @@ class TurnStream(Stream):
                 closing = boundary is not None or (final and len(pcm) == len(self.pcm))
                 n = min(len(pcm), max(0, boundary-self.base)) if boundary is not None else len(pcm)
                 observed = [r for r in regions if r["start"] < n]
+                if self.audit:
+                    self.audit.observe(self.base, n, observed)
                 if observed:
                     self.open_turn = True
                 if self.speaker_guard and observed and min(len(observed), probe_limit) > len(probe_regions):
@@ -1245,7 +1276,7 @@ class TurnStream(Stream):
                         if raw_tokens < 2 and (evidence is None or evidence[1] < 1.5):
                             if self.speaker_guard:
                                 self.speaker_guard.reset_turn()
-                            self.advance(n)
+                            self.advance(n, "weak_evidence")
                             self.route = self.previous_turn_language
                             partial, live, samples_to_endpoint = [], None, None
                             continue
@@ -1258,6 +1289,10 @@ class TurnStream(Stream):
                         gate.observe_opening(source[:n], observed, self.base, final=True)
                         if gate.first_job and gate.first_job[-1] > self.base + n:
                             gate.first_job = None
+                    # Offline scheduling experiments opt in via a stream subclass.
+                    # Use only the closing turn, never the next buffered reply.
+                    if getattr(type(self), "before_verification", None) and observed and self.speaker_guard:
+                        self.before_verification(source[:n], observed, final and boundary is None)
                     interference = None
                     if self.endpoint_context and self.speaker_guard and observed and not (opening and getattr(gate, "adaptive", False)):
                         interference = self.speaker_guard.interference(source[observed[0]["start"]:observed[-1]["end"]])
@@ -1266,6 +1301,23 @@ class TurnStream(Stream):
                     if speaker and interference and (speaker["accepted"] or speaker["status"] in {
                             "reference_required", "unverified_speaker", "insufficient_voice_evidence"}):
                         speaker.update(accepted=False, status=interference)
+                    if (getattr(self, "trace", None) is not None
+                            and self.caller_audio and self.caller_audio.status == "active" and speaker
+                            and speaker["accepted"] and speaker.get("status") == "caller_match"
+                            and (speaker.get("similarity") or 0) >= .46 and speaker.get("overlap_pct") == 0
+                            and not self.fixed and observed and not self.speaker_guard.during_playback):
+                        activity = speaker.get("caller_activity") or {}
+                        if (activity.get("caller_ms", 0) >= 600 and not activity.get("other_ms")
+                                and not activity.get("overlap_ms")):
+                            # Restore clean matches only. Never reintroduce a
+                            # rejected, overlapping or playback turn.
+                            self.cells.clear()
+                            self.refined.clear()
+                            if getattr(self,"trace",None):
+                                self.trace.fallback = "matched_original"
+                            pcm = source
+                            selected, decision = self.select(self.candidates(pcm[:n], observed, True))
+                            speaker["recognition_audio"] = "matched_original"
                     if speaker and not speaker["accepted"]:
                         rejected.append({"id": self.turn_id, "last_speech_s": previous/RATE if previous is not None else None,
                                          "endpoint_s": (self.base+n)/RATE, "speaker": speaker,
@@ -1333,7 +1385,12 @@ class TurnStream(Stream):
                         self.silence_window_start = self.base+n
                     self.senior_probe = "insufficient_speech"
                     self.senior_probe_start = None
-                    self.advance(n)
+                    disposition = "no_transcript"
+                    if speaker and not speaker["accepted"]:
+                        disposition = speaker["status"]
+                    elif selected:
+                        disposition = "verified" if speaker and getattr(self.speaker_guard, 'require_match', False) else "unguarded"
+                    self.advance(n, disposition)
                     if opening and not gate.opening and not opening_filtered:
                         # A packet can contain two turns. Recheck everything
                         # beyond the endpoint before deriving another caption.
@@ -1363,7 +1420,7 @@ class TurnStream(Stream):
                         self.held_policy = contextual_policy(self.held_policy, selected, self.endpoint_context,
                                                              self.endpoint_target_ms, field=self.field)
                     self.held_pause_samples = self.held_policy["wait_ms"] * RATE // 1000
-                    self.advance(n)
+                    self.advance(n, "pending_turn")
                     partial, live = selected, decision
                     continue
                 partial, live = selected, decision

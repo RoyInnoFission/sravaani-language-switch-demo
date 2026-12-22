@@ -173,6 +173,7 @@
       options.headers["X-Draft-Offset"] = String(s.draftOffset);
       options.signal = AbortSignal.timeout(10000);
     }
+    if (action === "start" && s.retention) options.headers["X-Retention"] = "on";
     if (action === "start" && !corrections) options.headers["X-Live-Preview"] = "on";
     if (!corrections) options.headers["X-Endpoint-Context"] = el("micReplyType").value;
     if (action === "start" && s.isolatedTrial) options.headers["X-Caller-Isolation"] = "on";
@@ -195,6 +196,7 @@
     fetch("/api/release",{method:"POST",headers:{"X-Stream-Id":s.id},keepalive:true}).catch(()=>{});
   }
   function freeDevice(s) {
+    clearTimeout(s.drainTimer);
     s.media?.getTracks().forEach(track => track.stop());
     if (s.node) { s.node.port.onmessage = null; s.node.disconnect(); }
     s.source?.disconnect();
@@ -900,6 +902,7 @@
             (s.packetDuringPlayback && result.turns?.some(t => t.speaker?.status === "caller_match")))) {
           window.speechSynthesis?.cancel();
         }
+        if (result.retention) showLedger(s,result);
         s.seq++;
         s.nextBatch = Math.min(batch, result.samples_to_endpoint || batch);
         s.acknowledged += pcm?.length || 0;
@@ -1005,6 +1008,30 @@
     } catch (error) { abandon(s,error.message || "Connection to the local model was lost.",true); }
     finally { s.busy = false; }
   }
+  function showLedger(s,result) {
+    const d = result.retention;
+    const seconds = n => (n/rate).toFixed(3) + " s";
+    const rejected = Object.entries(d.reasons).filter(([key]) =>
+      !["verified","unguarded","pending_turn"].includes(key));
+    const lines = [
+      "Received " + seconds(d.captured) + " · queued " + seconds(s.queued),
+      "Settled VAD " + seconds(d.detected) + " · refined ASR input " + seconds(d.ctc),
+      "Unsettled " + seconds(d.buffered) + " · raw ring " + seconds(d.retained),
+      "Held VAD " + seconds(rejected.reduce((n,[,v])=>n+v,0)) + " · " +
+        rejected.map(([k,v])=>k+" "+seconds(v)).join(", "),
+      "Latest Silero frame " + (d.probability ?? "cached / unavailable") + " · server " + d.ms + " ms",
+      "Sequence gaps " + d.gaps + " · duplicates " + d.duplicates + " · missing capture blocks " + s.missing,
+      "Recent intervals [start, end) in 16 kHz samples",
+      ...d.ledger.map(([a,b,k])=>a+"–"+b+"  "+k),
+      ...d.pending.map(([a,b])=>a+"–"+b+"  provisional"),
+      "Review ranges at snapshot · up to 240 ms each side",
+      ...d.review.map(([a,b])=>a+"–"+b)
+    ];
+    const t = result.turns?.at(-1);
+    if (t) s.comparison = "Latest kept turn · raw greedy CTC  " + (t.raw_ctc?.text || "—") +
+      "\nProcessed  " + t.transcript;
+    el("micLedger").textContent = [...lines,s.comparison || ""].join("\n");
+  }
   function paintSilence(silence) {
     const list = el("micSilenceRows");
     const seconds = ms => (ms / 1000).toFixed(4) + " s";
@@ -1054,6 +1081,14 @@
   }
   function take(s,event) {
     if (current !== s) return;
+    const offset = event.data.end ? event.data.samples : event.data.offset;
+    if (s.retention && offset !== s.samples) {
+      s.missing = Math.max(0,Math.ceil((offset-s.samples)/320));
+      el("micLedger").textContent = "Capture discontinuity at sample " + s.samples +
+        " · missing blocks " + s.missing + " · duplicate or reordered " + Number(offset < s.samples);
+      abandon(s,"Capture sequence interrupted. Please repeat the reply.",true);
+      return;
+    }
     if (event.data.end) { finishCapture(s);return; }
     const part = new Int16Array(event.data.pcm);
     if (s.setup) {
@@ -1107,7 +1142,13 @@
     paintProgress(s);
     s.node.port.postMessage("stop");
     s.media.getTracks().forEach(track => track.stop());
-    setTimeout(()=>finishCapture(s),1000);
+    // A delayed worklet may still own a partial block. Never report a clean
+    // finish before its ordered end acknowledgement in retention mode.
+    s.drainTimer = setTimeout(()=>{
+      if (!s.retention) finishCapture(s);
+      else if (!s.flushed && current === s)
+        abandon(s,"Capture did not confirm the final samples. Please repeat the reply.",true);
+    },s.retention ? 10000 : 1000);
   }
   async function begin() {
     if (!hosted) { location.assign("http://127.0.0.1:17863/#microphone");return; }
@@ -1116,6 +1157,7 @@
     const detectLanguage = corrections || el("micLanguageDetection").checked;
     const isolatedTrial = detectLanguage && mode === "isolate";
     const s = {id:crypto.randomUUID(),seq:0,queue:[],queued:0,checkRows:new Map(),
+      retention:!corrections && !!el("micRetention")?.checked, missing:0,
       detectLanguage, isolatedTrial, speechMode:detectLanguage ? (mode === "original" || isolatedTrial ? "guard" : mode) : "off",
       observe:detectLanguage && mode === "observe",
       conversation:detectLanguage && mode === "original",
@@ -1134,6 +1176,7 @@
     }
     if (!corrections) {
       displayedSession = s;
+      if (el("micLedger")) el("micLedger").textContent = "";
       el("micSilenceRows").replaceChildren();
       el("micSilenceStatus").textContent = "Waiting for audio…";
       stage("Starting", "waiting");

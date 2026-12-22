@@ -1,0 +1,23 @@
+body.epLab .epPanel{padding:18px clamp(12px,3vw,26px);min-width:0;margin:14px 0}
+.epLab .epHead,.epLab .epLegend{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px}
+.epLab .epHead{justify-content:space-between;color:#163c36}
+#epTime{font:13px ui-monospace,monospace}
+.epLab .epLegend{margin:14px 0 0;font-size:13px;color:#40504c}
+.epLegend span:before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:#167461}
+.epLegend span:nth-child(2):before{background:#e4e9e8}
+.epLegend span:nth-child(3):before{background:#bb6600}
+.epLegend span:nth-child(4):before{background:#1658c0}
+.epLegend span:nth-child(5):before{background:#963da0}
+#epCanvas,#epCursor{display:block;width:100%;max-width:100%;cursor:crosshair}
+#epCanvas{height:106px}
+#epCursor{margin:8px 0 15px;accent-color:#116b58;cursor:pointer}
+#epMark{color:white;background:#724185;border-color:#724185}
+#epLog{max-height:14rem;overflow:auto;font-variant-numeric:tabular-nums}
+#epLog div{padding:5px 0;border-top:1px solid #e4ece8}
+#epStats{margin-top:16px}
+.epLab #scenarioText{font-size:20px;line-height:1.6;background:#eef6f2;border-radius:9px;padding:12px}
+.epLab #labOptions select{max-width:100%;width:100%}
+.epLab #labOptions [hidden],.epLab #labDetails{display:none!important}
+.epLab #labOptions{min-inline-size:0}
+.epLab #instruction{margin:5px 0 9px}
+.epLab #nextGuide{margin-bottom:12px}

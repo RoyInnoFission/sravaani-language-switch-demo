@@ -11,6 +11,14 @@ The [Phase 9G guided-enrollment laboratory](https://github.com/RoyInnoFission/sr
 remains available for Hybrid G and persistent VoxLock experiments. Production
 validation of competing speech, caller identity and telephone latency is pending.
 
+The official checkout also contains the Phase 1 sample ledger, acknowledged
+microphone drain, and the Phase 1–6A diagnostic benchmarks and laboratory.
+The laboratory includes Smart Turn, acoustic and pace comparisons A–F.
+Start it with `python run_live_test.py --endpoint --port 18254 --open` in a
+separate process when the port is available. Main retains the source-timed
+classic microphone and the adaptive telephone guard as the integration
+baseline. [Integration decision and evidence](docs/official-integration.md).
+
 See [wrong-script recognition and reply-language tests](docs/SCRIPT-CONFLICTS.md) for the English, Hindi and Bengali replay results, the optional local English check and the remaining errors.
 
 ## Verified microphone startup

@@ -9,6 +9,7 @@ for persistent extraction and Hybrid G.
 | --- | --- | --- |
 | Official adaptive/classic microphone, source-timed replies and alternate-speaker tracking | [main](https://github.com/RoyInnoFission/sravaani-language-switch-demo/tree/main) | `python run_live_test.py --classic-mic --port 18284` |
 | Official adaptive gateway integration baseline | [main](https://github.com/RoyInnoFission/sravaani-language-switch-demo/tree/main) | `SRAVAANI_ADAPTIVE_CALLER=on`, then `python voicebot_worker.py --port 8104` |
+| Phase 1–6A diagnostic and endpoint laboratory, including A–F comparisons | Main | `python run_live_test.py --endpoint --port 18254` |
 | Experimental professional Phase 9G demo and engineering laboratory | [36be717](https://github.com/RoyInnoFission/sravaani-language-switch-demo/tree/36be7171abf89bca8e1c72aef31218f910d97768) | `python run_studio.py` |
 
 ## Official integration workflow
@@ -42,6 +43,14 @@ The browser-only provisional caption and review surface are available in the
 classic microphone interface. The components shown as conditional require
 compatible models and eligible evidence. The baseline is available for
 integration and supervised testing while production acceptance remains pending.
+
+The merged Phase 1 transport ledger detects missing/duplicate samples without
+exporting recordings. The microphone worklet now acknowledges the final drain.
+The optional Phase 4B–6A laboratory has sample-aligned speech, decoder and
+endpoint diagnostics. The measured evidence and decisions about which
+experimental paths to promote are recorded in
+[official integration](official-integration.md). Hybrid G and dependent
+Phase 7–9 experiments remain on their original research branches.
 
 ## Complete research inventory
 

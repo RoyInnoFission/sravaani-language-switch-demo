@@ -123,6 +123,13 @@
       </aside>
     </div>
     <div class="live-extras">
+      <details class="panel live-disclosure">
+        <summary>Technical diagnostics · audio retention</summary>
+        <label><input type="checkbox" id="micRetention"> Enable for the next session</label>
+        <p class="live-help">Local memory only. The last 40 seconds of incoming PCM expire on finish.
+          Detection and decoder coverage do not establish caller identity.</p>
+        <pre id="micLedger" style="white-space:pre-wrap;overflow-wrap:anywhere" aria-live="off"></pre>
+      </details>
       <details class="panel live-disclosure" id="micTimeline">
         <summary><span>Audio timeline</span><small>Words, language changes, and quiet stretches</small></summary>
         <div class="live-disclosure-body">

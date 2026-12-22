@@ -26,6 +26,24 @@ class RestoredMicTests(unittest.TestCase):
             self.assertNotIn("Which voices to keep", html)
             self.assertNotIn("Waiting for retry", html)
 
+    def test_classic_and_endpoint_lab_can_be_rendered_from_the_same_checkout(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from run_live_test import build_page
+        with TemporaryDirectory() as root, patch.dict(os.environ, SRAVAANI_CALLER_FOCUS="off",
+                SRAVAANI_CLASSIC_MIC="on", SRAVAANI_ADAPTIVE_CALLER="on"):
+            path = Path(root)/"test.html"
+            build_page(path, 18284)
+            html = path.read_text(encoding="utf8")
+            self.assertIn('data-classic="on"', html)
+            self.assertIn("X-Draft-Offset", html)
+            self.assertIn("X-Retention", html)
+            build_page(path, 18254, lab=True, endpoint=True)
+            html = path.read_text(encoding="utf8")
+            self.assertIn('data-lab', html)
+            self.assertNotIn('data-classic="on"', html)
+            self.assertNotIn('id="alternateDraft"', html)
+
     def test_one_provisional_mismatch_does_not_silence_future_drafts(self):
         from playback.direct_caption import classic_exclusions
         from test_caller_fusion import sample
