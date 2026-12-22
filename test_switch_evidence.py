@@ -1,5 +1,6 @@
 """Regression tests for short responses, phonetic scripts and call state."""
 from types import SimpleNamespace
+import json
 import os
 import unittest
 from unittest.mock import Mock, patch
@@ -7,6 +8,7 @@ from unittest.mock import Mock, patch
 import numpy as np
 
 from playback.live_server import Engine
+from playback.asr_events import AsrEvents
 from playback.reply_preference import ReplyPreference
 from playback.switch_evidence import decide, phonetic_match
 from playback.turn_routing import RATE, TurnStream
@@ -14,6 +16,93 @@ from voicebot_worker import final_result
 
 
 class SwitchEvidenceTests(unittest.TestCase):
+    @patch("playback.live_server.urlopen")
+    def test_mic_preview_uses_same_json_without_calling_model(self, send):
+        engine = Engine()
+        def preview(seq, text):
+            return engine.dialogue("mic", seq, {"text": text, "preview_only": True})
+        first = preview(0, "मुझे पानी चाहिए")
+        self.assertEqual(first["current_turn_asr"]["total_words"], 3)
+        self.assertIsNone(first["reply"])
+        command = preview(1, "Switch to English")
+        self.assertEqual(command["action"], "confirm")
+        self.assertEqual(command["current_turn_asr"]["reply_language"], "en")
+        next_turn = preview(2, "আমি কাল আসব")["current_turn_asr"]
+        self.assertEqual((next_turn["previous_language"], next_turn["detected_language"]), ("hi", "bn"))
+        self.assertEqual(next_turn["reply_language"], "en")
+        self.assertTrue(next_turn["language_changed"])
+        send.assert_not_called()
+
+    @patch("playback.live_server.urlopen")
+    def test_model_receives_word_mix_and_independent_language_changes(self, send):
+        engine = Engine()
+        send.return_value.__enter__.return_value.read.return_value = json.dumps({
+            "choices": [{"message": {"content": json.dumps({"intent": "other"})}}]})
+
+        def ask(seq, text, route=None):
+            result = engine.dialogue("one", seq, {"text": text, "route": route})
+            messages = json.loads(send.call_args.args[0].data)["messages"]
+            self.assertEqual(messages[-1], {"role": "user", "content": result["content"]})
+            mix = json.loads(messages[0]["content"].splitlines()[-1])["current_turn_asr"]
+            self.assertEqual(result["current_turn_asr"], mix)
+            return mix
+
+        text = "मुझे कल सुबह अपने पिता के लिए एक अच्छे चिकित्सक से मिलने का समय चाहिए कृपया बताइए কখন আসব please"
+        first = ask(0, text, {"speaker": {"voice_match": True}, "receipt": "private"})
+        self.assertEqual(first["total_words"], 20)
+        self.assertEqual(first["word_counts"], {"hi": 17, "bn": 2, "en": 1, "unknown": 0})
+        self.assertEqual(first["word_percent"], {"hi": 85, "bn": 10, "en": 5, "unknown": 0})
+        self.assertEqual((first["score_pct"], first["detected_language"]), (85, "hi"))
+        self.assertFalse(first["language_changed"])
+        self.assertFalse(first["reply_language_changed"])
+        self.assertNotIn("speaker", first)
+        self.assertNotIn("receipt", first)
+
+        held = ask(1, "I need help", {"decisive": False, "switch_reason": "audio_conflict"})
+        self.assertFalse(held["language_changed"])
+        self.assertEqual((held["leader"], held["detected_language"]), ("en", "hi"))
+        self.assertEqual(held["switch_reason"], "audio_conflict")
+        changed = ask(2, "আমি কাল কখন আসব")
+        self.assertEqual((changed["previous_language"], changed["detected_language"]), ("hi", "bn"))
+        self.assertTrue(changed["language_changed"])
+        self.assertTrue(changed["reply_language_changed"])
+
+        self.assertEqual(engine.dialogue("one", 3, {"text": "Please switch to English"})["action"], "confirm")
+        self.assertEqual(send.call_count, 3)
+        override = ask(4, "আমি কাল কখন আসব 123")
+        self.assertEqual(override["word_percent"]["unknown"], 20)
+        self.assertFalse(override["language_changed"])
+        self.assertTrue(override["reply_language_changed"])
+        self.assertEqual((override["detected_language"], override["reply_language"]), ("bn", "en"))
+        self.assertEqual(override["preferred_reply_language"], "en")
+
+        # A fresh conversation has no previous language. A clarification
+        # selects a reply without replacing the mixed request's word counts.
+        original = "আমি কাল আসব will you come"
+        question = engine.dialogue("two", 0, {"text": original})
+        self.assertEqual(question["action"], "ask")
+        self.assertEqual(send.call_count, 4)
+        resumed = engine.dialogue("two", 1, {"text": "Hindi"})
+        self.assertEqual(resumed["content"], original)
+        context = resumed["current_turn_asr"]
+        self.assertEqual(context["total_words"], 6)
+        self.assertIsNone(context["previous_language"])
+        self.assertIsNone(context["detected_language"])
+        self.assertEqual(context["reply_language"], "hi")
+        self.assertFalse(context["language_changed"])
+        self.assertEqual(send.call_count, 5)
+
+    def test_stream_metadata_includes_counts_with_change_flag(self):
+        stream = AsrEvents("call")
+        for i, text in enumerate(("मैं कल आऊंगा", "আমি কাল আসব please"), 1):
+            stream.publish({"turns": [dict(decide([{"text": text}]), id=i, transcript=text)]}, 5, 1500)
+        info = stream.events[-1][2]
+        self.assertTrue(info["language_changed"])
+        self.assertEqual((info["previous_language"], info["language"]), ("hi", "bn"))
+        self.assertEqual(info["total_words"], 4)
+        self.assertEqual(info["word_counts"]["bn"], 3)
+        self.assertEqual(info["language_mix_pct"]["bn"], 75)
+
     def test_acknowledgements_never_vote_or_consume_a_request(self):
         for phrase in ("Haa, naa. Haan ji!", "হ্যাঁ না হ্যাঁ", "हाँ जी नहीं।", "হ্যা হ্যাঁ জি",
                        "हां हाँजी ना", "yes yes NO ok", "ठीक है ठीक है", "ঠিক আছে",

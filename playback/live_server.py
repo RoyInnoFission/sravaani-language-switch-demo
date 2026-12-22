@@ -102,10 +102,17 @@ class Engine:
             from copy import copy
             state = copy(session["state"])
             action, content, lang, evidence = state.accept(text, route, session["language"])
-            reply = content
+            preview = payload.get("preview_only") is True
+            reply = None if preview and action == "answer" else content
             if action == "answer":
+                mix = state.language_mix(evidence, lang)
+            elif preview:
+                # Show the command's words without changing the last substantive request.
+                mix = copy(state).language_mix(route, lang)
+            if action == "answer" and not preview:
                 from playback.appointment_preview import INSTRUCTION, SCHEMA, render
-                messages = [{"role": "system", "content": INSTRUCTION + " Reply language: " + lang},
+                context = json.dumps({"current_turn_asr": mix}, separators=(",", ":"))
+                messages = [{"role": "system", "content": INSTRUCTION + " Reply language: " + lang + "\n" + context},
                             *session["history"][-6:], {"role": "user", "content": content}]
                 body = json.dumps(dict(model="player-local", messages=messages, temperature=0, max_tokens=128,
                                        response_format={"type": "json_schema", "json_schema": {
@@ -120,6 +127,8 @@ class Engine:
                     raise ClientError(503, "Local reply model unavailable. Retry this turn when the model is ready.") from exc
                 session["history"] = [*session["history"][-4:], messages[-1], {"role": "assistant", "content": reply}]
             result = dict(action=action, language=lang, content=content, reply=reply, evidence=evidence)
+            if action == "answer" or preview:
+                result["current_turn_asr"] = mix
             session.update(state=state, language=lang, seq=seq, time=now, last=result)
             return result
 

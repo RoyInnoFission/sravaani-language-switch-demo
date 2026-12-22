@@ -1,6 +1,29 @@
 :root{--ink:#142b2a;--muted:#536664;--line:#d4deda;--paper:#f3f6f2;--white:#fff;--bn:#176b59;--hi:#914812;--bn-bg:#9fddc8;--hi-bg:#ffcb8c;--radius:17px;font-family:"DM Sans","Segoe UI","Nirmala UI",sans-serif;color:var(--ink);background:var(--paper)}
 *{box-sizing:border-box}
 body{margin:0}
+#mixHint,#mixMeter{display:none}
+.language-test .modes,.language-test .live-settings,.language-test .live-session,.language-test .live-extras{display:none}
+.language-test #micView:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.04fr);gap:16px;align-items:start;grid-template-rows:auto 1fr auto}
+.language-test .live-controls,.language-test .live-workspace{display:block;margin:0;min-width:0}
+.language-test #mixHint{display:block;margin-top:8px;border-top:1px solid var(--line);padding-top:13px}
+.language-test #mixMeter{display:flex;flex:1;min-width:64px}
+#mixMeter meter{width:100%;accent-color:#26835e}
+.language-test footer{grid-column:1/-1}
+#mixPanel{grid-column:2;grid-row:1/3;overflow:hidden;border-color:#20443b;background:#102e29;color:#effdf6;min-width:0}
+.mixToolbar{display:flex;align-items:center;gap:10px;padding:18px 20px 8px;flex-wrap:wrap}
+.mixToolbar h2{margin-right:auto}
+.mixToolbar select{font-size:13px;padding:6px}
+#mixStatus{font-size:13px;color:#b4d9ce;padding:0 20px 14px;margin:0;border-bottom:1px solid #33504b}
+#mixJson,.dialogue-mix{margin:0;padding:16px 20px;font:14px/1.42 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:#b2f0d2;background:#102e29}
+.language-test h1{margin-top:22px;font-size:36px}
+.language-test .intro{margin-bottom:18px}
+.language-test .live-transcript{max-height:65vh;overflow:auto}
+@media(max-width:800px){
+  .language-test #micView:not([hidden]){grid-template-columns:minmax(0,1fr);grid-template-rows:auto}
+  #mixPanel{grid-column:1;grid-row:2}
+  .language-test .wrap{width:calc(100% - 24px)}
+  #mixJson{font-size:13px;padding:12px}
+}
 button,select,input{font:inherit}
 button,select,summary{cursor:pointer}
 button{color:inherit}

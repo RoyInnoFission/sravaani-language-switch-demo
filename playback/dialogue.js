@@ -3,6 +3,43 @@
   if (!form || location.origin !== "http://127.0.0.1:17863") return;
   const log = document.getElementById("dialogueLog");
   const field = document.getElementById("dialogueText");
+  const test = document.body.classList.contains("language-test");
+  const output = document.getElementById("mixJson");
+  const status = document.getElementById("mixStatus");
+  const turns = document.getElementById("mixTurn");
+  const copy = document.getElementById("mixCopy");
+  const results = [];
+  function showMix(item) {
+    status.textContent = item.label;
+    output.textContent = JSON.stringify({current_turn_asr:item.mix}, null, 2);
+    output.scrollTop = 0;
+    copy.textContent = "Copy JSON";
+  }
+  if (test) {
+    const sample = {total_words:20, word_counts:{hi:17,bn:2,en:1,unknown:0},
+      word_percent:{hi:85,bn:10,en:5,unknown:0}, score_pct:85,
+      previous_language:null, detected_language:"hi", language_changed:false, reply_language:"hi"};
+    showMix({mix:sample, label:"Example · Your first turn will replace this sample."});
+    turns.onchange = () => showMix(results[turns.selectedIndex]);
+    window.addEventListener("language-test-start", () => {
+      chat = conversation();
+      results.length = 0;
+      turns.replaceChildren();
+      turns.hidden = true;
+      output.textContent = JSON.stringify({current_turn_asr:null}, null, 2);
+      status.textContent = "Waiting for your first completed turn…";
+      copy.disabled = true;
+    });
+  }
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(output.textContent);
+      copy.textContent = "Copied";
+    } catch {
+      window.getSelection().selectAllChildren(output);
+      copy.textContent = "Use Ctrl+C";
+    }
+  };
   const strict = form.dataset.targetOnly === "on";
   const adaptive = form.dataset.adaptive === "on";
   if (strict || adaptive) {
@@ -22,14 +59,34 @@
       if (chat !== current) return;
       const row = document.createElement("p");
       row.textContent = "Processing turn…";
-      log.prepend(row);
+      if (!test) log.prepend(row);
       const res = await fetch("/api/dialogue", {method:"POST", headers:{
         "Content-Type":"application/json", "X-Stream-Id":current.id, "X-Sequence":String(current.seq)},
-        body:JSON.stringify({text, route})});
+        body:JSON.stringify({text, route, preview_only:test})});
       const data = await res.json();
       if (!res.ok) throw Error(data.error || "Reply failed.");
       current.seq++;
       if (chat !== current) return;
+      if (data.current_turn_asr) {
+        const mix = data.current_turn_asr;
+        if (test) {
+          const change = mix.language_changed ? names[mix.previous_language] + " → " : "";
+          const label = data.reply || change + (names[mix.detected_language] || "Undecided") +
+            " · " + mix.total_words + " words · Reply in " + names[mix.reply_language];
+          results.unshift({mix, label});
+          turns.prepend(new Option("Turn " + route.id));
+          if (results.length > 100) { results.pop(); turns.lastElementChild.remove(); }
+          turns.selectedIndex = 0;
+          turns.hidden = false;
+          copy.disabled = false;
+          showMix(results[0]);
+          return;
+        }
+        const json = document.createElement("pre");
+        json.className = "dialogue-mix";
+        json.textContent = JSON.stringify({current_turn_asr:mix}, null, 2);
+        row.after(json);
+      }
       row.lang = data.language;
       row.textContent = data.reply;
       log.querySelectorAll(".replyChoices").forEach(group => group.remove());
@@ -67,6 +124,7 @@
       }
     }).catch(error => {
       if (chat === current) {
+        if (test) { status.textContent = "JSON unavailable · " + error.message; return; }
         log.firstElementChild.textContent = error.message;
         field.value = text;
       }

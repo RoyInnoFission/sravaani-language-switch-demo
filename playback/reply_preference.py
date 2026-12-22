@@ -27,8 +27,9 @@ def choice(text):
             if re.fullmatch(r"(?:please |in )?" + term +
                             r"(?: please| में| में बोलिए| में जवाब दीजिए| में जवाब दें| में बात करें| তে| বলুন| কথা বলুন| ভাষায় বলুন)?", text):
                 return lang
-            if re.fullmatch(r"(?:please )?(?:answer|reply|respond|speak)(?: to me)? (?:in )?" + term +
-                            r"(?: please)?", text):
+            if re.fullmatch(r"(?:(?:can|could) you )?(?:please )?"
+                            r"(?:(?:answer|reply|respond|speak)(?: to me)? (?:in )?|switch to )"
+                            + term + r"(?: please)?", text):
                 return lang
     return None
 
@@ -51,6 +52,29 @@ class ReplyPreference:
         self.preferred = None
         self.pending = None
         self.established = False
+        self.detected_language = None
+        self.last_reply_language = None
+
+    def language_mix(self, evidence, reply_language):
+        """Project the source request's ASR evidence once, after any clarification."""
+        previous = self.detected_language
+        if evidence["decisive"]:
+            self.detected_language = evidence["language"]
+        prior_reply = self.last_reply_language
+        self.last_reply_language = reply_language
+        return {
+            "reply_language": reply_language,
+            "total_words": evidence["words"],
+            "word_counts": evidence["counts"],
+            "word_percent": evidence["percent"],
+            **{k: evidence[k] for k in ("leader", "score_pct", "threshold_pct", "decisive", "switch_reason")},
+            "previous_language": previous,
+            "detected_language": self.detected_language,
+            "language_changed": previous is not None and previous != self.detected_language,
+            "previous_reply_language": prior_reply,
+            "reply_language_changed": prior_reply is not None and prior_reply != reply_language,
+            "preferred_reply_language": self.preferred,
+        }
 
     def accept(self, text, route, current):
         """Return (action, content, reply language, source turn evidence)."""

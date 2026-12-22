@@ -1,5 +1,9 @@
 # What does the local assistant receive?
 
+[Current example](turn-language-mix.json) pairs each synthetic user message with the `current_turn_asr` object extracted from the outgoing model request during a mocked conversation. The first turn has 20 words, split 85% Hindi, 10% Bengali and 5% English. The second establishes a change from Hindi to Bengali. [Field definitions](../ADAPTIVE-PAUSES.md#language-handoff) explain how spoken and reply languages can differ.
+
+## Earlier recording before word counts reached the model
+
 In a recorded test, one speaker switched from Bengali to English within a sentence. SraVaani accepted one turn. The website counted **13 Bengali words and 9 English words**. The local model received both languages in one message and an instruction to reply in Bengali. The request contained no language percentages, switch position, age estimate or voice score.
 
 ## One sentence in two languages

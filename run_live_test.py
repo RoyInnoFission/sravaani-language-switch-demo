@@ -9,7 +9,8 @@ import webbrowser
 ROOT = Path(__file__).resolve().parent
 
 
-def build_page(destination, port, *, lab=False, endpoint=False, integrated=False, preservation=False):
+def build_page(destination, port, *, lab=False, endpoint=False, integrated=False, preservation=False,
+               language_json=False):
     here = ROOT / "playback"
     classic = not lab and os.getenv("SRAVAANI_CLASSIC_MIC") == "on"
     direct = not lab and (classic or os.getenv("SRAVAANI_CALLER_FOCUS") == "on")
@@ -26,6 +27,8 @@ el("replayMode").disabled=true;
 el("replayMode").title="Saved recordings are not included in this microphone test.";
 """
     text = (here / "template.html").read_text("utf8")
+    if language_json:
+        text = text.replace("<body>", '<body class="language-test">')
     if lab:
         text = text.replace("<body>", '<body data-lab>')
         text = text.replace("</style>", (here/"lab.css").read_text("utf8") + "</style>")
@@ -95,6 +98,8 @@ def main():
     parser.add_argument("--open", action="store_true")
     parser.add_argument("--target-only", action="store_true")
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--language-json", action="store_true",
+                       help="Show the per-turn language JSON for all voices without calling the LLM.")
     modes.add_argument("--classic-mic", action="store_true",
                        help="Use adaptive first replies with a provisional onset preview.")
     modes.add_argument("--caller-focus", action="store_true",
@@ -114,7 +119,14 @@ def main():
         args.endpoint=True
     if args.endpoint:
         args.lab=True
-    if args.lab:
+    if args.language_json:
+        if args.lab or args.checked or args.parallel_ctc or args.target_only:
+            parser.error("Run --language-json separately from the caller verification and laboratory modes.")
+        os.environ.update(SRAVAANI_ADAPTIVE_CALLER="off", SRAVAANI_TARGET_ONLY="off",
+                          SRAVAANI_FIRST_REPLY="off", SRAVAANI_SEGMENT_GATE="off",
+                          SRAVAANI_CLASSIC_MIC="off", SRAVAANI_CALLER_FOCUS="off",
+                          SRAVAANI_ATTRIBUTED_ASR="off")
+    elif args.lab:
         if args.checked or args.classic_mic or args.caller_focus or args.parallel_ctc or args.target_only:
             parser.error("Laboratory modes run separately from adaptive microphone modes.")
         os.environ.update(HF_HUB_OFFLINE="1", SRAVAANI_SMART_TURN="on",
@@ -155,6 +167,11 @@ def main():
                       SRAVAANI_REQUIRE_CALLER_MATCH="on", SRAVAANI_CALLER_FUSION=(
                           "wideband" if os.getenv("SRAVAANI_SEGMENT_GATE") == "on" else "trained"),
                       SRAVAANI_MATCH_TRANSCRIPT_LANGUAGE="on", SRAVAANI_CALLER_ISOLATION="off")
+    if args.language_json:
+        # Use the streaming encoder alone so this test can run on a smaller laptop.
+        os.environ.update(SRAVAANI_HI_FINAL="off", SRAVAANI_EN_FINAL="off", SRAVAANI_VERIFY_ENGLISH="0",
+                          SRAVAANI_BENGALI_PRECISION="0", SRAVAANI_REQUIRE_CALLER_MATCH="off",
+                          SRAVAANI_CALLER_FUSION="off", SRAVAANI_MATCH_TRANSCRIPT_LANGUAGE="off")
     if args.endpoint:
         os.environ.update(SRAVAANI_EN_FINAL="off", SRAVAANI_VERIFY_ENGLISH="0",
                           SRAVAANI_REQUIRE_CALLER_MATCH="off", SRAVAANI_CALLER_FUSION="off")
@@ -170,7 +187,7 @@ def main():
         Server, Handler, Engine = LabServer, LabHandler, LabEngine
         ls.PLAYER = ls.PLAYER.with_name(f"lab-{args.port}.html")
     build_page(ls.PLAYER, args.port, lab=args.lab, endpoint=args.endpoint, integrated=args.integrated,
-               preservation=args.preservation)
+               preservation=args.preservation, language_json=args.language_json)
     with Server(("127.0.0.1", args.port), Handler) as server:
         server.authority = f"127.0.0.1:{args.port}"
         server.engine = Engine()
@@ -182,9 +199,10 @@ def main():
         import time
         server.engine.last_use = time.monotonic()
         server.engine.speech_checks = SpeechChecks(ROOT / "models/speech-selection")
-        if not args.lab:
+        if not args.lab and not args.language_json:
             server.engine.speech_checks.load_models()
-        warm_final_models()
+        if not args.language_json:
+            warm_final_models()
         if server.engine.adaptive:
             if args.checked:
                 from playback.speaker_tracks import networks
@@ -202,7 +220,7 @@ def main():
                 from playback.separate import separator
                 separator().split(probe)
                 server.engine.sepformer_ready = True
-        url = f"http://{server.authority}/#microphone"
+        url = f"http://{server.authority}/" + ("#language-json" if args.language_json else "#microphone")
         print("Ready " + url, flush=True)
         if args.open:
             threading.Timer(.3, lambda: webbrowser.open(url)).start()

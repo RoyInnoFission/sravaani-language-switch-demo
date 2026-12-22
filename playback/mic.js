@@ -1,6 +1,7 @@
 "use strict";
 (() => {
   const corrections = document.body.hasAttribute("data-corrections");
+  const languageTest = document.body.classList.contains("language-test");
   const hosted = location.origin === "http://127.0.0.1:17863" ||
     (corrections && location.origin === "http://127.0.0.1:17865");
   const rate = 16000;
@@ -485,7 +486,9 @@
 
   function addTurn(s, turn, captureSeconds, held = false) {
     if (corrections) return;
-    if (!held && s.conversation && (!adaptive || turn.receipt)) window.dispatchEvent(new CustomEvent("mic-turn-final", {detail:turn}));
+    if (!held && (s.conversation || languageTest) && (!adaptive || turn.receipt)) {
+      window.dispatchEvent(new CustomEvent("mic-turn-final", {detail:turn}));
+    }
     if (turn.speaker?.reference_ready) s.callerReady = true;
     if (turn.speaker) s.voiceHint = s.callerReady ? "" : speakerResult(turn.speaker);
     if (!s.callerReady && ["first_reply", "learning_caller"].includes(turn.speaker?.status)) s.voiceHint = "Learning your voice";
@@ -1170,6 +1173,7 @@
       window.speechSynthesis?.getVoices();
     }
     el("micTurns").replaceChildren();
+    if (languageTest) window.dispatchEvent(new Event("language-test-start"));
     if (classic) {
       el("alternateDraft").hidden = true;
       el("alternateDraft").lastElementChild.textContent = "";
@@ -1296,5 +1300,16 @@
     el("micFileHelp").hidden = false;el("micStatus").hidden = true;button("Open live player");
   }
   window.addEventListener("pagehide",()=>{eventSource?.close();if (current) { freeDevice(current); release(current); }});
-  if (location.hash === "#microphone") mode(true);
+  if (languageTest) {
+    document.title = "Language switch test · SraVaani";
+    document.querySelector("h1").textContent = "Language switch test";
+    document.querySelector(".intro").textContent = "Speak Hindi, Bengali or English. Pause between turns to compare the results.";
+    el("micSpeechCheck").value = "off";
+    el("micLanguageDetection").checked = true;
+    el("mixPanel").hidden = false;
+    el("mixMeter").append(el("micLevel"));
+    el("micView").prepend(el("mixPanel"));
+    updateModeControls();
+  }
+  if (languageTest || location.hash === "#microphone") mode(true);
 })();

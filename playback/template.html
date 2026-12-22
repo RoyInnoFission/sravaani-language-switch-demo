@@ -63,11 +63,21 @@
   <footer>SraVaani 1.0 <span>·</span> Kathbath recordings <span>·</span> Saved detector output</footer>
   </div>
   <section id="micView" hidden aria-label="Live microphone">
+    <aside class="panel" id="mixPanel" hidden aria-label="ASR language JSON">
+      <div class="mixToolbar"><h2>Language JSON</h2>
+        <select id="mixTurn" aria-label="Choose a turn" hidden></select>
+        <button type="button" class="live-secondary" id="mixCopy">Copy JSON</button>
+      </div>
+      <p id="mixStatus" role="status">Example · Your first turn will replace this sample.</p>
+      <pre id="mixJson" tabindex="0"></pre>
+    </aside>
     <section class="panel live-controls" aria-label="Microphone controls">
       <div class="live-capture">
         <button id="micToggle" class="mic-toggle" type="button"><span class="mic-symbol" aria-hidden="true"></span><span id="micButtonText">Start microphone</span></button>
         <span id="micStage" class="live-status" data-phase="ready">Ready</span>
+        <span id="mixMeter"></span>
         <p id="micStatus" role="status" class="live-help">Start the microphone when you’re ready to speak.</p>
+        <p id="mixHint" class="live-help">Try “Switch to English” and then ask a question in Hindi. All voices are included. This local preview shows the input prepared for the LLM.</p>
         <p id="micFileHelp" hidden class="live-help"><a href="http://127.0.0.1:17863/#microphone">Open the local microphone player</a>. You can also double-click <strong>Open live language player.cmd</strong> beside this file.</p>
       </div>
       <div class="live-settings">

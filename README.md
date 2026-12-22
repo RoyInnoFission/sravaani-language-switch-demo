@@ -91,7 +91,13 @@ The voice gateway selects the reply type from the active question. HTTP clients 
 
 The [Bengali pause and latency report](docs/BENGALI-PAUSES.md) covers 278 real speech clips. On the held-back talk-show panel, the system kept 14 of 20 two-second continuations together, up from 6. It delivered 17 of 20 finished replies within one second, up from 2. Median delivery improved from 1.14 s to 0.75 s, while the 95th percentile rose from 1.94 s to 2.62 s. Long gaps were inserted into real speech. Production reliability remains unverified.
 
-**What does the LLM receive when a speaker switches languages?** The [recorded JSON examples](docs/json-examples/README.md) show three separate replies and a single Bengali–English sentence. In the mixed example, the website detected 13 Bengali and 9 English words. Conversation preview sent the mixed text and a Bengali reply instruction to the local model. [Inspect the actual request](docs/json-examples/llm-request.json).
+### Test the language JSON with a microphone
+
+With the local ASR models installed, open **Open language JSON test.cmd** on Windows or run `python run_live_test.py --language-json --port 18258 --open`. Click **Start microphone**, allow access and pause after each sentence. The first completed turn replaces the labeled example. Select a turn to inspect or copy its JSON. Try saying “Switch to English” and then asking a question in Hindi.
+
+This test uses the streaming decoder, includes all nearby voices and previews the model input locally. It makes no LLM call. For a model response, use **Conversation preview** with the local assistant running. That view displays the JSON sent to the model alongside its reply.
+
+The [two-turn example](docs/json-examples/turn-language-mix.json) shows 17 Hindi, 2 Bengali and 1 English word, followed by a switch to Bengali. [See how reply preferences affect the language fields](docs/ADAPTIVE-PAUSES.md#language-handoff).
 
 See the [workflow in simple English](docs/asr-workflow/Workflow.md), [adaptive pause design](docs/ADAPTIVE-PAUSES.md), [earlier progress report](docs/PROGRESS-2026-12-18.md) and [earlier accuracy results](docs/ACCURACY-2026-12-18.md).
 

@@ -1,0 +1,62 @@
+[
+  {
+    "text": "मुझे कल सुबह अपने पिता के लिए एक अच्छे चिकित्सक से मिलने का समय चाहिए कृपया बताइए কখন আসব please",
+    "current_turn_asr": {
+      "reply_language": "hi",
+      "total_words": 20,
+      "word_counts": {
+        "bn": 2,
+        "hi": 17,
+        "en": 1,
+        "unknown": 0
+      },
+      "word_percent": {
+        "bn": 10.0,
+        "hi": 85.0,
+        "en": 5.0,
+        "unknown": 0.0
+      },
+      "leader": "hi",
+      "score_pct": 85.0,
+      "threshold_pct": 57.81,
+      "decisive": true,
+      "switch_reason": "supported",
+      "previous_language": null,
+      "detected_language": "hi",
+      "language_changed": false,
+      "previous_reply_language": null,
+      "reply_language_changed": false,
+      "preferred_reply_language": null
+    }
+  },
+  {
+    "text": "আমি কাল কখন আসব",
+    "current_turn_asr": {
+      "reply_language": "bn",
+      "total_words": 4,
+      "word_counts": {
+        "bn": 4,
+        "hi": 0,
+        "en": 0,
+        "unknown": 0
+      },
+      "word_percent": {
+        "bn": 100.0,
+        "hi": 0.0,
+        "en": 0.0,
+        "unknown": 0.0
+      },
+      "leader": "bn",
+      "score_pct": 100.0,
+      "threshold_pct": 75.0,
+      "decisive": true,
+      "switch_reason": "supported",
+      "previous_language": "hi",
+      "detected_language": "bn",
+      "language_changed": true,
+      "previous_reply_language": "hi",
+      "reply_language_changed": true,
+      "preferred_reply_language": null
+    }
+  }
+]

@@ -141,23 +141,30 @@ For paired timing, put an unmodified LF copy of `playback/turn_routing.py` from 
 
 The full boundary comparison preceded a further caption optimization. The follow-up timing run uses the same six clips with that optimization enabled. When accumulated processing time exceeds the incoming audio budget by 320 ms, optional draft redraws slow from every 480 ms of speech to every 1.44 seconds. The first caption and pause drafts are still prepared normally. No audio is dropped. Caption redraws are independent of turn acceptance and final text.
 
-## Existing language handoff
+## Language handoff
 
-The microphone's `asr_metadata` event includes `language`, `language_changed` and `language_mix_pct`. The change flag compares established languages across accepted turns in that stream. It does not mark every switch within one sentence. The website timeline uses language spans for that.
+The microphone's `asr_metadata` event includes `previous_language`, `language`, `language_changed`, `total_words`, `word_counts` and `language_mix_pct`. The change flag compares established languages across accepted turns in that stream. The website timeline uses language spans to mark changes within one sentence.
 
-In Conversation preview, a completed, accepted turn goes to `/api/dialogue` as `{text, route}`. The server recalculates word votes, applies your reply preference, and includes a short instruction such as `Reply language: en` with the conversation and the caller's words. Direct microphone mode displays the transcript without sending it to the chat model.
+In Conversation preview, a completed, accepted turn goes to `/api/dialogue` as `{text, route}`. The server recalculates word votes, respects audio vetoes, and applies the reply preference. It includes `current_turn_asr` in the system message and returns the same object in the dialogue response. Direct microphone mode displays the transcript without sending it to the chat model.
 
-The phone worker returns `text`, `language`, `turn_route`, `spans` and `turns`. In automatic mode, when language evidence is available and the request goes to the model, the phone agent can add the following context. This example uses two Bengali and six English words.
+The automatic phone worker supplies `turn_route.words`, `counts` and `percent`. The phone agent includes these in the current model context. The following excerpt shows the first of [two example turns](json-examples/turn-language-mix.json).
 
 ```json
 {
   "current_turn_asr": {
-    "reply_language": "en",
-    "word_percent": {"bn": 25, "hi": 0, "en": 75, "unknown": 0},
-    "score_pct": 75,
-    "threshold_pct": 65.31
+    "total_words": 20,
+    "word_counts": {"bn": 2, "hi": 17, "en": 1, "unknown": 0},
+    "word_percent": {"bn": 10, "hi": 85, "en": 5, "unknown": 0},
+    "score_pct": 85,
+    "previous_language": null,
+    "detected_language": "hi",
+    "language_changed": false,
+    "reply_language": "hi",
+    "reply_language_changed": false
   }
 }
 ```
 
-Those percentages describe recognized words. They are not probabilities that the language is correct. A single English word does not necessarily switch a Bengali conversation. An explicit reply preference can override the word count. The pause update leaves this routing unchanged.
+The percentages estimate the share of recognized words using script and spelling. The denominator includes repeated words, acknowledgements and `unknown` tokens such as numerals. `score_pct` is the largest supported language share. Recognition accuracy is a separate measure.
+
+`leader` reports the largest supported share even when the detector holds a switch. `detected_language` tracks the last decisive request and can be null before one is established. `language_changed` becomes true when a subsequent decisive request changes that language. `reply_language_changed` compares the reply languages of successive requests. A standalone “Switch to English” is confirmed locally. The next request shows `preferred_reply_language` and `reply_language` as `en` even if the caller continues in Hindi. When the bot asks for clarification, the original request keeps its own counts.
