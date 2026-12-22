@@ -1,6 +1,7 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const names={unassigned:"Provisional · Speaker unconfirmed",empty:"Speech event · No words recognized",
+ partial:"Provisional · Partial speaker match · May include other voices",
  conflict:"Provisional · Competing or conflicting voice",uncertain:"Provisional · Needs review",complete:"✓ Turn complete · Speaker match · Identity unverified"};
 const prompts={
  first:"First reply · Speak alone for four to six seconds about a fictional appointment without pausing. Then pause.",
@@ -91,7 +92,7 @@ function show(out){
  $("hint").dataset.failed=failed?"yes":"no";
  $("hint").textContent=s.failed||prompts[out.stage];
  $("caption").dataset.setup=setup?"yes":"no";
- $("captionLabel").textContent=setup?"Enrollment speech · Unverified":"Live · Provisional";
+ $("captionLabel").textContent=setup?"Enrollment speech · Unverified":"Live · Provisional · May include other voices";
  $("speaker").textContent="Primary speaker · "+({first:"Listening for reply 1 of 2",second:"Listening for reply 2 of 2",
  confirm:"Awaiting confirmation",retry:"Enrollment incomplete",confirmed:"Confirmed",active:"Enrolled"})[out.stage];
  if(setup){
@@ -110,7 +111,7 @@ function show(out){
    if(item.setup)label.textContent=String(count).padStart(2,"0")+"   Enrollment speech · Unverified"+(item.text?"":" · No words recognized");
    p.dir="auto";p.textContent=item.text;
    row.append(label);
-   if(item.state==="complete"||(item.setup&&item.text))row.append(p);
+   if(item.state==="complete"||item.state==="partial"||(item.setup&&item.text))row.append(p);
    else if(item.text){
      const review=document.createElement("details"),summary=document.createElement("summary");
      summary.textContent="Review unattributed words";

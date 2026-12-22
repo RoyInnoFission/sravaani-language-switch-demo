@@ -108,6 +108,24 @@ def corroborate(session,card):
     return True
 
 
+REVIEW_COVERAGE = .50
+
+
+def matching_fraction(probes):
+    """Count clean matching speech by duration. A clean mismatch vetoes review."""
+    total=matched=0
+    for p in probes:
+        n=p.get("end",0)-p.get("start",0)
+        if n<=0:
+            return 0.
+        total+=n
+        if p.get("clean"):
+            if p.get("match") is not True:
+                return 0.
+            matched+=n
+    return matched/total if total else 0.
+
+
 def classify(card,activation,confirmed):
     """No guess from a missing score. Use complete raw coverage and routed activity."""
     if not card["text"].strip():
@@ -116,6 +134,10 @@ def classify(card,activation,confirmed):
     if not confirmed or activation is None or not probes or any(p["start"]<activation for p in probes):
         return "unassigned"
     speaker=card["speaker"]
+    if (speaker.get("status") in ("overlap","incomplete_coverage")
+            and card.get("recognition") in ("VoxLock","raw then VoxLock")
+            and matching_fraction(probes)>=REVIEW_COVERAGE):
+        return "partial"
     if speaker.get("status") in ("overlap","speaker_conflict"):
         return "conflict"
     if (speaker.get("presence") and speaker.get("status")=="all_windows_match"
@@ -137,15 +159,17 @@ def preview_supported(session):
     regions=session.local.speech_regions(raw)
     if not regions or len(raw)-regions[0]["start"]>80000:
         return False
-    matched=False
+    probes=[]
     for left,right,weak in tiles(regions):
+        p=dict(start=left,end=right)
+        probes.append(p)
         if weak or right-left<MIN_BRIEF_PROBE:
-            return False
+            continue
         result=bank.enc.inspect_guard(raw[left:right].tobytes())
         if not clean(result,right-left):
-            return False
+            continue
         _,match=bank.enc.compare(bank.anchors,result[0],right-left)
         if not match:
             return False
-        matched=True
-    return matched
+        p.update(clean=True,match=True)
+    return matching_fraction(probes)>=REVIEW_COVERAGE

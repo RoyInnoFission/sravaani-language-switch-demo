@@ -2,8 +2,9 @@
 from pathlib import Path
 import re
 import time
+import numpy as np
 from playback.live_lab import LabEngine,server
-from playback.caller_review import Designation,classify,preview_supported
+from playback.caller_review import Designation,classify,preview_supported,matching_fraction
 from playback.preservation import Protected
 from playback.rehearsal import Rehearsal
 from playback.reference_lock import ReferenceLock,ContinuityError
@@ -72,6 +73,7 @@ class Studio(Protected):
             self.events.append(dict(start=card.get("sample_start"),end=card["sample_end"],
                 offset=(card.get("boundary") or {}).get("offset"),status=evidence.get("status"),
                 presence=bool(evidence.get("presence")),purity="unknown",
+                matching_pct=round(100*matching_fraction(evidence.get("probes",[])),1),
                 setup=guided,words=len(card["text"].split()),reason=self.role.pending.reason,
                 asr=card.get("recognition"),endpoint=card.get("endpoint_source"),display=state))
             items.append(dict(text=card["text"],state=state,setup=guided))
@@ -92,6 +94,14 @@ class Studio(Protected):
                 self.preview_blocked=True
         setup=setup and self.role.status() in ("first","second")
         result=self.view(items,draft if setup else self.preview)
+        # Sample-aligned levels only, never audio or recognized text.
+        end=result["samples"]
+        start=max(self.activation or 0,end-8000)
+        self.levels={}
+        if self.activation is not None and end>start and hasattr(self,"raw"):
+            for key,buf in (("input",self.raw),("routed",self.routed)):
+                x=np.frombuffer(buf,dtype="<i2",count=end-start,offset=2*start).astype(float)
+                self.levels[key]=round(float(np.sqrt(np.mean(x*x))),1)
         result["checking"]=bool(self.activation is not None and draft and not self.preview)
         return result
 
@@ -171,7 +181,7 @@ class Shared(LabEngine):
                 previous=len(self.session.events)
                 result=self.session.feed(data,action=="finish")
                 self.last_trace.append(dict(action=action,seq=seq,stage=result["stage"],samples=result["samples"],
-                    draft_words=len(result["draft"].split()),reason=self.session.role.pending.reason,
+                    rms=self.session.levels,draft_words=len(result["draft"].split()),reason=self.session.role.pending.reason,
                     activation=result["activation"],path=result["route"],starts=self.session.pipe.count,
                     cards=self.session.events[previous:]))
                 if len(self.last_trace)>1500:

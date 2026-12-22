@@ -142,7 +142,7 @@ def main():
             assert page.locator("article.complete > p").count()>0
             assert "Identity unverified" in page.locator("article.complete small").first.inner_text()
             print("browser",page.evaluate("window.history9"),page.inner_text("#hint"),errors)
-            assert page.locator("article:not(.complete):not(.setup) > p").count()==0
+            assert page.locator("article:not(.complete):not(.setup):not(.partial) > p").count()==0
             assert page.evaluate("window.history9.filter(v=>v.endsWith('Enrolled')).length") == 1
             assert not errors and "Session ended" in page.inner_text("#hint")
             assert any(r["activation"] is not None for r in rows)
