@@ -280,10 +280,11 @@ class Integrated(Session):
             a,b=self.pending_refs.popleft()
             self.ev.observe_interval(pcm(self.raw,a,b),a,True)
         left=max(0,end-32000)
-        raw=regions(self.local,pcm(self.raw,left,end),left) if end>start else []
+        plot=getattr(self,"plot_activity",True)
+        raw=regions(self.local,pcm(self.raw,left,end),left) if plot and end>start else []
         target=regions(self.local,pcm(self.extracted,max(self.activation,left),end),
-                       max(self.activation,left)) if active and end>start else []
-        if end>start:
+                       max(self.activation,left)) if plot and active and end>start else []
+        if plot and end>start:
             self.raw_vad=[r for r in self.raw_vad if r[1]<=left]+raw
             self.target_vad=[r for r in self.target_vad if r[1]<=left]+target
         info=dict(arm=self.arm,start=start,end=end,activation=self.activation,raw=raw,target=target,
@@ -294,7 +295,7 @@ class Integrated(Session):
             info["wave"]=base64.b64encode(data).decode()
             if active:
                 info["isolated"]=base64.b64encode(self.extracted[start*2:end*2]).decode()
-        else:
+        elif plot:
             # Display peaks without returning samples for unretained takes.
             info.update(peaks=envelope(data),input_start=(len(self.raw)-len(data))//2,
                         ext_peaks=envelope(self.extracted[start*2:end*2]) if active else [])

@@ -53,6 +53,7 @@ class Review(unittest.TestCase):
         from playback.rehearsal import Rehearsal
         s=Studio.__new__(Studio)
         s.stream=s.activation=None
+        s.routed=b""
         s.dialogue=Rehearsal()
         s.events=[]
         s.role=Designation()
@@ -87,7 +88,7 @@ class Review(unittest.TestCase):
         raw={"ecapa":[.3,.4],"wespeaker":[.5,.6]}
         import numpy as np
         bank.anchors=(dict(ecapa=np.array([.5]),wespeaker=np.array([.5])),)*2
-        bank.enc.compare=Mock(return_value=({},True))
+        bank.enc.compare=Mock(return_value=({"ecapa":[.4,.5],"wespeaker":[.6,.6]},True))
         s=NS(ev=bank,extracted=bytes(16000))
         c=dict(speaker=dict(probes=[dict(start=0,end=8000,scores=raw)]))
         self.assertTrue(corroborate(s,c))

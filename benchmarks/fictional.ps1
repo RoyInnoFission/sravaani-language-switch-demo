@@ -8,7 +8,7 @@ $caller.SelectVoice("Microsoft Zira Desktop")
 $format = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(16000,[System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen,[System.Speech.AudioFormat.AudioChannel]::Mono)
 $i=0
 try {
-    foreach ($sentence in @("I would like to arrange a new appointment for my annual checkup next week at the clinic on the other side of town.","I am available next Tuesday in the afternoon after three.","Could I please see the doctor at ten tomorrow morning?","Yes.","Actually I can come in on Thursday morning instead.")) {
+    foreach ($sentence in @("I would like to arrange a new appointment for my annual checkup next week at the clinic on the other side of town.","I am available next Tuesday in the afternoon after three.","Could I please see the doctor at ten tomorrow morning?","Yes.","Actually I can come in on Thursday morning instead.","My appointment is for next Monday.","I will bring my old reports with me.","Can you tell me the opening hours?","Thank you very much.")) {
         $caller.SetOutputToWaveFile((Join-Path $dir.FullName "test$i.wav"),$format)
         $caller.Speak($sentence)
         $caller.SetOutputToNull()

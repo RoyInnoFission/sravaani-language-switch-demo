@@ -42,6 +42,19 @@ function preservationLab($,endpoint,saved){
     $("modeStatus").textContent="Reference comparison · Held for review";
     $("trial").add(new Option("I0 · Exact reuse candidate","reuse"),1);
     $("trial").insertAdjacentHTML("beforebegin",'<label><input type="checkbox" id="advancedArms"> Advanced experiments</label>');
+    $("labDetails").insertAdjacentHTML("beforeend",`<details><summary>Last office session · sample trace</summary>
+      <button type="button" id="readOffice">Refresh local trace</button>
+      <pre style="white-space:pre-wrap;overflow:auto;max-height:22rem" id="officeTrace"></pre></details>`);
+    $("readOffice").onclick=async()=>{
+      try{
+        const r=await fetch("/api/office-trace",{headers:{"X-Local-Review":"1"},cache:"no-store"});
+        if(!r.ok)throw Error();
+        const rows=await r.json();
+        $("officeTrace").textContent=rows.filter((x,j)=>!j||j===rows.length-1||x.cards.length||
+          x.stage!==rows[j-1].stage||x.path!==rows[j-1].path||x.starts!==rows[j-1].starts)
+          .map(x=>JSON.stringify(x)).join("\\n")||"No office packets yet.";
+      }catch{$("officeTrace").textContent="Office trace unavailable."}
+    };
     $("advancedArms").onchange=()=>{
       for(const opt of $("trial").options)opt.hidden=!$("advancedArms").checked&&["I1","I2","I4"].includes(opt.value);
       if($("trial").selectedOptions[0].hidden)$("trial").value="I0";

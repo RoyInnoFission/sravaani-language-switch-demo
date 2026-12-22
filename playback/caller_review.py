@@ -41,35 +41,43 @@ class Designation:
         return ("first","second","retry")[self.pending.seen]
 
 
+def supported(scores,anchors):
+    """Every window must be closer to same-reference agreement than the floor.
+    Screening hypothesis only. Never override a trained denial or unknown tile.
+    """
+    for key in ("ecapa","wespeaker"):
+        values=scores.get(key,[])
+        if len(values)!=2 or not all(.20<=x<=1.00001 for x in values):
+            return False
+        mutual=float(anchors[0][key]@anchors[1][key])
+        if not .20<=mutual<=1.00001 or not sum(values)>.20+mutual:
+            return False
+    return True
+
+
 def corroborate(session,card):
-    """A display match needs both enrolled voices on each aligned output tile.
-    The two channels are correlated. This cannot establish identity or purity.
+    """Require full clean evidence and independent checks of the two signals.
+    Derived signals are correlated and cannot certify purity.
     """
     bank=session.ev
     probes=card["speaker"].get("probes",[])
     if len(bank.anchors)!=2 or not probes:
         return False
     for p in probes:
-        scores=p.get("scores",{})
-        if any(len(scores.get(k,[]))!=2 or not all(v>=.20 for v in scores[k])
-               for k in ("ecapa","wespeaker")):
+        if not supported(p.get("scores",{}),bank.anchors):
             return False
-        # Require mean raw similarity to both anchors to meet their own
-        # agreement in each encoder. A conservative display-only hypothesis.
-        for key in ("ecapa","wespeaker"):
-            agreement=float(bank.anchors[0][key]@bank.anchors[1][key])
-            if not sum(scores[key])/2>=agreement:
-                return False
         a,b=p["start"],p["end"]
         y=pcm(session.extracted,a,b)
-        if len(y)!=b-a or not len(y):
+        if b<=a or len(y)!=b-a:
             return False
         check=bank.enc.inspect_guard(y.tobytes())
         if not clean(check,len(y)):
             return False
         v=check[0]
-        if (not bank.enc.compare(bank.anchors,v,len(y))[1]
-                or not all(consistent(bank.enc,anchor,v) for anchor in bank.anchors)):
+        scores,match=bank.enc.compare(bank.anchors,v,len(y))
+        if not match or not supported(scores,bank.anchors):
+            return False
+        if not all(consistent(bank.enc,anchor,v) for anchor in bank.anchors):
             return False
     return True
 
@@ -89,3 +97,29 @@ def classify(card,activation,confirmed):
             and not (card.get("boundary") or {}).get("forced",True)):
         return "complete"
     return "uncertain"
+
+def preview_supported(session):
+    """Recheck a bounded in-progress span. Never lend identity from a prior turn."""
+    from playback.ablation import tiles
+    from playback.speech_check import MIN_BRIEF_PROBE
+    bank=session.ev
+    a=max(session.cursor,session.activation)
+    b=len(session.routed)//2
+    if b-a<MIN_BRIEF_PROBE or not bank.anchors:
+        return False
+    raw=pcm(session.raw,a,b)
+    regions=session.local.speech_regions(raw)
+    if not regions or len(raw)-regions[0]["start"]>80000:
+        return False
+    probes=[]
+    for left,right,weak in tiles(regions):
+        if weak or right-left<MIN_BRIEF_PROBE:
+            return False
+        result=bank.enc.inspect_guard(raw[left:right].tobytes())
+        if not clean(result,right-left):
+            return False
+        scores,match=bank.enc.compare(bank.anchors,result[0],right-left)
+        if not match:
+            return False
+        probes.append(dict(start=a+left,end=a+right,scores=scores))
+    return corroborate(session,dict(speaker=dict(probes=probes)))

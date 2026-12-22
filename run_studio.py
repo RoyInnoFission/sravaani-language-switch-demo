@@ -18,13 +18,24 @@ def main():
     from playback.turn_routing import TurnModel
     from playback.bengali_final import prepare
 
+    class Engineering(LabHandler):
+        def do_GET(self):
+            if self.path!="/api/office-trace":
+                return super().do_GET()
+            if (not self.valid_host() or self.headers.get("X-Local-Review")!="1"
+                    or self.headers.get("Origin") not in (None,"http://"+self.server.authority)):
+                return self.send_json(403,{})
+            with self.server.engine.lock:
+                trace=list(self.server.engine.last_trace)
+            self.send_json(200,trace)
+
     root=Path(__file__).resolve().parent
     ls.PLAYER=root/".local-demo/live-test/engineering.html"
     build_page(ls.PLAYER,18254,lab=True,endpoint=True,integrated=True,preservation=True)
     page=ls.PLAYER.read_text("utf8").replace("<body data-lab>",'<body data-lab><script>window.unified=true</script>')
     page=page.replace(".epLab #labDetails{display:none!important}",".epLab #labDetails[hidden]{display:none!important}")
     ls.PLAYER.write_text(page,"utf8")
-    with LabServer(("127.0.0.1",18254),LabHandler) as lab, LabServer(("127.0.0.1",18255),StudioHandler) as demo:
+    with LabServer(("127.0.0.1",18254),Engineering) as lab, LabServer(("127.0.0.1",18255),StudioHandler) as demo:
         shared=Shared()
         shared.endpoint_only=shared.integrated_only=shared.preservation_only=True
         shared.model=TurnModel()

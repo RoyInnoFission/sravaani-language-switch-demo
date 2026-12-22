@@ -3,9 +3,10 @@ from pathlib import Path
 import re
 import time
 from playback.live_lab import LabEngine,server
-from playback.caller_review import Designation,classify,corroborate
+from playback.caller_review import Designation,classify,corroborate,preview_supported
 from playback.preservation import Protected
 from playback.rehearsal import Rehearsal
+from playback.reference_lock import ReferenceLock,ContinuityError
 
 HERE=Path(__file__).resolve().parent
 
@@ -13,18 +14,43 @@ HERE=Path(__file__).resolve().parent
 class Studio(Protected):
     def __init__(self,model,owner):
         self.role=Designation()
+        self.locked=None
         self.dialogue=Rehearsal()
         self.events=[]
+        self.preview=""
+        self.checked=-20000
+        self.preview_blocked=False
+        self.attempts=0
+        self.plot_activity=False
         super().__init__(model,dict(integrated=["H3",[]],protected=["I0","unknown","","",False],
                          endpoint=["G","general"],mode="C",speaker="off",noise="off",language=True,
                          adaptive=True,smart=True,isolate=False,context="faq",scenario=0,
                          capture={},pair=owner,replay=False,retain=False))
 
+    def confirm(self):
+        self.role.confirm(self)
+        self.locked=ReferenceLock(self)
+
+    def route7(self,data,final):
+        left=len(self.routed)
+        if self.locked:
+            self.locked.check(self)
+        elif self.role.confirmed or self.pipe.stream is not None:
+            raise ContinuityError("Unexpected enrollment")
+        super().route7(data,final)
+        if self.locked:
+            self.locked.check(self)
+        if self.activation is not None:
+            if (not self.locked or self.arm!="H3" or
+                    self.routed[left:]!=self.extracted[left:]):
+                raise ContinuityError("Unexpected input path")
+
     def view(self,items=(),draft=""):
         stage=self.role.status()
         if self.activation is not None and self.role.confirmed:
             stage="active"
-        return dict(stage=stage,cards=list(items),draft=draft)
+        return dict(stage=stage,cards=list(items),draft=draft,samples=len(self.routed)//2,
+                    activation=self.activation,route="VoxLock" if stage=="active" else "raw")
 
     def feed(self,data,final=False):
         out=super().feed(data,final)
@@ -40,11 +66,34 @@ class Studio(Protected):
                 self.stream.expected=self.dialogue.ask("When would you like to visit?","datetime")
             elif not final:
                 self.stream.expected="general"
-            self.events.append((card["sample_end"],state))
+            evidence=card["speaker"]
+            self.events.append(dict(start=card.get("sample_start"),end=card["sample_end"],
+                offset=(card.get("boundary") or {}).get("offset"),status=evidence.get("status"),
+                presence=bool(evidence.get("presence")),purity="unknown",
+                asr=card.get("recognition"),endpoint=card.get("endpoint_source"),display=state))
             items.append(dict(text=card["text"],state=state))
-        return self.view(items,out["draft"])
+        draft=out["draft"]
+        if items or final or not draft or self.activation is None:
+            self.preview=""
+            if items or final:
+                self.checked=-20000
+                self.preview_blocked=False
+                self.attempts=0
+        elif not self.preview_blocked and len(self.routed)//2-self.checked>=20000:
+            self.checked=len(self.routed)//2
+            self.preview=draft if preview_supported(self) else ""
+            # Do not retry a rejected live caption indefinitely. The final
+            # decision always runs independently on the entire aligned span.
+            self.attempts+=1
+            if not self.preview and self.attempts>=2:
+                self.preview_blocked=True
+        result=self.view(items,self.preview)
+        result["checking"]=bool(draft and not self.preview)
+        return result
 
     def discard_audio(self):
+        self.locked=None
+        self.preview=""
         self.role=None
         self.dialogue=None
         super().discard_audio()
@@ -55,6 +104,7 @@ class Shared(LabEngine):
         import threading
         super().__init__()
         self.lock=threading.RLock()
+        self.last_trace=[]
 
     def request(self,*args,**kwargs):
         with self.lock:
@@ -74,6 +124,7 @@ class Shared(LabEngine):
                     raise ValueError("Busy")
                 self.clear()
                 self.session=Studio(self.model,owner)
+                self.last_trace=[]
                 self.owner=owner
                 self.stream=self.session.stream
                 self.touched=time.monotonic()
@@ -89,9 +140,15 @@ class Shared(LabEngine):
             self.touched=time.monotonic()
             try:
                 if action=="confirm":
-                    self.session.role.confirm(self.session)
+                    self.session.confirm()
                     return self.session.view()
+                previous=len(self.session.events)
                 result=self.session.feed(data,action=="finish")
+                self.last_trace.append(dict(seq=seq,stage=result["stage"],samples=result["samples"],
+                    activation=result["activation"],path=result["route"],starts=self.session.pipe.count,
+                    cards=self.session.events[previous:]))
+                if len(self.last_trace)>1500:
+                    del self.last_trace[:100]
                 self.sequence+=1
                 if action=="finish":
                     self.clear()
@@ -131,6 +188,9 @@ class StudioHandler(server.Handler):
             if len(data)!=n:
                 raise ValueError
             out=self.server.engine.studio(action,owner,seq,data)
+            out.update(session=owner,sequence=seq,action=action)
+        except ContinuityError:
+            return self.send_json(409,dict(failure="isolation"))
         except (ValueError,TypeError,OSError):
             return self.send_json(409,{})
         except Exception:
