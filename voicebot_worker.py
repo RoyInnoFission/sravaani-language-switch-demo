@@ -75,13 +75,17 @@ def final_result(spans, turns, audio_bytes, started, *, detect_language=True):
 
 
 def transcribe(model, pcm, language, field=None):
-    if language not in (*model.languages, "auto") or field not in (None, "phone"):
+    if language not in (*model.languages, "auto") or field not in (None, "phone", "number"):
         raise ValueError("Select language=hi, bn or en and optional field=phone")
     if not 3200 <= len(pcm) <= 960000 or len(pcm) % 2:
         raise ValueError("Expected 0.1–30 seconds of mono PCM16 little endian at 16000 Hz")
     started = time.monotonic()
+    if field == "number" and (language == "auto" or not hasattr(type(model), "utterance")):
+        raise ValueError("Select SraVaani 1.5 and a number language")
+    if hasattr(type(model), "utterance") and (field or language != "auto"):
+        return model.utterance(pcm, language, field)
     if language == "auto" and field is None:
-        stream = TurnStream(model)
+        stream = getattr(type(model), "stream_class", TurnStream)(model)
         result = stream.feed(pcm, final=True)
         return {**final_result(result["committed"], result["turns"], len(pcm), started),
                 "speech_detected": stream.heard_speech, "silence": result["silence"]}
@@ -139,7 +143,7 @@ class Handler(BaseHTTPRequestHandler):
             return serve_events(self, self.server.streams.get_events, self.reply)
         if self.path != "/health":
             return self.reply(404, {})
-        self.reply(200, {"ready": True, "model": "SraVaani-1.0-ONNX-CTC",
+        self.reply(200, {"ready": True, "model": getattr(type(self.server.model), "model_label", "SraVaani-1.0-ONNX-CTC"),
                          "ctc_ws_active": self.server.model.asr.word_spotter is not None,
                          "adaptive_caller": os.getenv("SRAVAANI_ADAPTIVE_CALLER") == "on",
                          "mode": "utterance", "languages": list(self.server.model.languages),
@@ -175,14 +179,16 @@ class Handler(BaseHTTPRequestHandler):
             size = int(self.headers.get("Content-Length", "0"))
             if size > 960000:
                 return self.reply(413, {"detail": "Audio exceeds 30 seconds"})
-            if size < 3200 or size % 2 or language not in (*LANGUAGES, "auto") or field not in (None, "phone"):
+            if size < 3200 or size % 2 or language not in (*LANGUAGES, "auto") or field not in (None, "phone", "number"):
                 raise ValueError("Invalid language, field or PCM body size")
+            if field == "number" and (language == "auto" or size > 96000 or not hasattr(type(self.server.model), "utterance")):
+                raise ValueError("Use 1.5, a specific language and at most three seconds")
             self.connection.settimeout(15)
             pcm = self.rfile.read(size)
             if len(pcm) != size:
                 raise ValueError("Incomplete PCM body")
         except (ValueError, TimeoutError):
-            return self.reply(400, {"detail": "Expected language=hi|bn|en and mono PCM16 at 16000 Hz"})
+            return self.reply(400, {"detail": "Expected mono PCM16 at 16000 Hz. For field=number use 1.5, hi|bn|en and at most 3 seconds."})
         if not self.server.lock.acquire(timeout=2):
             return self.reply(503, {"detail": "ASR busy"})
         try:
@@ -370,7 +376,7 @@ class WorkerStreams:
             if seq or len(self.sessions) >= 64:
                 raise ValueError("Stream expired or capacity reached")
             events = AsrEvents(key, field, senior_voice=detect_language, diagnostics=detect_language)
-            stream = TurnStream(model, detect_language=detect_language, field=endpoint_field or field,
+            stream = getattr(type(model), "stream_class", TurnStream)(model, detect_language=detect_language, field=endpoint_field or field,
                                 expecting_short=expecting_short, senior_events=events if detect_language else None,
                                 endpoint_context=endpoint_context, endpoint_target_ms=endpoint_target_ms,
                                 speaker_guard=self.caller_guard(call, during_playback, now) if call else None)
@@ -488,8 +494,14 @@ def main():
     elif os.getenv("SRAVAANI_ADAPTIVE_CALLER") == "on":
         os.environ.update(SRAVAANI_REQUIRE_CALLER_MATCH="on", SRAVAANI_CALLER_FUSION="trained",
                           SRAVAANI_SEGMENT_GATE="on", SRAVAANI_FIRST_REPLY="on", SRAVAANI_ATTRIBUTED_ASR="off")
-    model = TurnModel()
-    warm_final_models()
+    from prepare_tdt15 import use_tdt, ensure
+    if use_tdt():
+        ensure('sravaani15')
+        from tdt15.adapter import Model15
+        model = Model15()
+    else:
+        model = TurnModel()
+        warm_final_models()
     with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
         server.model = model
         server.lock = threading.Lock()

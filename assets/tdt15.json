@@ -1,0 +1,27 @@
+{
+  "sravaani15": {
+    "repo": "SumanthBolle/SraVaani-1.5-sherpa-onnx-int8",
+    "revision": "871128932345eabad1e0510a98e61f3cc154f896",
+    "files": {
+      "LICENSE": "fc29cfab04a1115c1f6a3e76a252a29cd050637665299bf0fb2c334df0fa51d2",
+      "bpe.vocab": "4fbaca7ddb1ff200c6426e27931762ccefba95f148c95078d04d3fff9ff5c8e0",
+      "tokens.txt": "c7ec5663275afc974ef21cc412c46e6210befdb42b2a5b54df9fd895451be1a6",
+      "encoder.int8.onnx": "84ab83dda5fc5ac999635ce9655df38df524b65bd30e594de03e34123943ff6f",
+      "decoder.int8.onnx": "bef88379ff35cc7c886a71c412b10fe8308e86602711cf6c24381b6727015e3e",
+      "joiner.int8.onnx": "9ca7d313aff1c9e6c35b441ee71e0ecd9d8ca5b204c7dc5f25cb959de111c63f"
+    }
+  },
+  "realtime": {
+    "repo": "nvidia/Real-time_RE-USE",
+    "revision": "4c0c186272ca853cd18d832fc5c28777b62f32d1",
+    "files": {
+      "README.md": "715a32988ee8f05f35f78dcda8929ca2423e29ee598ad2ae13759563b589f67a",
+      "config.json": "7c46c3279c4edbb3ae9b190905f90683f8db6ec38dea45da007e87b7d8b5621d",
+      "model.safetensors": "6eac4e8cc721f99a22cde7eac3c9f8e2826ced5dc8a4234fd1977de1ec0d3ade",
+      "online_inference.py": "49dc7f57798c0f89f19c6f70ac4835b9e9efd43d02de499f02ed01450c7a6d4f",
+      "models/streaming_codec_module_time_d1_input_ahead_sep_conv.py": "96b23a9efcb43de06a2b7f08d536e2f12ada940402f1b61a0505347e911470f2",
+      "models/streaming_generator_SEMamba_time_d1_random_layer_ahead_sep_conv.py": "838f8d50ebeedd97d1ad5dc3e43f53591a06d76c78b8e6552cf49f5b17a9405a",
+      "models/streaming_mamba_block2_SEMamba.py": "86026a8b987b33749c3ea3e71bfb83fe81c658ec51eb9392fb5fa814da7b08eb"
+    }
+  }
+}

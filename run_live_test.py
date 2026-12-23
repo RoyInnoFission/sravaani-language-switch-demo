@@ -113,6 +113,11 @@ def main():
     parser.add_argument("--integrated",action="store_true",help="Phase 7A local speaker and endpoint lab")
     parser.add_argument("--preservation",action="store_true",help="Phase 7B speaker preservation laboratory")
     args = parser.parse_args()
+    if args.classic_mic:
+        from prepare_tdt15 import use_tdt
+        if use_tdt():
+            from tdt15.mic import launch
+            return launch(args.port,args.open)
     if args.preservation:
         args.integrated=True
     if args.integrated:

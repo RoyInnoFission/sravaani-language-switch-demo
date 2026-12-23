@@ -1,5 +1,15 @@
 # SraVaani — multilingual conversational ASR
 
+## SraVaani 1.5 · Bengali, Hindi and English
+
+The classic microphone and telephone worker now support [SraVaani 1.5 INT8 TDT](https://huggingface.co/SumanthBolle/SraVaani-1.5-sherpa-onnx-int8).
+Run `python prepare_tdt15.py` after installing dependencies to select 1.5. Existing 1.0 installations can roll back.
+Use the microphone's **One number** setting for isolated numbers 1–100 in Bengali, Hindi or English.
+
+[Setup, checks and rollback](docs/tdt15.md) also cover optional [NVIDIA Real-time RE-USE](https://huggingface.co/nvidia/Real-time_RE-USE) before live recognition. This research-only option is disabled by default. Keep it disabled for commercial use unless separately licensed.
+
+## Original workflow and lab tools
+
 The official integration baseline is the source-timed adaptive/classic microphone
 workflow. Start with the [complete ASR architecture and model inventory](docs/complete-workflow.md).
 It covers Bengali, Hindi and English recognition, continuous provisional captions,

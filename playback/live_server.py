@@ -172,7 +172,7 @@ class Engine:
                     raise ClientError(409, "Invalid draft position.")
                 # Stage changes privately so a failed inference cannot append
                 # the same packet twice. A gap must not shift future words.
-                active = Draft(draft.asr)
+                active = getattr(self, "draft_factory", Draft)(draft.asr)
                 active.base = offset
                 if offset == expected:
                     active.base = draft.base
@@ -207,7 +207,7 @@ class Engine:
                 self.clear()
             if action == "prepare":
                 if self.model is None:
-                    self.model = TurnModel()
+                    self.model = getattr(self, "model_factory", TurnModel)()
                 return {"ready": True}
             if action == "start":
                 if (self.strict or self.adaptive) and (lang not in (None, "auto") or not guard or not detect_language or isolate_caller):
@@ -220,7 +220,7 @@ class Engine:
                     raise ClientError(409, "A microphone session is open in another player window.")
                 if self.owner != owner:
                     if self.model is None:
-                        self.model = TurnModel()
+                        self.model = getattr(self, "model_factory", TurnModel)()
                     self.clear()
                     self.receipts.clear()
                     speaker_guard = None
@@ -243,7 +243,7 @@ class Engine:
                             self.asr_events.set_speaker_route(speaker_test == "on", "manual_test", live=True)
                         else:
                             self.asr_events.monitor_android_route()
-                        self.stream = TurnStream(self.model, self.voice_check, detect_language=detect_language,
+                        self.stream = getattr(type(self.model), "stream_class", TurnStream)(self.model, self.voice_check, detect_language=detect_language,
                                                  senior_events=self.asr_events if detect_language else None,
                                                  speaker_guard=speaker_guard, browser_preview=browser_preview,
                                                  endpoint_context=endpoint_context)
@@ -254,7 +254,7 @@ class Engine:
                     if (browser_preview and guard and self.adaptive and
                             (os.getenv("SRAVAANI_CALLER_FOCUS") == "on" or os.getenv("SRAVAANI_CLASSIC_MIC") == "on")):
                         from playback.direct_caption import Draft
-                        self.draft = Draft(self.model.asr)
+                        self.draft = getattr(self, "draft_factory", Draft)(self.model.asr)
                     self.owner = owner
                 self.touched = time.monotonic()
                 return {"ready": True, "setup_required": self.strict, "events_url": f"/api/events?id={owner}" if self.asr_events else None}

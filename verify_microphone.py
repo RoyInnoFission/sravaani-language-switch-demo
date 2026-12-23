@@ -12,12 +12,14 @@ def track_directory(root=ROOT):
     return restored if not default.is_dir() and restored.is_dir() else default
 
 
-def verify(root=ROOT):
+def verify(root=ROOT, *, tdt=False):
     manifest = json.loads((root / "assets/microphone-models.json").read_text("utf8"))
     if not manifest:
         return ["Empty microphone model manifest"]
     issues = []
     for name, digest in manifest.items():
+        if tdt and (name.startswith("models/sravaani_onnx/") or name.startswith("models/whisper-base/")):
+            continue
         try:
             path = root / name
             if name.startswith(".local-demo/sortformer-test/"):
