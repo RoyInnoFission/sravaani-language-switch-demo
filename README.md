@@ -1,6 +1,6 @@
 # SraVaani — multilingual conversational ASR
 
-[Model, package and dataset license report (PDF)](docs/SraVaani-license-report.pdf) · Reviewed 23 December 2026 at commit 836ca51.
+[Model licenses on main (PDF)](docs/SraVaani-license-report.pdf) · Reviewed 23 December 2026 at commit f015990.
 
 ## SraVaani 1.5 · Bengali, Hindi and English
 
