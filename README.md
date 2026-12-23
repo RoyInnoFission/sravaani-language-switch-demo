@@ -1,5 +1,7 @@
 # SraVaani — multilingual conversational ASR
 
+[Model, package and dataset license report (PDF)](docs/SraVaani-license-report.pdf) · Reviewed 23 December 2026 at commit 836ca51.
+
 ## SraVaani 1.5 · Bengali, Hindi and English
 
 The classic microphone and telephone worker now support [SraVaani 1.5 INT8 TDT](https://huggingface.co/SumanthBolle/SraVaani-1.5-sherpa-onnx-int8).

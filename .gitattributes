@@ -5,3 +5,5 @@
 *.npz binary
 *.cmd text eol=crlf
 docs/json-examples/llm-request-wire.json -text
+
+docs/SraVaani-license-report.pdf binary
