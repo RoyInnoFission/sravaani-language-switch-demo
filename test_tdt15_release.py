@@ -42,11 +42,11 @@ class TdtRelease(unittest.TestCase):
                 os.environ, SRAVAANI_CLASSIC_MIC="on", SRAVAANI_ADAPTIVE_CALLER="on"
             ),
         ):
-            for research in (True, False):
-                with patch.object(mic, "USE_REUSE", research):
-                    mic.page(19000)
-                    html = mic.ls.PLAYER.read_text("utf8")
-                    self.assertEqual("/api/enhance" in html, research)
-                    self.assertIn("X-Task", html)
-                    self.assertIn("One number", html)
-                    self.assertNotIn("/api/reference", html)
+            mic.page(19000)
+            html = mic.ls.PLAYER.read_text("utf8")
+            self.assertIn("16 kHz · local microphone", html)
+            self.assertIn("X-Task", html)
+            self.assertIn("One number", html)
+            self.assertNotIn("/api/reference", html)
+            self.assertNotIn("/api/enhance", html)
+            self.assertEqual(set(setup.MANIFEST), {"sravaani15"})

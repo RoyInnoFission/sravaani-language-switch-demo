@@ -6,7 +6,7 @@ The classic microphone and telephone worker now support [SraVaani 1.5 INT8 TDT](
 Run `python prepare_tdt15.py` after installing dependencies to select 1.5. Existing 1.0 installations can roll back.
 Use the microphone's **One number** setting for isolated numbers 1–100 in Bengali, Hindi or English.
 
-[Setup, checks and rollback](docs/tdt15.md) also cover optional [NVIDIA Real-time RE-USE](https://huggingface.co/nvidia/Real-time_RE-USE) before live recognition. This research-only option is disabled by default. Keep it disabled for commercial use unless separately licensed.
+[Setup, checks and rollback](docs/tdt15.md)
 
 ## Original workflow and lab tools
 

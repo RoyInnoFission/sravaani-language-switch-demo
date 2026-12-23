@@ -21,7 +21,6 @@ def ensure(name, install=False):
         if not install:
             raise RuntimeError(
                 f"Missing or altered {path}. Run python prepare_tdt15.py"
-                + (" --research-reuse" if name == "realtime" else "")
             )
         path.parent.mkdir(parents=True, exist_ok=True)
         print("Downloading", rel, flush=True)
@@ -51,14 +50,7 @@ if __name__ == "__main__":
     import argparse
 
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument(
-        "--research-reuse",
-        action="store_true",
-        help="Also install NVIDIA Real-time RE-USE for noncommercial research only",
-    )
     p.add_argument("--verify", action="store_true", help="Check files offline")
     args = p.parse_args()
     ensure("sravaani15", not args.verify)
-    if args.research_reuse:
-        ensure("realtime", not args.verify)
     print("Model files verified.")

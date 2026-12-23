@@ -30,14 +30,6 @@ def main():
             )
             assert e.model.task == "number" and e.model.selected == lang
             audio = bytes(32000)
-            if mic.USE_REUSE:
-                packets = [
-                    mic.pool.submit(e.audio.push, audio[i : i + 2560]).result()
-                    for i in range(0, len(audio), 2560)
-                ]
-                packets.append(mic.pool.submit(e.audio.push, b"", True).result())
-                audio = b"".join(packets)
-                assert len(audio) == 32000
             e.request("draft-end", key, 0, audio, None, draft_offset=0)
             response = e.request("finish", key, 0, audio, None)
             assert not response["turns"]
