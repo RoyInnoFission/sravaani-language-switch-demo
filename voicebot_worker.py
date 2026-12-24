@@ -22,6 +22,7 @@ from playback.speech_check import CallerIdentity, SpeakerGuard, SpeechChecks
 from playback.turn_routing import TurnModel, TurnStream, span_decision
 from playback.turn_endpoint import CONTEXT_MS
 from uuid import UUID
+from tdt15.pace import PaceTotals, speed_fields
 
 
 ENABLE_CALLER_ISOLATION = os.environ.get("SRAVAANI_CALLER_ISOLATION") == "on"
@@ -68,6 +69,7 @@ def final_result(spans, turns, audio_bytes, started, *, detect_language=True):
             route.update({k: v for k, v in turns[-1].items()
                           if k.startswith("switch_") or k in ("language", "decisive")})
     return {"text": " ".join(s["text"] for s in spans), "language": route["language"],
+            **speed_fields(route),
             "turn_route": route, "turns": turns, "spans": spans,
             **({"speaker": route["speaker"]} if "speaker" in route else {}),
             "language_mode": "automatic_turn" if detect_language else "asr_only",
@@ -287,6 +289,7 @@ class WorkerStreams:
         self.profiles = {}
         self.sessions = {}
         self.callers = {}
+        self.pace_by_call = {}
         self.speech_checks = None
 
     def expire_profiles(self, now):
@@ -305,6 +308,7 @@ class WorkerStreams:
         profile = bounded(self.speech_checks, enroll, self.speech_checks, caller_track(pcm, layout),
                           guard.identity.verifier, timeout=12)
         guard.gate.bind(profile)
+        self.pace_by_call.pop(call, None)
         self.profiles[call] = dict(layout=layout, gate=guard.gate, touched=time.monotonic())
 
     def caller_guard(self, call, during_playback, now):
@@ -419,6 +423,16 @@ class WorkerStreams:
             # The gateway consumes text, previews and endpoint_result. Keep
             # provisional captions local to the microphone, never in this API.
             r = verified_output(r)
+        # Account only for delivered turns, after verification and sequence deduplication.
+        if call and any("voice_activity_ms" in turn for turn in r["turns"]):
+            for stale in [k for k, (_, touched) in self.pace_by_call.items() if now-touched > 600]:
+                del self.pace_by_call[stale]
+            if call not in self.pace_by_call and len(self.pace_by_call) >= 128:
+                del self.pace_by_call[min(self.pace_by_call, key=lambda k: self.pace_by_call[k][1])]
+            totals, _ = self.pace_by_call.get(call, (PaceTotals(), now))
+            self.pace_by_call[call] = totals, now
+            for turn in r["turns"]:
+                totals.add(turn)
         s["events"].publish(r, round((time.monotonic()-now)*1000), len(pcm)/32)
         s["size"] += len(pcm)
         s["spans"].extend(r["committed"])

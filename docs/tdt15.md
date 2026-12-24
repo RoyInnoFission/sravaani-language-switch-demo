@@ -42,3 +42,20 @@ Speech mode loads the UTF-8 phrase lists in tdt15/names-and-numbers.txt and tdt1
 For short number-like speech, a phonetic match can trigger another check against the same encoder frames. A correction requires a strong and unambiguous number score. Ordinary sentences do not undergo a global search and replace. Timed captions keep their original token offsets and may differ from the final result. One number mode keeps its existing multilingual verification.
 
 To rebuild the combined list and numbers-0-100.txt, run python -m tdt15.build_context with the path to the original one-phrase-per-line names file. After preparing the 1.5 model, run python -m unittest tdt15.check_context tdt15.check_numbers to verify the vocabulary and number checks.
+
+## Speaking speed in SraVaani 1.5
+
+Final turns expose the following fields in the worker JSON, ASR metadata and microphone dialogue's current_turn_asr. A single-turn worker response also includes them at the top level. For multiple turns read each entry in turns.
+
+| Field | Meaning |
+|---|---|
+| word_count | Whitespace-separated words in the final transcript |
+| voice_activity_ms | Time classified as active speech within accepted Silero regions, rounded to milliseconds |
+| total_duration_ms | Input audio from the preceding turn boundary to this endpoint, or the supplied clip duration for a single utterance |
+| silence_ms | Total duration minus detected speech, including non-speech noise and waiting audio |
+| speech_wpm | Recognized words times 60 divided by active speech seconds, rounded to whole words per minute |
+| average_speech_wpm | Sum of recognized words times 60000 divided by the sum of active milliseconds for accepted turns |
+
+The existing speech_ms field uses the same active duration. The ASR worker keeps a running average per call ID in memory for up to 128 calls, expiring after ten minutes without an accepted turn. Without a call ID the average covers the current stream. A standalone utterance has no prior history. Repeated packet sequences do not add a turn twice.
+
+For example, seven words in 2304 ms of speech give 182 WPM even with 1408 ms of additional silence. The endpoint detector still joins brief pauses for recognition. Inactive VAD frames within those regions do not count toward speed. Rates are null when no words or no active speech are available. Very short answers can give unstable rates. The pause controller retains its separate reliability checks before learning a pace. VAD estimates can include noise mistaken for speech.

@@ -110,7 +110,18 @@ class TurnModel(LiveModel):
         scores = self.turn_vad(padded)
         if audit is not None:
             audit.probability = round(float(scores[(len(audio)-1)//VAD_FRAME]), 4)
-        return turn_speech_regions(scores, len(audio))
+        regions = turn_speech_regions(scores, len(audio))
+        if getattr(type(self), "measure_activity", False):
+            # Preserve the endpoint regions, including their short internal gaps.
+            for r in regions:
+                threshold = .065 if r.get("tentative") else .16
+                first = r["start"] // VAD_FRAME
+                stop = (r["end"] + VAD_FRAME - 1) // VAD_FRAME
+                gaps = np.flatnonzero(scores[first:stop] < threshold)
+                if gaps.size:
+                    r["inactive"] = tuple(((first + int(i)) * VAD_FRAME,
+                                           (first + int(i) + 1) * VAD_FRAME) for i in gaps)
+        return regions
 
     def same_pause(self, pcm, speech_end):
         # Verify a cached pause on Silero's original sample grid. Match the
@@ -311,6 +322,13 @@ class TurnStream(Stream):
         self.expecting_short = expecting_short or context == "confirmation"
         self.minimum_pause = min(QUICK_END_MS, BN_QUICK_MS, 550 if self.expecting_short else 1000,
                                  target_ms or CONTEXT_MS.get(context, 1000))
+
+    def pace_duration(self, regions, samples):
+        return self.measured_speech * 20 + samples // 16
+
+    def turn_speed(self, transcript, end):
+        duration = self.measured_speech * 20
+        return {"speech_ms": duration, "speech_wpm": pace_wpm(len(transcript.split()), duration)}
 
     def measure_speech(self, pcm, regions, end):
         """Count clipped or digitally dropped blocks only inside accepted VAD regions."""
@@ -613,7 +631,7 @@ class TurnStream(Stream):
                     and not regions[-1].get("tentative") and (speech_samples <= RATE or gaps)):
                 sound = held_sound(pcm[regions[-1]["start"]:regions[-1]["end"]])
             self.pause_policy = self.pace.policy(
-                self.pause_result[0], self.measured_speech * 20 + speech_samples // 16,
+                self.pause_result[0], self.pace_duration(regions, speech_samples),
                 gaps, wait, score, field=self.field, last_burst_ms=last_burst_ms, sound=sound)
             self.pause_policy = contextual_policy(self.pause_policy, self.pause_result[0],
                                                   self.endpoint_context, self.endpoint_target_ms,
@@ -635,6 +653,7 @@ class TurnStream(Stream):
                 self.discard_early_reading()
             self.pause_key = key
             self.pause_terms_prepared = prepare_terms
+        self.cached_regions = [dict(r) for r in regions]
         return self.pause_rows
 
     def endpoint_evidence(self, end, speech_end):
@@ -1108,6 +1127,9 @@ class TurnStream(Stream):
         # Give VAD 32 of its 512-sample frames as context for the tail.
         prior = np.frombuffer(self.lead, dtype="<i2")[-32*512:]
         regions = self.model.speech_regions(np.concatenate((prior, pcm)), **options)
+        for r in regions:
+            if "inactive" in r:
+                r["inactive"] = tuple((a-len(prior), b-len(prior)) for a, b in r["inactive"])
         return [{**r, "start": max(0, r["start"]-len(prior)), "end": r["end"]-len(prior)}
                 for r in regions if r["end"] > len(prior)]
 
@@ -1172,7 +1194,7 @@ class TurnStream(Stream):
                 source = self.source_pcm[:len(pcm)] if self.caller_audio else pcm
                 if self.pause_key and (not np.any(source[self.pause_key[-1][1]:]) or (
                         not self.pause_key[-1][2] and self.model.same_pause(source, self.pause_key[-1][1]))):
-                    regions = [{"start": start, "end": end, "tentative": weak} for start, end, weak in self.pause_key]
+                    regions = self.cached_regions
                 else:
                     regions = self.speech_regions(source)
                 # Submit the speaker job before preparing CTC words for a
@@ -1347,13 +1369,14 @@ class TurnStream(Stream):
                         if self.senior_events:
                             self.senior_events.stage_senior(self.turn_id, self.senior_probe, self.senior_probe_start)
                         transcript = " ".join(r["text"] for r in selected)
-                        rate = pace_wpm(len(transcript.split()), self.measured_speech * 20)
+                        speed = self.turn_speed(transcript, self.base+n)
+                        rate = pace_wpm(len(transcript.split()), speed["speech_ms"])
                         if (not weak_only and (not speaker or speaker.get("voice_match"))
                                 and not getattr(self.speaker_guard, "during_playback", False)):
                             self.pace.learn(rate, [(b["start"] - a["end"]) // 16
                                                   for a, b in zip(observed, observed[1:])])
                         turns.append({**decision, "id": self.turn_id,
-                                      "speech_wpm": rate,
+                                      **speed,
                                       "pause_policy": self.pause_policy if reason == "pause" else None,
                                       "decoders": list(dict.fromkeys(r.get("decoder", "unknown") for r in selected)),
                                       "transcript": transcript, "roman_bangla": join_roman_bangla(selected),
@@ -1362,7 +1385,6 @@ class TurnStream(Stream):
                                       "name_corrections": [], "doctor_matches": [],
                                       "context_terms": list(dict.fromkeys(
                                           term for row in selected for term in row.get("context_terms", []))),
-                                      "speech_ms": self.measured_speech * 20,
                                       "unreliable_speech_pct": round(100*self.damaged_speech/self.measured_speech, 1)
                                       if self.measured_speech else None,
                                       "last_speech_s": previous/RATE if previous is not None else None,
@@ -1415,7 +1437,7 @@ class TurnStream(Stream):
                         # A capacity rollover can land on the last syllable.
                         # Keep text cues even without enough tail for an audio score.
                         wait = endpoint_pause_ms(selected, field=self.field, expecting_short=self.expecting_short)
-                        self.held_policy = self.pace.policy(selected, self.measured_speech * 20,
+                        self.held_policy = self.pace.policy(selected, self.pace_duration([], 0),
                                                              [], wait, None, field=self.field)
                         self.held_policy = contextual_policy(self.held_policy, selected, self.endpoint_context,
                                                              self.endpoint_target_ms, field=self.field)

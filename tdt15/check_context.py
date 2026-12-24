@@ -27,6 +27,19 @@ class ContextTest(unittest.TestCase):
         )
         self.assertEqual(roster_spacing("শঙ্কর আসবেন"), "শঙ্কর আসবেন")
 
+    def test_stream_pace_preserves_partial_blocks_and_ignores_gaps(self):
+        from .adapter import Stream15
+        from test_speaking_pace import model, audio, phrases
+
+        for gap in (80, 320):
+            stream = Stream15(model(0.98))
+            phrases(stream, "please change", "please change the date")
+            stream.feed(audio(-200, 691, -gap, 809, -200))
+            (turn,) = stream.feed(audio(-1500), final=True)["turns"]
+            self.assertEqual(turn["voice_activity_ms"], 1500)
+            self.assertEqual(turn["speech_wpm"], 160)
+            self.assertEqual(turn["silence_ms"], turn["total_duration_ms"] - 1500)
+
     def test_57(self):
         d = OpenDecoder()
         z = np.zeros((15, 1))

@@ -11,6 +11,7 @@ from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 
 from playback.raw_ctc import combine_raw_ctc
+from tdt15.pace import speed_fields
 from playback.roman_bangla import join_roman_bangla
 
 LANGUAGES = {"bn", "hi", "en"}
@@ -297,6 +298,7 @@ class AsrEvents:
             "playback_echo_detected": None,
             "context_terms": terms,
             "silence": turn.get("silence"),
+            **speed_fields(turn),
             "end_of_turn": self.endpoint_info(turn),
             "accepted": True, "decoders": turn.get("decoders", []),
             **({"speaker": turn["speaker"]} if "speaker" in turn else {}),

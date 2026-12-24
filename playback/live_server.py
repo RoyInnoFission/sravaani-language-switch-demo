@@ -58,6 +58,7 @@ class Engine:
 
     def dialogue(self, owner, seq, payload):
         from playback.reply_preference import ReplyPreference
+        from tdt15.pace import speed_fields
         from playback.turn_routing import decide
 
         if not isinstance(payload, dict):
@@ -77,6 +78,7 @@ class Engine:
                 _, supplied = self.receipts.pop(token)
         route = decide([{"text": text}])
         if supplied:
+            route.update(speed_fields(supplied))
             # A text-only recount cannot undo a duration or audio veto.
             if supplied.get("decisive") is False:
                 route["decisive"] = False

@@ -10,6 +10,7 @@ from collections import Counter
 from playback.turn_routing import TurnModel, TurnStream, smart_turn
 from playback.switch_evidence import word_languages
 from .speech_router import Recognizer, PROFILES
+from .pace import PaceTotals, active_samples, metrics
 
 
 @lru_cache(1)
@@ -21,6 +22,8 @@ class Stream15(TurnStream):
     def __init__(self, model, *args, **kwargs):
         super().__init__(model, *args, **kwargs)
         self.last_crop = None
+        self.active_count = 0
+        self.totals = PaceTotals()
         self.caption = None  # TDT draft handled by the dedicated preview stream
 
     def candidates(self, pcm, regions, final):
@@ -75,9 +78,24 @@ class Stream15(TurnStream):
     def final_reading(self, pcm, regions, rows, decision, reason):
         return rows, decision
 
-    def advance(self, *args, **kwargs):
+    def measure_speech(self, pcm, regions, end):
+        super().measure_speech(pcm, regions, end)
+        self.active_count += active_samples(regions, end)
+
+    def pace_duration(self, regions, samples):
+        end = regions[-1]["end"] if regions else 0
+        return round((self.active_count + active_samples(regions, end)) / 16)
+
+    def turn_speed(self, transcript, end):
+        result = metrics(transcript, self.active_count, end - self.silence_window_start)
+        self.totals.add(result)
+        return result
+
+    def advance(self, n, disposition="no_vad"):
+        if disposition not in ("pending_turn", "no_vad"):
+            self.active_count = 0
         self.last_crop = None
-        super().advance(*args, **kwargs)
+        super().advance(n, disposition)
 
     def feed(self, *args, **kwargs):
         r = super().feed(*args, **kwargs)
@@ -95,6 +113,7 @@ def timing():
 class Model15(TurnModel):
     model_label = "SraVaani-1.5-INT8-TDT"
     stream_class = Stream15
+    measure_activity = True
     bengali_precision = None
     languages = ("bn", "hi", "en")
 
@@ -126,14 +145,20 @@ class Model15(TurnModel):
         started = time.monotonic()
         raw = np.frombuffer(pcm, "<i2")
         x = raw.astype("float32") / 32768
+        regions = self.speech_regions(raw)
+        active = active_samples(regions, len(raw))
         if field == "number":
             r = self.reader.decode(x, language, "number")
             return dict(
-                r, spans=[], language_mode="isolated_number", audio_ms=len(pcm) / 32
+                r,
+                spans=[],
+                language_mode="isolated_number",
+                audio_ms=len(pcm) / 32,
+                **metrics(r["text"], active, len(raw)),
             )
         text = ""
         spans = []
-        if self.speech_regions(raw):
+        if regions:
             mask = language if language != "auto" else "trilingual"
             text = self.reader.open.decode(self.reader.encoder(x), mask)
             if text and not field:
@@ -148,6 +173,7 @@ class Model15(TurnModel):
                 ]
         return dict(
             text=text,
+            **metrics(text, active, len(raw)),
             language=language,
             spans=spans,
             audio_ms=len(pcm) / 32,

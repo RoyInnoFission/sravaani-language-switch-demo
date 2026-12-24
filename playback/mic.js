@@ -534,6 +534,12 @@
       if (classic && !turn.receipt) fact(facts, "Final decoder reading", turn.transcript,
         "If the final reading loses much of the phrase, an earlier reading can remain visible above.");
       fact(facts, "Language breakdown", describe(turn), "A word can be counted under a different language from the one shown for the whole turn.");
+      if (turn.voice_activity_ms != null) {
+        fact(facts, "Voice activity", (turn.voice_activity_ms / 1000).toFixed(2) + " s",
+          (turn.silence_ms / 1000).toFixed(2) + " s without detected speech in this turn.");
+        if (turn.average_speech_wpm) fact(facts, "Conversation average", turn.average_speech_wpm + " words/min",
+          "Total recognized words divided by total speaking time.");
+      }
       if (turn.speech_wpm) fact(facts, "Speaking pace", "About " + turn.speech_wpm + " words/min", "Based on recognized words and time spent speaking.");
       if (turn.pause_policy) fact(facts, "Pause before closing", (turn.pause_policy.wait_ms / 1000).toFixed(2) + " s", "How long the model waited after speech stopped.");
       if (turn.roman_bangla) fact(facts, "Bengali in Latin letters", turn.roman_bangla, "How the Bengali sounds, written using English letters.");

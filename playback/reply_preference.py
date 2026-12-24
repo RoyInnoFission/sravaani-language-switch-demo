@@ -57,6 +57,7 @@ class ReplyPreference:
 
     def language_mix(self, evidence, reply_language):
         """Project the source request's ASR evidence once, after any clarification."""
+        from tdt15.pace import speed_fields
         previous = self.detected_language
         if evidence["decisive"]:
             self.detected_language = evidence["language"]
@@ -65,6 +66,7 @@ class ReplyPreference:
         return {
             "reply_language": reply_language,
             "total_words": evidence["words"],
+            **speed_fields(evidence),
             "word_counts": evidence["counts"],
             "word_percent": evidence["percent"],
             **{k: evidence[k] for k in ("leader", "score_pct", "threshold_pct", "decisive", "switch_reason")},
