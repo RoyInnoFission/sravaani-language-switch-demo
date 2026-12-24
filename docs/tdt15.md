@@ -34,3 +34,11 @@ python -m tdt15.check_runtime
 ```
 
 The first command runs without model downloads. The second checks candidate coverage using controlled scores and requires 1.5 weights. The last exercises the provisioned microphone and worker using silence. These checks cannot measure speech accuracy. Before rollout evaluate real consenting speakers, code switches, wrong numbers, overlapping voices, rejected turns and latency on the intended hardware. Do not rely on a single reading for a sensitive value.
+
+## Name and number vocabulary
+
+Speech mode loads the UTF-8 phrase lists in tdt15/names-and-numbers.txt and tdt15/additional-terms.txt. Restart the worker after changing them. A matching prefix gives likely continuations a small score bonus. Final transcripts also use the spelling and spacing of complete, uniquely matching names from tdt15/roster.csv. Partial names are left alone.
+
+For short number-like speech, a phonetic match can trigger another check against the same encoder frames. A correction requires a strong and unambiguous number score. Ordinary sentences do not undergo a global search and replace. Timed captions keep their original token offsets and may differ from the final result. One number mode keeps its existing multilingual verification.
+
+To rebuild the combined list and numbers-0-100.txt, run python -m tdt15.build_context with the path to the original one-phrase-per-line names file. After preparing the 1.5 model, run python -m unittest tdt15.check_context tdt15.check_numbers to verify the vocabulary and number checks.

@@ -1,0 +1,913 @@
+zero
+जीरो
+0
+শূন্য
+শুন্য
+জিরো
+০
+शून्य
+ज़ीरो
+शुन्य
+०
+one
+वन
+1
+এক
+১
+एक
+१
+two
+टू
+2
+দুই
+২
+दो
+२
+three
+थ्री
+3
+তিন
+৩
+तीन
+३
+four
+फोर
+4
+চার
+৪
+चार
+४
+five
+फाइव
+5
+পাঁচ
+৫
+पाँच
+पांच
+५
+six
+सिक्स
+6
+ছয়
+ছয়
+৬
+छह
+छः
+छे
+६
+seven
+सेवन
+7
+সাত
+৭
+सात
+७
+eight
+एट
+8
+আট
+৮
+आठ
+८
+nine
+नाइन
+9
+নয়
+নয়
+৯
+नौ
+९
+ten
+टेन
+10
+দশ
+১০
+दस
+१०
+eleven
+इलेवन
+11
+এগারো
+এগার
+১১
+ग्यारह
+११
+twelve
+ट्वेल्व
+12
+বারো
+বার
+১২
+बारह
+१२
+thirteen
+थर्टीन
+13
+তেরো
+তের
+১৩
+तेरह
+१३
+fourteen
+फोर्टीन
+14
+চোদ্দো
+চৌদ্দ
+চোদ্দ
+চৌদ্দো
+১৪
+चौदह
+१४
+fifteen
+फिफ्टीन
+15
+পনেরো
+পনের
+১৫
+पंद्रह
+पन्द्रह
+१५
+sixteen
+सिक्सटीन
+16
+ষোলো
+ষোল
+১৬
+सोलह
+१६
+seventeen
+सेवेंटीन
+17
+সতেরো
+সতের
+১৭
+सत्रह
+१७
+eighteen
+एटीन
+18
+আঠারো
+আঠার
+আঠেরো
+১৮
+अठारह
+१८
+nineteen
+नाइनटीन
+19
+উনিশ
+ঊনিশ
+১৯
+उन्नीस
+१९
+twenty
+ट्वेंटी
+20
+কুড়ি
+বিশ
+২০
+बीस
+२०
+twenty one
+ट्वेंटी वन
+twenty-one
+twentyone
+21
+একুশ
+২১
+इक्कीस
+२१
+twenty two
+ट्वेंटी टू
+twenty-two
+twentytwo
+22
+বাইশ
+২২
+बाईस
+२२
+twenty three
+ट्वेंटी थ्री
+twenty-three
+twentythree
+23
+তেইশ
+২৩
+तेईस
+२३
+twenty four
+ट्वेंटी फोर
+twenty-four
+twentyfour
+24
+চব্বিশ
+২৪
+चौबीस
+२४
+twenty five
+ट्वेंटी फाइव
+twenty-five
+twentyfive
+25
+পঁচিশ
+২৫
+पच्चीस
+२५
+twenty six
+ट्वेंटी सिक्स
+twenty-six
+twentysix
+26
+ছাব্বিশ
+২৬
+छब्बीस
+२६
+twenty seven
+ट्वेंटी सेवन
+twenty-seven
+twentyseven
+27
+সাতাশ
+২৭
+सत्ताईस
+२७
+twenty eight
+ट्वेंटी एट
+twenty-eight
+twentyeight
+28
+আঠাশ
+২৮
+अट्ठाईस
+अठ्ठाईस
+२८
+twenty nine
+ट्वेंटी नाइन
+twenty-nine
+twentynine
+29
+ঊনত্রিশ
+উনত্রিশ
+২৯
+उनतीस
+२९
+thirty
+थर्टी
+30
+ত্রিশ
+৩০
+तीस
+३०
+thirty one
+थर्टी वन
+thirty-one
+thirtyone
+31
+একত্রিশ
+৩১
+इकतीस
+३१
+thirty two
+थर्टी टू
+thirty-two
+thirtytwo
+32
+বত্রিশ
+৩২
+बत्तीस
+३२
+thirty three
+थर्टी थ्री
+thirty-three
+thirtythree
+33
+তেত্রিশ
+৩৩
+तैंतीस
+३३
+thirty four
+थर्टी फोर
+thirty-four
+thirtyfour
+34
+চৌত্রিশ
+৩৪
+चौंतीस
+३४
+thirty five
+थर्टी फाइव
+thirty-five
+thirtyfive
+35
+পঁয়ত্রিশ
+পঁয়ত্রিশ
+৩৫
+पैंतीस
+३५
+thirty six
+थर्टी सिक्स
+thirty-six
+thirtysix
+36
+ছত্রিশ
+৩৬
+छत्तीस
+३६
+thirty seven
+थर्टी सेवन
+thirty-seven
+thirtyseven
+37
+সাঁইত্রিশ
+সাইত্রিশ
+৩৭
+सैंतीस
+३७
+thirty eight
+थर्टी एट
+thirty-eight
+thirtyeight
+38
+আটত্রিশ
+৩৮
+अड़तीस
+अडतीस
+३८
+thirty nine
+थर्टी नाइन
+thirty-nine
+thirtynine
+39
+ঊনচল্লিশ
+উনচল্লিশ
+৩৯
+उनतालीस
+३९
+forty
+फोर्टी
+40
+চল্লিশ
+৪০
+चालीस
+४०
+forty one
+फोर्टी वन
+forty-one
+fortyone
+41
+একচল্লিশ
+৪১
+इकतालीस
+४१
+forty two
+फोर्टी टू
+forty-two
+fortytwo
+42
+বিয়াল্লিশ
+বিয়াল্লিশ
+৪২
+बयालीस
+बयालिस
+४२
+forty three
+फोर्टी थ्री
+forty-three
+fortythree
+43
+তেতাল্লিশ
+৪৩
+तैंतालीस
+४३
+forty four
+फोर्टी फोर
+forty-four
+fortyfour
+44
+চুয়াল্লিশ
+৪৪
+चवालीस
+४४
+forty five
+फोर्टी फाइव
+forty-five
+fortyfive
+45
+পঁয়তাল্লিশ
+৪৫
+पैंतालीस
+पैंतालिस
+४५
+forty six
+फोर्टी सिक्स
+forty-six
+fortysix
+46
+ছেচল্লিশ
+৪৬
+छियालीस
+छियालिस
+४६
+forty seven
+फोर्टी सेवन
+forty-seven
+fortyseven
+47
+সাতচল্লিশ
+৪৭
+सैंतालीस
+सैंतालिस
+४७
+forty eight
+फोर्टी एट
+forty-eight
+fortyeight
+48
+আটচল্লিশ
+৪৮
+अड़तालीस
+अडतालीस
+४८
+forty nine
+फोर्टी नाइन
+forty-nine
+fortynine
+49
+ঊনপঞ্চাশ
+উনপঞ্চাশ
+৪৯
+उनचास
+४९
+fifty
+फिफ्टी
+50
+পঞ্চাশ
+৫০
+पचास
+५०
+fifty one
+फिफ्टी वन
+fifty-one
+fiftyone
+51
+একান্ন
+৫১
+इक्यावन
+इक्कावन
+५१
+fifty two
+फिफ्टी टू
+fifty-two
+fiftytwo
+52
+বাহান্ন
+৫২
+बावन
+५२
+fifty three
+फिफ्टी थ्री
+fifty-three
+fiftythree
+53
+তিপ্পান্ন
+তেপ্পান্ন
+৫৩
+तिरपन
+५३
+fifty four
+फिफ्टी फोर
+fifty-four
+fiftyfour
+54
+চুয়ান্ন
+৫৪
+चौवन
+५४
+fifty five
+फिफ्टी फाइव
+fifty-five
+fiftyfive
+55
+পঞ্চান্ন
+৫৫
+पचपन
+५५
+fifty six
+फिफ्टी सिक्स
+fifty-six
+fiftysix
+56
+ছাপ্পান্ন
+৫৬
+छप्पन
+५६
+fifty seven
+फिफ्टी सेवन
+fifty-seven
+fiftyseven
+57
+সাতান্ন
+সাতান্নো
+সাতান্না
+সাতানন
+৫৭
+सत्तावन
+सत्तावन्न
+सतावन
+५७
+fifty eight
+फिफ्टी एट
+fifty-eight
+fiftyeight
+58
+আটান্ন
+৫৮
+अट्ठावन
+५८
+fifty nine
+फिफ्टी नाइन
+fifty-nine
+fiftynine
+59
+ঊনষাট
+উনষাট
+৫৯
+उनसठ
+५९
+sixty
+सिक्सटी
+60
+ষাট
+৬০
+साठ
+६०
+sixty one
+सिक्सटी वन
+sixty-one
+sixtyone
+61
+একষট্টি
+৬১
+इकसठ
+६१
+sixty two
+सिक्सटी टू
+sixty-two
+sixtytwo
+62
+বাষট্টি
+৬২
+बासठ
+६२
+sixty three
+सिक्सटी थ्री
+sixty-three
+sixtythree
+63
+তেষট্টি
+৬৩
+तिरसठ
+६३
+sixty four
+सिक्सटी फोर
+sixty-four
+sixtyfour
+64
+চৌষট্টি
+৬৪
+चौंसठ
+६४
+sixty five
+सिक्सटी फाइव
+sixty-five
+sixtyfive
+65
+পঁয়ষট্টি
+৬৫
+पैंसठ
+६५
+sixty six
+सिक्सटी सिक्स
+sixty-six
+sixtysix
+66
+ছেষট্টি
+৬৬
+छियासठ
+६६
+sixty seven
+सिक्सटी सेवन
+sixty-seven
+sixtyseven
+67
+সাতষট্টি
+৬৭
+सड़सठ
+सडसठ
+६७
+sixty eight
+सिक्सटी एट
+sixty-eight
+sixtyeight
+68
+আটষট্টি
+৬৮
+अड़सठ
+अडसठ
+६८
+sixty nine
+सिक्सटी नाइन
+sixty-nine
+sixtynine
+69
+ঊনসত্তর
+উনসত্তর
+৬৯
+उनहत्तर
+६९
+seventy
+सेवेंटी
+70
+সত্তর
+৭০
+सत्तर
+७०
+seventy one
+सेवेंटी वन
+seventy-one
+seventyone
+71
+একাত্তর
+৭১
+इकहत्तर
+७१
+seventy two
+सेवेंटी टू
+seventy-two
+seventytwo
+72
+বাহাত্তর
+৭২
+बहत्तर
+७२
+seventy three
+सेवेंटी थ्री
+seventy-three
+seventythree
+73
+তিয়াত্তর
+তিয়াত্তর
+৭৩
+तिहत्तर
+७३
+seventy four
+सेवेंटी फोर
+seventy-four
+seventyfour
+74
+চুয়াত্তর
+৭৪
+चौहत्तर
+७४
+seventy five
+सेवेंटी फाइव
+seventy-five
+seventyfive
+75
+পঁচাত্তর
+৭৫
+पचहत्तर
+७५
+seventy six
+सेवेंटी सिक्स
+seventy-six
+seventysix
+76
+ছিয়াত্তর
+৭৬
+छिहत्तर
+७६
+seventy seven
+सेवेंटी सेवन
+seventy-seven
+seventyseven
+77
+সাতাত্তর
+৭৭
+सतहत्तर
+७७
+seventy eight
+सेवेंटी एट
+seventy-eight
+seventyeight
+78
+আটাত্তর
+৭৮
+अठहत्तर
+७८
+seventy nine
+सेवेंटी नाइन
+seventy-nine
+seventynine
+79
+ঊনআশি
+উনাশি
+ঊনাশি
+উনআশি
+৭৯
+उन्नासी
+७९
+eighty
+एटी
+80
+আশি
+৮০
+अस्सी
+८०
+eighty one
+एटी वन
+eighty-one
+eightyone
+81
+একাশি
+৮১
+इक्यासी
+८१
+eighty two
+एटी टू
+eighty-two
+eightytwo
+82
+বিরাশি
+৮২
+बयासी
+८२
+eighty three
+एटी थ्री
+eighty-three
+eightythree
+83
+তিরাশি
+৮৩
+तिरासी
+८३
+eighty four
+एटी फोर
+eighty-four
+eightyfour
+84
+চুরাশি
+৮৪
+चौरासी
+८४
+eighty five
+एटी फाइव
+eighty-five
+eightyfive
+85
+পঁচাশি
+৮৫
+पचासी
+८५
+eighty six
+एटी सिक्स
+eighty-six
+eightysix
+86
+ছিয়াশি
+৮৬
+छियासी
+८६
+eighty seven
+एटी सेवन
+eighty-seven
+eightyseven
+87
+সাতাশি
+৮৭
+सत्तासी
+८७
+eighty eight
+एटी एट
+eighty-eight
+eightyeight
+88
+আটাশি
+অষ্টআশি
+৮৮
+अट्ठासी
+८८
+eighty nine
+एटी नाइन
+eighty-nine
+eightynine
+89
+ঊননব্বই
+উননব্বই
+৮৯
+नवासी
+८९
+ninety
+नाइंटी
+90
+নব্বই
+৯০
+नब्बे
+९०
+ninety one
+नाइंटी वन
+ninety-one
+ninetyone
+91
+একানব্বই
+৯১
+इक्यानवे
+९१
+ninety two
+नाइंटी टू
+ninety-two
+ninetytwo
+92
+বিরানব্বই
+৯২
+बानवे
+९२
+ninety three
+नाइंटी थ्री
+ninety-three
+ninetythree
+93
+তিরানব্বই
+৯৩
+तिरानवे
+९३
+ninety four
+नाइंटी फोर
+ninety-four
+ninetyfour
+94
+চুরানব্বই
+৯৪
+चौरानवे
+९४
+ninety five
+नाइंटी फाइव
+ninety-five
+ninetyfive
+95
+পঁচানব্বই
+৯৫
+पचानवे
+९५
+ninety six
+नाइंटी सिक्स
+ninety-six
+ninetysix
+96
+ছিয়ানব্বই
+৯৬
+छियानवे
+९६
+ninety seven
+नाइंटी सेवन
+ninety-seven
+ninetyseven
+97
+সাতানব্বই
+৯৭
+सत्तानवे
+९७
+ninety eight
+नाइंटी एट
+ninety-eight
+ninetyeight
+98
+আটানব্বই
+৯৮
+अट्ठानवे
+९८
+ninety nine
+नाइंटी नाइन
+ninety-nine
+ninetynine
+99
+নিরানব্বই
+৯৯
+निन्यानवे
+९९
+one hundred
+a hundred
+hundred
+वन हंड्रेड
+वन हन्ड्रेड
+100
+একশো
+একশ
+একশত
+এক শো
+এক শত
+১০০
+एक सौ
+सौ
+एकसौ
+१००
