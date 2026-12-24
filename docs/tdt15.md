@@ -59,3 +59,15 @@ Final turns expose the following fields in the worker JSON, ASR metadata and mic
 The existing speech_ms field uses the same active duration. The ASR worker keeps a running average per call ID in memory for up to 128 calls, expiring after ten minutes without an accepted turn. Without a call ID the average covers the current stream. A standalone utterance has no prior history. Repeated packet sequences do not add a turn twice.
 
 For example, seven words in 2304 ms of speech give 182 WPM even with 1408 ms of additional silence. The endpoint detector still joins brief pauses for recognition. Inactive VAD frames within those regions do not count toward speed. Rates are null when no words or no active speech are available. Very short answers can give unstable rates. The pause controller retains its separate reliability checks before learning a pace. VAD estimates can include noise mistaken for speech.
+
+## Playback interruption signal
+
+Use the streaming worker with a stable caller ID and mark the packets captured while the assistant is speaking with during_playback=1. Clear it when playback ends. The live microphone uses X-During-Playback. Unguarded or unverified input cannot interrupt playback. Adaptive mode requires an aligned playback reference for echo control, supplied through the existing render channel or playback-reference interface. The strict target-only mode continues to mute playback packets.
+
+The streaming response exposes an integer interruption. A new 1 means the playback controller should yield to the caller immediately. Handle it once for the current reply and deduplicate packet retries. A 0 means continue. Do not cancel merely because VAD, a transcript, or caller_match is present. The legacy verified_interruption boolean is retained on live triggers. A control signal does not authorize an action or publish a partial transcript.
+
+The accepted turn stores interruption for the final worker result, ASR event metadata, final transcription event and current_turn_asr in the microphone dialogue. The final flag is historical. Do not cancel a later reply because an earlier turn interrupted playback. Rejected turns have 0. For a capture with multiple turns, the final worker flag indicates whether any accepted turn interrupted. Inspect turns for individual decisions.
+
+A caller may start a normal request during playback without saying a stop command. The existing caller verification, echo, speech activity and interference checks must pass. Short requests can qualify at 160 ms of active speech, ordinary phrases at 480 ms and single longer answers at 640 ms. These are minimum evidence requirements, not guaranteed response times. The decoder and speaker verification may need more audio. Isolated acknowledgments such as hmm, okay, হুম and अच्छा जी do not qualify. The system cannot reliably distinguish a verified caller addressing someone nearby from a caller addressing the bot.
+
+Run python -m unittest test_interruption_signal test_conversation_timing for the control and timing checks.

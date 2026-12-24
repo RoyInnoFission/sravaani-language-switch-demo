@@ -12,6 +12,7 @@ from uuid import UUID
 
 from playback.raw_ctc import combine_raw_ctc
 from tdt15.pace import speed_fields
+from playback.interruption import signal_fields
 from playback.roman_bangla import join_roman_bangla
 
 LANGUAGES = {"bn", "hi", "en"}
@@ -207,9 +208,10 @@ class AsrEvents:
         pending = []
         for turn in turns:
             self.turn_id = turn["id"]
-            pending.append(("transcription", self.transcript(turn["transcript"], final=True,
-                                                              raw_ctc=turn.get("raw_ctc"),
-                                                              roman_bangla=turn.get("roman_bangla"))))
+            transcript = self.transcript(turn["transcript"], final=True, raw_ctc=turn.get("raw_ctc"),
+                                         roman_bangla=turn.get("roman_bangla"))
+            transcript.update(signal_fields(turn))
+            pending.append(("transcription", transcript))
             speed = ((self.processing_ms, self.input_audio_ms)
                      if len(turns) == 1 and not result.get("rejected_turns") else (None, None))
             pending.append(("asr_metadata", self.metadata(turn, *speed)))
@@ -221,7 +223,7 @@ class AsrEvents:
                                               "turn_id": drop["id"], "speaker": drop["speaker"],
                                               **self.speaker_route_payload(),
                                               "language_detection_enabled": result.get("language_detection_enabled", True),
-                                              "accepted": False, "end_of_turn": self.endpoint_info(drop)}))
+                                              "accepted": False, "interruption": 0, "end_of_turn": self.endpoint_info(drop)}))
         if rejected:
             self.turn_id = max(self.turn_id, rejected[-1]["id"] + 1)
             pending.sort(key=lambda event: event[1]["turn_id"])
@@ -299,6 +301,7 @@ class AsrEvents:
             "context_terms": terms,
             "silence": turn.get("silence"),
             **speed_fields(turn),
+            **signal_fields(turn),
             "end_of_turn": self.endpoint_info(turn),
             "accepted": True, "decoders": turn.get("decoders", []),
             **({"speaker": turn["speaker"]} if "speaker" in turn else {}),

@@ -49,10 +49,11 @@ def verified_output(result):
         if not all(speaker.get(k) for k in ("accepted", "reference_ready", "voice_match")):
             safe["turns"], safe["committed"] = [], []
             safe["rejected_turns"] = [*result.get("rejected_turns", []), {
-                "id": turn["id"], "speaker": {**speaker, "accepted": False},
+                "id": turn["id"], "interruption": 0, "speaker": {**speaker, "accepted": False},
                 "last_speech_s": turn["last_speech_s"], "endpoint_s": turn["endpoint_s"],
                 "reason": turn["reason"]}]
             safe.pop("verified_interruption", None)
+            safe["interruption"] = 0
             break
     if not safe["turns"]:
         safe["committed"] = []
@@ -70,6 +71,7 @@ def final_result(spans, turns, audio_bytes, started, *, detect_language=True):
                           if k.startswith("switch_") or k in ("language", "decisive")})
     return {"text": " ".join(s["text"] for s in spans), "language": route["language"],
             **speed_fields(route),
+            "interruption": int(any(t.get("interruption") == 1 for t in turns)),
             "turn_route": route, "turns": turns, "spans": spans,
             **({"speaker": route["speaker"]} if "speaker" in route else {}),
             "language_mode": "automatic_turn" if detect_language else "asr_only",
@@ -85,7 +87,7 @@ def transcribe(model, pcm, language, field=None):
     if field == "number" and (language == "auto" or not hasattr(type(model), "utterance")):
         raise ValueError("Select SraVaani 1.5 and a number language")
     if hasattr(type(model), "utterance") and (field or language != "auto"):
-        return model.utterance(pcm, language, field)
+        return {**model.utterance(pcm, language, field), "interruption": 0}
     if language == "auto" and field is None:
         stream = getattr(type(model), "stream_class", TurnStream)(model)
         result = stream.feed(pcm, final=True)
@@ -105,7 +107,7 @@ def transcribe(model, pcm, language, field=None):
     else:
         spans = Stream(model, language).feed(pcm, final=True)["committed"]
         text = " ".join(span["text"] for span in spans if span["text"])
-    return {"text": text, "language": language, "spans": spans,
+    return {"text": text, "language": language, "spans": spans, "interruption": 0,
             "language_mode": "native_phone_candidate" if field == "phone" else "acoustic_code_switch",
             "elapsed_ms": round((time.monotonic()-started)*1000), "audio_ms": len(pcm)/32}
 
@@ -398,9 +400,10 @@ class WorkerStreams:
             raise ValueError("Invalid stream sequence or size")
         if speaker is not None:
             s["events"].set_speaker_route({"1": True, "0": False, "unknown": None}[speaker], "device_route")
-        if self.strict or self.adaptive:
-            guard = s["stream"].speaker_guard
-            guard.during_playback = during_playback
+        if self.strict or self.adaptive or call:
+            guard = getattr(s["stream"], "speaker_guard", None)
+            if guard is not None:
+                guard.during_playback = during_playback
         if self.adaptive:
             from playback.render_echo import RenderEcho
             guard.identity.layout = channel_layout
@@ -452,7 +455,8 @@ class WorkerStreams:
             result = {"text": " ".join(span["text"] for span in s["spans"]+r["partial"]),
                       "live_route": r["live_route"] or (s["turns"][-1] if s["turns"] else None),
                       "endpointing": "speech_pause", "samples_to_endpoint": r.get("samples_to_endpoint")}
-            if r.get("verified_interruption") and not s["turns"] and not s["rejected"]:
+            result["interruption"] = int(r.get("interruption") == 1)
+            if result["interruption"]:
                 result["verified_interruption"] = True
             if s["turns"] and r["live_route"] is None:
                 # Everything through this packet has been checked by the ASR.
@@ -466,6 +470,7 @@ class WorkerStreams:
                 rejected = s["rejected"][0]
                 result.update(last_speech_s=rejected["last_speech_s"], endpoint_s=rejected["endpoint_s"],
                               endpoint_result={"text": "", "elapsed_ms": round(s["ms"]), "speech_detected": False,
+                                               "interruption": 0,
                                                "speaker": rejected["speaker"]})
         result["silence"] = r["silence"]
         result["language_detection_enabled"] = r["language_detection_enabled"]

@@ -534,6 +534,8 @@
       if (classic && !turn.receipt) fact(facts, "Final decoder reading", turn.transcript,
         "If the final reading loses much of the phrase, an earlier reading can remain visible above.");
       fact(facts, "Language breakdown", describe(turn), "A word can be counted under a different language from the one shown for the whole turn.");
+      if (turn.interruption != null) fact(facts, "Interruption", String(turn.interruption),
+        "1 means verified caller speech interrupted a playing reply.");
       if (turn.voice_activity_ms != null) {
         fact(facts, "Voice activity", (turn.voice_activity_ms / 1000).toFixed(2) + " s",
           (turn.silence_ms / 1000).toFixed(2) + " s without detected speech in this turn.");
@@ -907,8 +909,7 @@
         }
         const result = await request(s,final ? "finish" : "audio",pcm?.buffer);
         if (s !== current) return;
-        if (s.conversation && (result.verified_interruption ||
-            (s.packetDuringPlayback && result.turns?.some(t => t.speaker?.status === "caller_match")))) {
+        if (s.conversation && s.packetDuringPlayback && result.interruption === 1) {
           window.speechSynthesis?.cancel();
         }
         if (result.retention) showLedger(s,result);

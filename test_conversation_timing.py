@@ -189,6 +189,7 @@ class ConversationTiming(unittest.TestCase):
                                          ("হুম হুম", True, False), ("please stop", False, False)]:
             guard = Mock(during_playback=True, detect_changes=False)
             guard.verified_interruption.return_value = verified
+            guard.interference.return_value = None
             stream = self.stream(text, speaker_guard=guard)
             result = stream.feed(audio(1200))
             self.assertEqual(result.get("verified_interruption", False), expected)

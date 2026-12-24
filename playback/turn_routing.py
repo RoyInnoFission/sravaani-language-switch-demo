@@ -22,6 +22,8 @@ from playback import bengali, bengali_final
 from playback.turn_endpoint import CONTEXT_MS, contextual_policy, endpoint_pause_ms, shared_pause_ms
 from playback.speaking_pace import BN_QUICK_MS, QUICK_END_MS, SpeakingPace, held_sound, pace_wpm
 from playback import smart_turn
+from playback.interruption import caller_speech
+from tdt15.pace import active_samples
 from playback.caller_isolation import CallerIsolation
 
 CORE = 8 * HOP
@@ -294,6 +296,8 @@ class TurnStream(Stream):
         previous = getattr(self.identity, "turn_language", None)
         self.previous_turn_language = previous if detect_language and previous in LANGUAGES else None
         self.turn_id = 1
+        self.interrupted_turn = None
+        self.playback_start = None
         self.last_voice = None
         self.continued_until = 0
         self.heard_speech = False
@@ -1161,6 +1165,25 @@ class TurnStream(Stream):
             preview["display_language"] = preview["language"] if supported else prior or self.previous_turn_language
         return live
 
+    def interruption_candidate(self, rows, regions, source, end):
+        guard = self.speaker_guard
+        if (not guard or not guard.during_playback or self.playback_start is None
+                or not rows or not regions or self.interrupted_turn == self.turn_id):
+            return False
+        # Only count active speech acquired during this playback. A pending
+        # utterance before playback started must not stop the new reply.
+        first = self.playback_start - self.base
+        if regions[0]["start"] < first or all(r.get("tentative") for r in regions):
+            return False
+        text = " ".join(row["text"] for row in rows)
+        if not caller_speech(text, active_samples(regions, end)):
+            return False
+        if not guard.verified_interruption(self.turn_id):
+            return False
+        segment = source[regions[0]["start"]:min(end, regions[-1]["end"])]
+        # The real interference check returns a reason string or None.
+        return guard.interference(segment) is None
+
     def feed(self, data, final=False):
         started = perf_counter()
         packet_seconds = len(data) / (2 * RATE)
@@ -1169,6 +1192,11 @@ class TurnStream(Stream):
             self.audit.probability = None
         if getattr(self,"trace",None):
             self.trace.fallback = ""
+        if self.speaker_guard and self.speaker_guard.during_playback:
+            if self.playback_start is None:
+                self.playback_start = self.input_samples
+        else:
+            self.playback_start = None
         self.input_samples += len(data) // 2
         gate = getattr(self.speaker_guard, "gate", None)
         # Capture clock runs independently of delayed or masked decoder PCM.
@@ -1183,6 +1211,7 @@ class TurnStream(Stream):
         samples = np.frombuffer(data, dtype="<i2")
         self.pcm = np.concatenate((self.pcm, samples))
         committed, turns, partial, rejected = [], [], [], []
+        interrupt = False
         preview = None
         live = None
         samples_to_endpoint = None
@@ -1397,6 +1426,14 @@ class TurnStream(Stream):
                             if getattr(gate, "adaptive", False) is True:
                                 speaker["filtered_spans"] = gate.omissions(self.base, self.base+n)
                             turns[-1]["speaker"] = speaker
+                        # A playback stop can arrive before final silence. Keep
+                        # the accepted turn flag even after playback has stopped.
+                        verified = (speaker and speaker.get("accepted") and speaker.get("voice_match")
+                                    and speaker.get("reference_ready"))
+                        if verified and self.interruption_candidate(selected, observed, source, n):
+                            self.interrupted_turn = self.turn_id
+                            interrupt = True
+                        turns[-1]["interruption"] = int(bool(verified) and self.interrupted_turn == self.turn_id)
                         committed.extend(selected)
                         if decision.get("decisive"):
                             self.previous_turn_language = decision["language"]
@@ -1475,17 +1512,11 @@ class TurnStream(Stream):
                                                   fixed=fixed, language=language, segment_start=origin-self.base,
                                                   catching_up=self.preview_backlog >= .32)
                 break
-        interrupt = False
-        if (self.endpoint_context and self.speaker_guard and self.speaker_guard.during_playback
-                and partial and not final and not turns and not rejected):
-            # A caller match alone could be a cough or a backchannel. Expose
-            # just a control signal, never tentative words or a booking action.
-            words = {w.casefold().strip(".,!?।") for row in partial for w in row["text"].split()
-                     if any(c.isalpha() for c in w)}
-            words -= {"um", "uh", "hmm", "hm", "hello", "yes", "okay", "ok", "হুম", "হ্যাঁ", "আচ্ছা", "হ্যালো",
-                      "हाँ", "हां", "अच्छा", "हम्म", "जी"}
-            if len(words) >= 2 or words & {"stop", "wait", "থামুন", "দাঁড়ান", "रुकिए", "रुको"}:
-                interrupt = self.speaker_guard.verified_interruption(self.turn_id)
+        if (partial and not final and not turns and not rejected
+                and self.interruption_candidate(partial, observed, source, n)):
+            # Pulse once per turn. The final metadata retains the decision.
+            self.interrupted_turn = self.turn_id
+            interrupt = True
         if gate is not None and not getattr(gate, "adaptive", False) and getattr(self.speaker_guard, "enrollment_only", False) is True:
             partial, live, preview = [], None, None
         if self.detect_language and (partial or preview):
@@ -1494,6 +1525,8 @@ class TurnStream(Stream):
             # Local captions begin before the speaker decision. They stay out
             # of SSE and the accepted transcript until the turn is finalized.
             partial = []
+        for drop in rejected:
+            drop["interruption"] = 0
         for turn in turns + rejected:
             turn["processed_through_s"] = self.input_samples / RATE
         result = {"committed": committed, "partial": partial, "turns": turns, "live_route": live,
@@ -1514,6 +1547,7 @@ class TurnStream(Stream):
                                               and self.pause_policy["wait_ms"] > 1000)
             work = perf_counter() - started
             self.preview_backlog = min(1.5, max(0., self.preview_backlog + work - packet_seconds))
+        result["interruption"] = int(interrupt)
         if interrupt:
             result["verified_interruption"] = True
         if self.pause_policy and samples_to_endpoint and not self.speaker_guard:

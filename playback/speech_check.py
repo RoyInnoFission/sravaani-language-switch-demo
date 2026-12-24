@@ -480,6 +480,8 @@ class SpeakerGuard:
             return False
         self.collect()
         if self.gate and self.gate.adaptive:
+            if self.mixed_turn(self.evidence) or any(e[1] is not None and e[1] >= .18 for e in self.evidence):
+                return False
             return bool(getattr(self, "echo_controlled", False) and self.evidence
                         and all(self.gate.matches_caller(e[0], e[3]) for e in self.evidence))
         if not self.evidence or not self.corroborated(self.evidence):
