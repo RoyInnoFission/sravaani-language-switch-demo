@@ -1,0 +1,70 @@
+<!doctype html><html lang="bn-IN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>শব্দের গঠন · সন্ধি ও সমাস</title>
+<style>
+*{box-sizing:border-box}body{background:#f6f4ed;color:#183f39;margin:0;font:18px/1.65 system-ui,sans-serif}
+main{max-width:840px;margin:auto;padding:5vh 5%}small,footer{font-size:15px;color:#45645e}h1,h2,p{margin:.4em 0}h1{font: bold clamp(36px,7vw,60px)/1.2 serif}
+form,nav{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}input,button,select{color:inherit;font:inherit;border-radius:10px;border:1px solid #acbfb4;padding:9px 15px;background:white}input{flex:1;min-width:0;width:100%;font-size:21px}button{cursor:pointer}form button,button:hover{background:#11574b;color:white}article{background:white;padding:20px 24px;border-left:5px solid #227565;border-radius:5px 16px 16px 5px;margin:12px 0}b{color:#914616}summary{cursor:pointer;font-weight:bold}details,footer{border-top:1px solid #cad4ca;margin-top:28px;padding:16px 0}a{color:inherit}#list{max-height:310px;overflow:auto}#list button{padding:4px 11px;font-size:16px}label{display:block}select{max-width:100%}
+</style>
+<main><small>বাংলা ব্যাকরণ &nbsp; / &nbsp; ভারতীয় বাংলা</small>
+<h1>শব্দের গঠন</h1>
+<p>সন্ধিতে ধ্বনি কীভাবে বদলায়? সমাসে পদগুলির অর্থ কীভাবে মেলে?</p>
+<form id="lookup"><input id="query" aria-label="বাংলা শব্দ বা দুটি পদ" maxlength="96" value="বিদ্যালয়" placeholder="একটি শব্দ বা দুটি পদ" required><button>বিশ্লেষণ করুন</button></form>
+<nav id="quick" aria-label="উদাহরণ"></nav>
+<section aria-live="polite" id="out"></section>
+<details><summary>অর্থ থেকে সমাস চিনুন</summary>
+<label for="sense">ব্যাসবাক্যটির সঙ্গে কোনটি মেলে?</label><select id="sense"><option value="">একটি সম্পর্ক বাছুন</option></select><p id="hint"></p>
+<small>এটি অর্থ বোঝার সহায়িকা। শুধু বানান দেখে সমাস স্থির করা যায় না।</small></details>
+<details><summary id="count"></summary><select id="group" aria-label="উদাহরণ বাছুন"><option value="">সব বিভাগ</option></select><nav id="list"></nav></details>
+<footer>বিশ্লেষণ এই যন্ত্রেই হয়। কোনও শব্দ সার্ভারে পাঠানো হয় না।<br>
+পাঠসূত্র · <a href="https://www.wbnsou.ac.in/online_services/SLM_UGC_DEB/UG/SOH/HBG/1st%20Year/CC-BG-04.pdf#page=95">নেতাজি সুভাষ মুক্ত বিশ্ববিদ্যালয়</a> · <a href="https://doras.dcu.ie/20374/1/bncompound.pdf">বাংলা শব্দ বিভাজন গবেষণা</a>
+<div id="credit" hidden>শব্দতালিকা · <span id="size"></span>টি পৃথক লিখিত রূপ। Google, <a href="https://www.openslr.org/37/">OpenSLR 37 (bn-IN)</a> থেকে বাংলা শব্দ বেছে একই রূপ একবার রাখা হয়েছে। পরিবর্তিত তালিকার লাইসেন্স <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>। এই তালিকা ব্যাকরণের অভিধান নয়।</div>
+</footer></main>
+<script src="grammar.js"></script><script src="examples.js"></script>
+<script>
+const vocab=[]
+const g=createGrammar(examples,vocab), $=id=>document.getElementById(id)
+const relations={
+ 'দ্বন্দ্ব':['দুই পদই প্রধান, মাঝে ‘ও’ বসে','মা ও বাবা → মা-বাবা'],
+ 'তৎপুরুষ':['পরের পদ প্রধান, কারক বা সম্বন্ধ আছে','রাজার পুত্র → রাজপুত্র'],
+ 'কর্মধারয়':['একই বস্তুর পরিচয় বা গুণ বোঝায়','নীল যে পদ্ম → নীলপদ্ম'],
+ 'বহুব্রীহি':['দুই পদ মিলে অন্য কাউকে বা কিছুকে বোঝায়','দশ আনন যার → দশানন'],
+ 'দ্বিগু':['সংখ্যা দিয়ে সমাহার বোঝায়','তিনটি ফলের সমাহার → ত্রিফলা'],
+ 'অব্যয়ীভাব':['প্রথম অব্যয়ের অর্থ প্রধান','শক্তি অনুযায়ী → যথাশক্তি']
+}
+function add(parent,tag,text){const el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
+function analyse(){
+ const out=$('out'),r=g.analyse($('query').value)
+ out.replaceChildren()
+ if(r.error)return add(out,'p',r.error)
+ if(!r.readings.length)return add(out,'p','নির্ভরযোগ্য বিভাজন পাওয়া যায়নি। জানা থাকলে পদ দুটি + দিয়ে লিখুন।')
+ add(out,'b',r.status==='candidate'?'সম্ভাব্য রূপ · অর্থ ও প্রচলিত বানান যাচাই করুন':r.readings.length>1?'একাধিক অর্থ · প্রসঙ্গ অনুযায়ী বাছুন':'উদাহরণে পাওয়া গেছে')
+ for(const m of r.readings){
+   const card=add(out,'article','')
+   add(card,'h2',m.parts.join(' + ')+' → '+m.word)
+   add(card,'p',m.kind+' · '+m.rule)
+   if(m.type){
+     add(card,'b',m.type+' সমাস')
+     add(card,'p','ব্যাসবাক্য — '+m.meaning)
+     add(card,'small',relations[m.type][0])
+   }else add(card,'small','সমাসের ধরন নির্ধারিত হয়নি। অর্থ থেকে সমাস চেনার সহায়িকা দেখুন।')
+ }
+}
+function pick(parent,word){
+ add(parent,'button',word).onclick=()=>{$('query').value=word;analyse();$('query').focus()}
+}
+$('lookup').onsubmit=e=>{e.preventDefault();analyse()}
+for(const word of ['নীলকণ্ঠ','সৎ + জন','মনোযোগ','মা-বাবা','মহা + উৎসব'])pick($('quick'),word)
+for(const [k,v] of Object.entries(relations))add($('sense'),'option',v[0]).value=k
+$('sense').onchange=()=>{const k=$('sense').value;$('hint').textContent=k?k+' · '+relations[k][1]:''}
+const categories=[...Object.keys(relations),...new Set(examples.map(r=>g.join(...r.parts).kind))]
+for(const k of categories)add($('group'),'option',k).value=k
+function browse(){
+ const k=$('group').value
+ $('list').replaceChildren()
+ for(const word of new Set(examples.filter(r=>!k||r.type===k||g.join(...r.parts).kind===k).map(r=>r.word)))pick($('list'),word)
+}
+$('count').textContent='উদাহরণ দেখুন · '+new Set(examples.map(r=>r.word)).size.toLocaleString('bn-IN')+'টি শব্দ'
+$('group').onchange=browse
+$('credit').hidden=!vocab.length;$('size').textContent=vocab.length.toLocaleString('bn-IN')
+browse();analyse()
+</script></html>

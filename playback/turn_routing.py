@@ -1438,6 +1438,11 @@ class TurnStream(Stream):
                         # the accepted turn flag even after playback has stopped.
                         verified = (speaker and speaker.get("accepted") and speaker.get("voice_match")
                                     and speaker.get("reference_ready"))
+                        if (not speaker or verified) and not self.fixed and self.field in (None, "patient_name", "caller_name"):
+                            from playback.bengali_patient import review
+                            name = review(transcript, pcm[:n], self.model, field=self.field)
+                            if name:
+                                turns[-1]["bengali_name"] = name
                         if verified and self.interruption_candidate(selected, observed, source, n):
                             self.interrupted_turn = self.turn_id
                             interrupt = True

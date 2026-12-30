@@ -133,6 +133,11 @@ class ReplyPreference:
         if not all(speaker.get(k) for k in ("accepted", "voice_match", "reference_ready")):
             self.previous_cue = None
             return
+        name = turn.get("bengali_name") or {}
+        if name.get("clarify") and not self.pending and not self.offer:
+            self.previous_cue = None
+            turn["reply_decision"] = dict(action="clarify", language="bn", content=name["clarify"])
+            return
         current = self.last_reply_language or "en"
         action, content, lang, _ = self.accept(
             turn["transcript"], turn.copy(), current, guarded=True, verified=True,

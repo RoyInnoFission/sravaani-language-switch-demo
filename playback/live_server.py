@@ -116,6 +116,10 @@ class Engine:
                 text, route, session["language"], verified=verified,
                 guarded=verified or "id" in (supplied or {}),
                 recovered=(supplied or {}).get("recovered_command") if verified else None)
+            name = supplied.get("bengali_name") if verified else None
+            if name and name.get("clarify") and action == "answer" and content == text:
+                action, content, lang = "clarify", name["clarify"], "bn"
+                state.previous_cue = None
             preview = payload.get("preview_only") is True
             reply = None if preview and action == "answer" else content
             if action == "answer":
@@ -145,7 +149,8 @@ class Engine:
                 result["current_turn_asr"] = mix
             if verified:
                 session["turn_id"] = turn_id
-            session.update(state=state, language=lang, seq=seq, time=now, last=result)
+            session.update(state=state, language=session["language"] if action == "clarify" else lang,
+                           seq=seq, time=now, last=result)
             return result
 
     def clear(self):

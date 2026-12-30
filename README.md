@@ -2,13 +2,29 @@
 
 [Model licenses on main (PDF)](docs/SraVaani-license-report.pdf) · Reviewed 23 December 2026 at commit f015990.
 
-## SraVaani 1.5 · Bengali, Hindi and English
+## SraVaani 1.0 · Bengali, Hindi and English
 
-The classic microphone and telephone worker now support [SraVaani 1.5 INT8 TDT](https://huggingface.co/SumanthBolle/SraVaani-1.5-sherpa-onnx-int8).
-Run `python prepare_tdt15.py` after installing dependencies to select 1.5. Existing 1.0 installations can roll back.
-Use the microphone's **One number** setting for isolated numbers 1–100 in Bengali, Hindi or English.
+The classic microphone and telephone worker default to SraVaani 1.0.
+Provision the 1.0 files in the [microphone manifest](assets/microphone-models.json).
+An installed 1.5 directory alone no longer changes the default.
+To select 1.5 explicitly, follow the [optional TDT setup](docs/tdt15.md).
 
-[Setup, checks and rollback](docs/tdt15.md)
+### Bengali names
+
+For a caller's name, send `endpoint_field=patient_name` or `field=caller_name`
+to `/stream`. A clear Bengali introduction such as “আমার নাম সোমদীপ সেন”
+also triggers review on an ordinary final turn. For standalone 16 kHz mono
+PCM16, use `/transcribe?language=bn&field=patient_name` outside guarded mode.
+
+Read `bengali_name` on the final turn or standalone response. The original
+transcript stays intact. A stable reading includes `name`. When `status` is
+`clarify`, ask the supplied Bengali question before recording a name.
+Review uses at most two local replays for 0.2–5 seconds of audio.
+A different surname, uncertain vowel or uncertain word boundary can
+trigger clarification. Pronunciation matching never identifies a patient.
+
+Open the [offline Bengali grammar explorer](tools/bengali-grammar/index.html)
+to inspect Sandhi and Samasa examples. See [rules and limits](tools/bengali-grammar/README.md).
 
 ## Original workflow and lab tools
 

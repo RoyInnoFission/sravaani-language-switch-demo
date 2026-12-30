@@ -79,11 +79,20 @@ def final_result(spans, turns, audio_bytes, started, *, detect_language=True):
 
 
 def transcribe(model, pcm, language, field=None):
-    if language not in (*model.languages, "auto") or field not in (None, "phone", "number"):
+    if language not in (*model.languages, "auto") or field not in (None, "phone", "number", "patient_name"):
         raise ValueError("Select language=hi, bn or en and optional field=phone")
     if not 3200 <= len(pcm) <= 960000 or len(pcm) % 2:
         raise ValueError("Expected 0.1–30 seconds of mono PCM16 little endian at 16000 Hz")
     started = time.monotonic()
+    if field == "patient_name":
+        if language != "bn":
+            raise ValueError("Use language=bn for Bengali patient names")
+        from playback.bengali_patient import review
+        result = transcribe(model, pcm, language)
+        name = review(result["text"], np.frombuffer(pcm, dtype="<i2"), model, field=field)
+        if name:
+            result["bengali_name"] = name
+        return result
     if field == "number" and (language == "auto" or not hasattr(type(model), "utterance")):
         raise ValueError("Select SraVaani 1.5 and a number language")
     if hasattr(type(model), "utterance") and (field or language != "auto"):
@@ -183,8 +192,10 @@ class Handler(BaseHTTPRequestHandler):
             size = int(self.headers.get("Content-Length", "0"))
             if size > 960000:
                 return self.reply(413, {"detail": "Audio exceeds 30 seconds"})
-            if size < 3200 or size % 2 or language not in (*LANGUAGES, "auto") or field not in (None, "phone", "number"):
+            if size < 3200 or size % 2 or language not in (*LANGUAGES, "auto") or field not in (None, "phone", "number", "patient_name"):
                 raise ValueError("Invalid language, field or PCM body size")
+            if field == "patient_name" and language != "bn":
+                raise ValueError("Use language=bn for Bengali patient names")
             if field == "number" and (language == "auto" or size > 96000 or not hasattr(type(self.server.model), "utterance")):
                 raise ValueError("Use 1.5, a specific language and at most three seconds")
             self.connection.settimeout(15)

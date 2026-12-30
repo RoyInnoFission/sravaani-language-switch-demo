@@ -38,7 +38,7 @@ def ensure(name, install=False):
 
 
 def use_tdt():
-    version = os.getenv("SRAVAANI_VERSION", "auto")
+    version = os.getenv("SRAVAANI_VERSION", "1.0")
     if version not in ("auto", "1.0", "1.5"):
         raise ValueError("Use SRAVAANI_VERSION=1.5 or 1.0")
     return version == "1.5" or (

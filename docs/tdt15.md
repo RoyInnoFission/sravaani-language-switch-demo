@@ -4,14 +4,16 @@ Use Python 3.12. Install the speech-selection, SmartTurn, Sortformer and SepForm
 
 ## Install and run
 
-```sh
+```powershell
 python -m pip install -r requirements.txt
 python prepare_tdt15.py
 python prepare_tdt15.py --verify
+# In PowerShell, select the optional 1.5 model for this session.
+$env:SRAVAANI_VERSION = "1.5"
 python run_live_test.py --classic-mic --open
 ```
 
-The microphone and `python voicebot_worker.py` select 1.5 when its model directory exists. Existing 1.0 installations keep working until provisioned. Set `SRAVAANI_VERSION=1.5` to require the new model and fail if files are absent. Set `SRAVAANI_VERSION=1.0` and restart for rollback with the original assets. Other CTC labs, the language JSON player and studio remain separate legacy tools. The worker's /health response names the running model.
+The classic microphone and telephone worker default to 1.0 even after provisioning 1.5. Set `SRAVAANI_VERSION=1.5` in the launch environment before starting either service. Set `SRAVAANI_VERSION=1.0` and restart for rollback with the original assets. Other CTC labs, the language JSON player and studio remain separate legacy tools. The worker's /health response names the running model.
 
 The [original model](https://huggingface.co/ARTPARK-IISc/SraVaani-1.5) and [INT8 conversion](https://huggingface.co/SumanthBolle/SraVaani-1.5-sherpa-onnx-int8) are external. The installer verifies the pinned files in [the release manifest](../assets/tdt15.json), including the MIT license. No weights or microphone data are stored in Git.
 
