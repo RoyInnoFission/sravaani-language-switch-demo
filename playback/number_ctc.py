@@ -14,7 +14,7 @@ def profiles():
 
 
 def key(text):
-    return " ".join(unicodedata.normalize("NFC", text).casefold().strip(" .,!??").replace("-", " ").split())
+    return " ".join(unicodedata.normalize("NFC", text).casefold().strip(" .,!à¥¤?").replace("-", " ").split())
 
 
 def spellings(sp, form):
@@ -46,6 +46,7 @@ class NumberSearch:
     def __init__(self, tokenizer, language):
         self.sp = tokenizer
         self.blank = tokenizer.get_piece_size()
+        self.language = language
         self.words = profiles()[language]["words"]
         self.known = {}
         labels = {}
@@ -115,11 +116,29 @@ class NumberSearch:
             return None
         return value
 
-    def verified(self, scores, shifted):
+    def verified(self, scores, shifted, padded=None):
         first = self.single(scores)
-        if first is None:
+        if first is None and self.language != "bn":
             return None
-        return first if first == self.single(shifted()) else None
+        if not len(scores) or np.all(scores.argmax(axis=1) == self.blank):
+            return None
+        second = shifted()
+        if not len(second):
+            return None
+        other = self.single(second)
+        if self.language != "bn":
+            return first if first == other else None
+        if first is not None and other is not None and first != other:
+            return None
+        from .bengali_number_paths import BengaliPaths
+        if not hasattr(self, "bengali"):
+            self.bengali = BengaliPaths(self.sp, profiles()["bn"])
+        agreed = first if first == other else None
+        if agreed is not None and any(
+            self.reading(self.open_text(view)) == agreed for view in (scores, second)
+        ):
+            return agreed
+        return self.bengali.verify(scores, second, padded, self.reading, agreed)
 
 
 def decode_number(model, pcm, language):
@@ -138,7 +157,11 @@ def decode_number(model, pcm, language):
             asr.number_readers[language] = NumberSearch(asr.sp, language)
         reader = asr.number_readers[language]
         # Shift the second pass by 20 ms without dropping any speech.
-        value = reader.verified(asr.emissions(pcm), lambda: asr.emissions(bytes(640) + pcm))
+        value = reader.verified(
+            asr.emissions(pcm),
+            lambda: asr.emissions(bytes(640) + pcm),
+            lambda: asr.emissions(bytes(10240) + pcm + bytes(12800)),
+        )
         if value is None:
             result.update(status="uncertain")
         elif value == 0:

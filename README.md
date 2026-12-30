@@ -18,16 +18,37 @@ Send one spoken number to the standalone worker with
 on `uncertain` or `no_speech`. As in 1.5, zero returns `outside_range`.
 Only 1–100 are accepted. All other outcomes leave `value` null and `text` empty.
 
-The 1.0 CTC decoder uses the shared 1.5 spellings, checks the unrestricted
-reading for conflicts and requires the same confident number after adding
-20 ms of leading silence. It uses the installed 1.0 weights. Normal speech,
-phone digit capture, the classic microphone and enrolled caller streams are unchanged.
+The 1.0 CTC decoder uses the shared 1.5 spellings and compares two alignments
+20 ms apart. For Bengali, it also searches complete number pronunciations
+across scripts when the original readings are uncertain or a shorter suffix
+may have won. It scores token paths against the audio, checks the strongest
+competing value and silence, and vetoes explicit conflicting readings.
+A strong first pass with an inconclusive second pass can trigger one extra
+decode with 320 ms of leading and 400 ms of trailing silence. This adds CPU
+time on difficult clips. Only canonical Bengali text leaves the number decoder.
+
+This uses the installed 1.0 weights. Normal speech, phone digit capture, the
+classic microphone, enrolled caller streams and the 1.5 model are unchanged.
+
+| Bengali development replay | Correct | Repeat | Wrong |
+| --- | ---: | ---: | ---: |
+| Previous 1.0 | 60 | 40 | 0 |
+| Updated 1.0 | 95 | 5 | 0 |
+| 1.5 double-check | 95 | 5 | 0 |
+| Updated 1.0 with changed silence boundaries | 90 | 10 | 0 |
+| 1.5 double-check with changed silence boundaries | 85 | 15 | 0 |
+
+The 100 reviewed clips come from one speaker and were reused during development.
+The updated 1.0 decoder requested repeats for 18, 37, 38, 45 and 58. It accepted
+no numbers from 60 conversational controls. These results do not establish
+accuracy for new speakers, other languages or continuous speech.
 
 Run `python -m unittest test_number_ctc` with the 1.0 tokenizer installed.
-Controlled scores check all 303 language and value combinations. On 100
-reviewed Bengali development recordings from one speaker, 1.0 returned
-60 correct values, 40 uncertain results and no wrong values. These clips
-were reused during development. Accuracy on new speakers is unverified.
+Controlled scores check all 303 language and value combinations. To replay
+your own raw recordings named `001.wav` through `100.wav`, run
+`python -m benchmarks.number_ctc PATH_TO_WAV_FOLDER` from the repository root.
+Add `--boundaries` to vary leading and trailing silence or `--controls FOLDER`
+to count false accepts on non-number clips. Recordings are not bundled.
 
 ### Bengali names
 

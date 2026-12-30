@@ -74,3 +74,42 @@ class DecoderTests(unittest.TestCase):
         for text, second in (("one", "two"), ("", None), ("one two three", None)):
             r = self.decode("en", text, second)
             self.assertEqual((r["status"], r["text"], r["value"]), ("uncertain", "", None))
+
+    def test_cross_script_bengali(self):
+        for text, n in (("सोलो", 16), ("સાતાસ", 27), ("एकचल्लीस", 41), ("একासी", 81)):
+            with self.subTest(text=text):
+                self.assertNotIn(self.sp.unk_id(), self.sp.encode(text))
+                result = self.decode("bn", text)
+                self.assertEqual(result["value"], n)
+                self.assertEqual(result["text"], profiles()["bn"]["words"][n])
+
+    def test_reject_conflicting_numbers_and_multiple_words(self):
+        for first, second in (("सोलो", "সাত"), ("এক দুই", "এক দুই"),
+                              ("সাত", "আট"), ("सोलो", "एकचल्लीस")):
+            with self.subTest(first=first, second=second):
+                result = self.decode("bn", first, second)
+                self.assertEqual(result["status"], "uncertain")
+                self.assertIsNone(result["value"])
+
+    def test_ambiguous_pronunciation_needs_acoustic_evidence(self):
+        from playback.bengali_number_paths import BengaliPaths
+        search = BengaliPaths(self.sp, profiles()["bn"])
+        # Seven and sixty share a simplified sound path.
+        self.assertIsNone(search.evidence(self.evidence("সাত")))
+        self.assertEqual(self.decode("bn", "সাত")["value"], 7)
+        self.assertEqual(self.decode("bn", "ষাট")["value"], 60)
+
+    def test_recheck_short_suffix_with_padding(self):
+        from playback.bengali_number_paths import BengaliPaths
+        search = BengaliPaths(self.sp, profiles()["bn"])
+        first = self.evidence("উনসত্তর")
+        second = self.evidence("")
+        extra = Mock(return_value=self.evidence("ঊনসত্তর"))
+        # The original search agreed on the shorter suffix. An uncertain
+        # second alignment needs another independent whole-word match.
+        reading = lambda text: None
+        self.assertEqual(search.verify(first, second, extra, reading, agreed=70), 69)
+        extra.assert_called_once_with()
+        self.assertIsNone(search.verify(first, second, None, reading, agreed=70))
+        self.assertIsNone(search.verify(first, second, lambda: self.evidence("সত্তর"),
+                                        reading, agreed=70))
