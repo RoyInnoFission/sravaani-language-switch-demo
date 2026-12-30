@@ -879,6 +879,9 @@ class TurnStream(Stream):
         elif self.early_bengali is None:
             self.early_reading = prepare_reading(self, pcm, regions, rows, decision)
 
+    def decode_command(self, pcm):
+        return verify_english(pcm, strong_probe=True)
+
     def final_reading(self, pcm, regions, rows, decision, reason):
         """Resolve script conflicts only after accepting the speaker and endpoint."""
         if any(r.get("phonetic_conflict") or r.get("decoder") == "indic_verified" for r in rows):
@@ -1398,6 +1401,11 @@ class TurnStream(Stream):
                         if self.senior_events:
                             self.senior_events.stage_senior(self.turn_id, self.senior_probe, self.senior_probe_start)
                         transcript = " ".join(r["text"] for r in selected)
+                        if self.detect_language and not self.fixed and self.field not in ("phone", "number"):
+                            from playback.language_guard import retry_command
+                            recovered = retry_command(transcript, pcm[:n], self.decode_command)
+                            if recovered:
+                                decision = dict(decision, recovered_command=recovered)
                         speed = self.turn_speed(transcript, self.base+n)
                         rate = pace_wpm(len(transcript.split()), speed["speech_ms"])
                         if (not weak_only and (not speaker or speaker.get("voice_match"))

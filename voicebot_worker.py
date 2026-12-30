@@ -426,6 +426,23 @@ class WorkerStreams:
             # The gateway consumes text, previews and endpoint_result. Keep
             # provisional captions local to the microphone, never in this API.
             r = verified_output(r)
+        if call and detect_language and (r["turns"] or r.get("rejected_turns")):
+            from playback.reply_preference import ReplyPreference
+            if self.strict:
+                policy = self.profiles[call].setdefault("reply_policy", ReplyPreference())
+            else:
+                identity = s["stream"].speaker_guard.identity
+                if not hasattr(identity, "reply_policy"):
+                    identity.reply_policy = ReplyPreference()
+                policy = identity.reply_policy
+            # A rejection or a dedicated digit turn breaks a grammar streak.
+            timeline = sorted([*r["turns"], *r.get("rejected_turns", [])],
+                              key=lambda turn: turn.get("id", 0))
+            for turn in timeline:
+                if field in ("phone", "number") or not turn.get("transcript"):
+                    policy.previous_cue = None
+                else:
+                    policy.annotate(turn)
         # Account only for delivered turns, after verification and sequence deduplication.
         if call and any("voice_activity_ms" in turn for turn in r["turns"]):
             for stale in [k for k, (_, touched) in self.pace_by_call.items() if now-touched > 600]:

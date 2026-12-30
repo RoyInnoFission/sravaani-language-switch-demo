@@ -75,6 +75,11 @@ class Stream15(TurnStream):
     def prepare_bengali(self, *args):
         return None
 
+    def decode_command(self, pcm):
+        if self.model.task == "speech":
+            reader = self.model.reader
+            return reader.open.decode(reader.encoder(pcm.astype("float32") / 32768), "en")
+
     def final_reading(self, pcm, regions, rows, decision, reason):
         return rows, decision
 

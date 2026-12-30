@@ -105,7 +105,17 @@ class Engine:
                 raise ClientError(409, "Turn sequence interrupted.")
             from copy import copy
             state = copy(session["state"])
-            action, content, lang, evidence = state.accept(text, route, session["language"])
+            # Only server-issued, single-use microphone receipts prove identity.
+            verified = self.strict or self.adaptive
+            if verified:
+                route["speech_ms"] = supplied.get("speech_ms", 0)
+                turn_id = supplied.get("id")
+                if session.get("turn_id") is not None and turn_id != session["turn_id"] + 1:
+                    state.previous_cue = None
+            action, content, lang, evidence = state.accept(
+                text, route, session["language"], verified=verified,
+                guarded=verified or "id" in (supplied or {}),
+                recovered=(supplied or {}).get("recovered_command") if verified else None)
             preview = payload.get("preview_only") is True
             reply = None if preview and action == "answer" else content
             if action == "answer":
@@ -133,6 +143,8 @@ class Engine:
             result = dict(action=action, language=lang, content=content, reply=reply, evidence=evidence)
             if action == "answer" or preview:
                 result["current_turn_asr"] = mix
+            if verified:
+                session["turn_id"] = turn_id
             session.update(state=state, language=lang, seq=seq, time=now, last=result)
             return result
 

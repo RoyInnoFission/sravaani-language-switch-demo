@@ -71,3 +71,28 @@ The accepted turn stores interruption for the final worker result, ASR event met
 A caller may start a normal request during playback without saying a stop command. The existing caller verification, echo, speech activity and interference checks must pass. Short requests can qualify at 160 ms of active speech, ordinary phrases at 480 ms and single longer answers at 640 ms. These are minimum evidence requirements, not guaranteed response times. The decoder and speaker verification may need more audio. Isolated acknowledgments such as hmm, okay, হুম and अच्छा जी do not qualify. The system cannot reliably distinguish a verified caller addressing someone nearby from a caller addressing the bot.
 
 Run python -m unittest test_interruption_signal test_conversation_timing for the control and timing checks.
+
+## Reply-language switching
+
+In adaptive or target-only microphone dialogue, the first substantive turn
+can establish a reply language. After that, two consecutive verified turns
+in the same other language are needed for an offer. Each needs at least
+600 ms of speech and distinct grammar cues including a strong cue.
+Names, numbers and script alone do not trigger offers. A short unclear
+answer gets one clarification. A verified yes switches languages and a no
+keeps the current one. Both resume the held request.
+
+After a choice, the system tracks cues for 15 seconds without asking.
+A new qualifying turn can trigger an offer once the cooldown expires.
+Explicit commands such as “Speak Hindi” or “ক্যান ইউ স্পিক ইন ইংলিশ”
+take priority even during cooldown. For a garbled mixed-script English
+command, the stream can retry up to six seconds of audio once. Only a
+complete command is accepted. The original transcript remains available.
+
+For the streaming worker, use automatic detection, caller verification and
+a stable call ID. Read each verified turn's `reply_decision`. Use `language`
+for the reply and `content` as the request for `answer`, or as the prompt
+for `ask`, `waiting` or `confirm`. The turn's outer `language` remains
+the ASR language. Stateless transcription does not track a conversation.
+
+Run `python -m unittest test_language_guard` to check the policy.

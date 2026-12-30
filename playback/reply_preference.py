@@ -1,54 +1,21 @@
 """Per-conversation reply preference, independent of ASR stream lifetimes."""
-import re
-import unicodedata
+import time
+
+from playback.language_guard import (
+    ACCEPT, DECLINE, COOLDOWN, MIN_TURN_MS, MIN_CONFIRM_MS, PROMPTS, CONFIRM_AGAIN,
+    directive as instruction, grammar, normalize,
+)
 
 QUESTIONS = {
     "bn": "আপনি কোন ভাষায় উত্তর শুনতে চান—বাংলা, হিন্দি, নাকি ইংরেজি?",
     "hi": "आप किस भाषा में जवाब चाहेंगे—बंगाली, हिन्दी या अंग्रेज़ी?",
     "en": "Which language would you like me to answer in: Bengali, Hindi, or English?",
 }
-NAMES = {
-    "bn": ("bengali", "bangla", "বাংলা", "বাংলায়", "बंगाली", "बांग्ला"),
-    "hi": ("hindi", "हिंदी", "हिन्दी", "हिंदि", "হিন্দি", "হিন্দী", "হিন্দিতে"),
-    "en": ("english", "ইংরেজি", "ইংরেজিতে", "ইংলিশ", "इंग्लिश", "अंग्रेज़ी", "अंग्रेजी"),
-}
-
-
-def normalize(text):
-    return " ".join("".join(" " if unicodedata.category(c).startswith("P") else c
-                            for c in unicodedata.normalize("NFC", text).casefold()).split())
-
-
-def choice(text):
-    text = normalize(text)
-    for lang, names in NAMES.items():
-        for name in names:
-            term = re.escape(normalize(name))
-            if re.fullmatch(r"(?:please |in )?" + term +
-                            r"(?: please| में| में बोलिए| में जवाब दीजिए| में जवाब दें| में बात करें| তে| বলুন| কথা বলুন| ভাষায় বলুন)?", text):
-                return lang
-            if re.fullmatch(r"(?:(?:can|could) you )?(?:please )?"
-                            r"(?:(?:answer|reply|respond|speak)(?: to me)? (?:in )?|switch to )"
-                            + term + r"(?: please)?", text):
-                return lang
-    return None
-
-
-def instruction(text):
-    """Match an explicit reply directive in a clause; preserve a substantive request."""
-    direct = choice(text)
-    if direct:
-        return direct, ""
-    clauses = [s.strip() for s in re.split(r"[।.!?,;\n]+", text) if s.strip()]
-    matches = [(i, choice(s)) for i, s in enumerate(clauses) if choice(s)]
-    if len(matches) == 1:
-        i, lang = matches[0]
-        return lang, " ".join(s for j, s in enumerate(clauses) if i != j)
-    return None, text
-
-
 class ReplyPreference:
     def __init__(self):
+        self.previous_cue = None
+        self.offer = None
+        self.until = 0
         self.preferred = None
         self.pending = None
         self.established = False
@@ -80,14 +47,37 @@ class ReplyPreference:
             "preferred_reply_language": self.preferred,
         }
 
-    def accept(self, text, route, current):
+    def accept(self, text, route, current, *, verified=False, guarded=False, recovered=None):
         """Return (action, content, reply language, source turn evidence)."""
+        now = time.monotonic()
+        previous, self.previous_cue = self.previous_cue, None
         selected, remainder = instruction(text)
+        if not selected and recovered in QUESTIONS:
+            selected, remainder = recovered, ""
+        duration = route.get("voice_activity_ms") or route.get("speech_ms") or 0
+        if self.offer:
+            target, original, evidence, retried = self.offer
+            self.offer = None
+            response = normalize(text)
+            if not selected and verified and response in ACCEPT and duration >= MIN_CONFIRM_MS:
+                selected, remainder = target, ""
+            elif not selected:
+                if (not retried and verified and MIN_CONFIRM_MS <= duration <= 1000
+                        and response not in DECLINE and len(response.split()) <= 3
+                        and not grammar(text)):
+                    self.offer = (target, original, evidence, True)
+                    return "ask", CONFIRM_AGAIN[current][target], current, evidence
+                self.until = now + COOLDOWN
+                if response not in ACCEPT | DECLINE and (grammar(text) or len(response.split()) > 3):
+                    original += "\n" + text
+                return "answer", original, current, evidence
+            self.pending = (original, evidence)
         # The isolated name Hindi can lose its nasal in microphone ASR.
         # Accept these spellings only as a direct reply to the three-way choice.
         if self.pending and not selected and normalize(text) in {"हेदी", "हिदी", "हिन्दि", "হিদি", "হিনদি"}:
             selected, remainder = "hi", ""
         if selected:
+            self.until = now + COOLDOWN
             self.preferred = selected
             self.established = True
         if self.pending:
@@ -109,6 +99,17 @@ class ReplyPreference:
                 return "answer", remainder, selected, route
             return "confirm", {"hi": "ठीक है, मैं हिन्दी में जवाब दूँगा।", "bn": "ঠিক আছে, আমি বাংলায় উত্তর দেব।",
                                "en": "I'll answer in English."}[selected], selected, route
+        if guarded and self.established:
+            # A verified turn can accumulate evidence during cooldown. Only
+            # a fresh qualifying turn after expiry may emit a question.
+            target = grammar(text) if verified and duration >= MIN_TURN_MS else None
+            if target and target != current and route.get("switch_reason") not in (
+                    "audio_conflict", "phonetic_conflict", "neutral", "insufficient_words"):
+                if previous == target and now >= self.until:
+                    self.offer = (target, text, route.copy(), False)
+                    return "ask", PROMPTS[current][target], current, route
+                self.previous_cue = target
+            return "answer", text, current, route
         if self.preferred:
             return "answer", text, self.preferred, route
         if not route or route.get("switch_reason") in ("neutral", "insufficient_words", "phonetic_conflict", "audio_conflict"):
@@ -125,3 +126,16 @@ class ReplyPreference:
             language = current if self.established else route.get("acoustic_language") or language
         self.established |= route.get("words") != 1
         return "answer", text, language, route
+
+    def annotate(self, turn):
+        """Add a call-scoped reply decision without changing acoustic language."""
+        speaker = turn.get("speaker") or {}
+        if not all(speaker.get(k) for k in ("accepted", "voice_match", "reference_ready")):
+            self.previous_cue = None
+            return
+        current = self.last_reply_language or "en"
+        action, content, lang, _ = self.accept(
+            turn["transcript"], turn.copy(), current, guarded=True, verified=True,
+            recovered=turn.get("recovered_command"))
+        self.last_reply_language = lang
+        turn["reply_decision"] = dict(action=action, language=lang, content=content)
