@@ -80,7 +80,7 @@ def final_result(spans, turns, audio_bytes, started, *, detect_language=True):
 
 def transcribe(model, pcm, language, field=None):
     if language not in (*model.languages, "auto") or field not in (None, "phone", "number", "patient_name"):
-        raise ValueError("Select language=hi, bn or en and optional field=phone")
+        raise ValueError("Select language=hi, bn or en and optional field=phone, number or patient_name")
     if not 3200 <= len(pcm) <= 960000 or len(pcm) % 2:
         raise ValueError("Expected 0.1–30 seconds of mono PCM16 little endian at 16000 Hz")
     started = time.monotonic()
@@ -93,8 +93,12 @@ def transcribe(model, pcm, language, field=None):
         if name:
             result["bengali_name"] = name
         return result
-    if field == "number" and (language == "auto" or not hasattr(type(model), "utterance")):
-        raise ValueError("Select SraVaani 1.5 and a number language")
+    if field == "number":
+        if language == "auto" or len(pcm) > 96000:
+            raise ValueError("Select a number language and use at most three seconds")
+        if not hasattr(type(model), "utterance"):
+            from playback.number_ctc import decode_number
+            return decode_number(model, pcm, language)
     if hasattr(type(model), "utterance") and (field or language != "auto"):
         return {**model.utterance(pcm, language, field), "interruption": 0}
     if language == "auto" and field is None:
@@ -196,14 +200,14 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("Invalid language, field or PCM body size")
             if field == "patient_name" and language != "bn":
                 raise ValueError("Use language=bn for Bengali patient names")
-            if field == "number" and (language == "auto" or size > 96000 or not hasattr(type(self.server.model), "utterance")):
-                raise ValueError("Use 1.5, a specific language and at most three seconds")
+            if field == "number" and (language == "auto" or size > 96000):
+                raise ValueError("Use a specific language and at most three seconds")
             self.connection.settimeout(15)
             pcm = self.rfile.read(size)
             if len(pcm) != size:
                 raise ValueError("Incomplete PCM body")
         except (ValueError, TimeoutError):
-            return self.reply(400, {"detail": "Expected mono PCM16 at 16000 Hz. For field=number use 1.5, hi|bn|en and at most 3 seconds."})
+            return self.reply(400, {"detail": "Expected mono PCM16 at 16000 Hz. For field=number use hi|bn|en and at most 3 seconds."})
         if not self.server.lock.acquire(timeout=2):
             return self.reply(503, {"detail": "ASR busy"})
         try:

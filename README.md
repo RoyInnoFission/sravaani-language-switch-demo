@@ -9,6 +9,26 @@ Provision the 1.0 files in the [microphone manifest](assets/microphone-models.js
 An installed 1.5 directory alone no longer changes the default.
 To select 1.5 explicitly, follow the [optional TDT setup](docs/tdt15.md).
 
+### Isolated numbers in SraVaani 1.0
+
+Send one spoken number to the standalone worker with
+`POST /transcribe?language=bn&field=number`. Choose `bn`, `hi` or `en` and send
+0.1–3 seconds of raw 16 kHz mono PCM16 little-endian audio. Use the integer
+`value` and canonical `text` only when `status` is `ok`. Ask for another reading
+on `uncertain` or `no_speech`. As in 1.5, zero returns `outside_range`.
+Only 1–100 are accepted. All other outcomes leave `value` null and `text` empty.
+
+The 1.0 CTC decoder uses the shared 1.5 spellings, checks the unrestricted
+reading for conflicts and requires the same confident number after adding
+20 ms of leading silence. It uses the installed 1.0 weights. Normal speech,
+phone digit capture, the classic microphone and enrolled caller streams are unchanged.
+
+Run `python -m unittest test_number_ctc` with the 1.0 tokenizer installed.
+Controlled scores check all 303 language and value combinations. On 100
+reviewed Bengali development recordings from one speaker, 1.0 returned
+60 correct values, 40 uncertain results and no wrong values. These clips
+were reused during development. Accuracy on new speakers is unverified.
+
 ### Bengali names
 
 For a caller's name, send `endpoint_field=patient_name` or `field=caller_name`
